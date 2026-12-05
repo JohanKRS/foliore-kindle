@@ -38,6 +38,9 @@ if Device:hasColorScreen() and not G_reader_settings:has("color_rendering") then
     G_reader_settings:makeTrue("color_rendering")
 end
 
+-- KOReader's reader made Foliore's: its menus, status bar and gestures give way to Foliore's bars.
+require("foliore/reader/koreader").setup()
+
 local FileManager = require("apps/filemanager/filemanager")
 FileManager.showFiles = function()
     app().showHome()

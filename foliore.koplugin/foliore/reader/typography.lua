@@ -1,0 +1,192 @@
+--[[--
+How Foliore's books are set in the reader: the type and its size, the space
+between lines, the margins, justified or not, and light or dark (the reading's
+own, apart from the interface's). One choice for every book, kept on the
+device: each book opens with it, and a change in the options
+(reader/options.lua) is set at once.
+
+Always: no hyphenation, no widow or orphan lines, the publisher's fonts and
+line heights give way to the choice.
+]]
+local Device = require("device")
+local Event = require("ui/event")
+local Settings = require("foliore/settings")
+local logger = require("logger")
+local Screen = Device.screen
+
+local Typography = {}
+
+Typography.DEFAULTS = {
+    size = 18,
+    font = "serif",
+    spacing = "normal",
+    margins = "medium",
+    justify = true,
+    dark = false,
+}
+Typography.MIN_SIZE = 12
+Typography.MAX_SIZE = 40
+
+-- The height of a line, in the type's size (as CSS writes it).
+local SPACING = { tight = 1.35, normal = 1.55, wide = 1.8 }
+-- The margins, in the mockups' units (a screen 632 wide): the sides by choice; the top;
+-- the bottom over the reading line (reader/footer.lua).
+local SIDES = { narrow = 24, medium = 46, wide = 72 }
+local TOP = 38
+local BOTTOM = 54
+-- The type, by choice: the first the device has (Bookerly and Amazon Ember are the Kindle's own).
+local FONTS = {
+    serif = { "Bookerly", "Literata", "Noto Serif", "FreeSerif" },
+    sans = { "Amazon Ember", "Noto Sans", "FreeSans" },
+    mono = { "Droid Sans Mono", "Noto Sans Mono", "FreeMono" },
+}
+
+--- The choice as it is now (each value checked, the defaults for what is missing).
+function Typography.prefs()
+    local saved = Settings.get("reader")
+    local prefs = {}
+    for key, default in pairs(Typography.DEFAULTS) do
+        local value
+        if type(saved) == "table" then
+            value = saved[key]
+        end
+        if value == nil or type(value) ~= type(default) then
+            value = default
+        end
+        prefs[key] = value
+    end
+    prefs.size = math.max(Typography.MIN_SIZE, math.min(Typography.MAX_SIZE, math.floor(prefs.size)))
+    if not SPACING[prefs.spacing] then
+        prefs.spacing = Typography.DEFAULTS.spacing
+    end
+    if not SIDES[prefs.margins] then
+        prefs.margins = Typography.DEFAULTS.margins
+    end
+    if not FONTS[prefs.font] then
+        prefs.font = Typography.DEFAULTS.font
+    end
+    return prefs
+end
+
+function Typography.set(key, value)
+    local prefs = Typography.prefs()
+    prefs[key] = value
+    Settings.set("reader", prefs)
+end
+
+local faces
+
+--- The engine's name of the type chosen: the first of its kind the device has.
+function Typography.face(font)
+    if not faces then
+        faces = {}
+        local ok, cre = pcall(function()
+            return require("document/credocument"):engineInit()
+        end)
+        if ok and cre then
+            for _, name in ipairs(cre.getFontFaces()) do
+                faces[name] = true
+            end
+        else
+            logger.warn("Foliore: the reader's fonts could not be listed", cre)
+        end
+    end
+    local list = FONTS[font] or FONTS.serif
+    for _, name in ipairs(list) do
+        if faces[name] then
+            return name
+        end
+    end
+    return list[#list]
+end
+
+--- From the mockups' units to KOReader's (which it scales by the screen's shorter side over 600).
+local function units(px)
+    return math.floor(px * 600 / 632 + 0.5)
+end
+
+--- The page's margins (left, top, right, bottom) in KOReader's units.
+function Typography.margins(prefs)
+    local side = units(SIDES[prefs.margins])
+    return { side, units(TOP), side, units(BOTTOM) }
+end
+
+--[[--
+The CSS over the book's: the type and the line height everywhere (keeping
+code in a monospace type), justified or set left, no widow or orphan lines.
+]]
+function Typography.css(prefs)
+    local align = prefs.justify and "justify" or "left"
+    return table.concat({
+        "* { font-family: inherit !important; }",
+        "listing, plaintext, xmp, samp, tt, kbd, pre, code { font-family: monospace !important; }",
+        "body { line-height: " .. SPACING[prefs.spacing] .. " !important; }",
+        "body * { line-height: inherit !important; }",
+        "sub, sup { line-height: 0 !important; }",
+        "body, p, li { text-align: " .. align .. " !important; }",
+        "body { orphans: 2; widows: 2; }",
+        "DocFragment { orphans: 2 !important; widows: 2 !important; }",
+    }, "\n")
+end
+
+--[[--
+A book about to open (its settings read, nothing laid out yet): set as chosen.
+config: the book's DocSettings, as KOReader reads them next.
+]]
+function Typography.prepare(config)
+    local prefs = Typography.prefs()
+    local margins = Typography.margins(prefs)
+    config:saveSetting("copt_view_mode", 0)
+    config:saveSetting("copt_font_size", prefs.size)
+    config:saveSetting("copt_line_spacing", 100)
+    config:saveSetting("copt_h_page_margins", { margins[1], margins[3] })
+    config:saveSetting("copt_t_page_margin", margins[2])
+    config:saveSetting("copt_b_page_margin", margins[4])
+    config:saveSetting("copt_sync_t_b_page_margins", 0)
+    config:saveSetting("copt_status_line", 1)
+    config:saveSetting("copt_nightmode_images", 1)
+    config:saveSetting("font_face", Typography.face(prefs.font))
+    config:makeFalse("hyphenation")
+    config:delSetting("style_tweaks")
+    config:saveSetting("book_style_tweak", Typography.css(prefs))
+    config:makeTrue("book_style_tweak_enabled")
+end
+
+--- Sets a change of the options (what: the key changed) in the book open in the reader (its ReaderUI).
+function Typography.apply(ui, what)
+    local prefs = Typography.prefs()
+    local document = ui.document
+    local configurable = document.configurable
+    if what == "size" then
+        configurable.font_size = prefs.size
+        document:setFontSize(Screen:scaleBySize(prefs.size))
+        ui:handleEvent(Event:new("UpdatePos"))
+    elseif what == "font" then
+        ui:handleEvent(Event:new("SetFont", Typography.face(prefs.font)))
+    elseif what == "margins" then
+        local margins = Typography.margins(prefs)
+        configurable.h_page_margins = { margins[1], margins[3] }
+        configurable.t_page_margin, configurable.b_page_margin = margins[2], margins[4]
+        ui.typeset.unscaled_margins = margins
+        ui:handleEvent(Event:new("SetPageMargins", margins))
+    elseif what == "spacing" or what == "justify" then
+        ui.styletweak.book_style_tweak = Typography.css(prefs)
+        ui.styletweak.book_style_tweak_enabled = true
+        ui.styletweak:updateCssText(true)
+    elseif what == "dark" then
+        Typography.night(ui, prefs.dark)
+    end
+end
+
+--[[--
+The reading dark or light: KOReader's night mode, which inverts the screen
+(the book's pictures stay as they are). Only while a book is open: the
+interface has its own dark palette.
+]]
+function Typography.night(ui, on)
+    if (Screen.night_mode and true or false) ~= (on and true or false) then
+        ui:handleEvent(Event:new("ToggleNightMode"))
+    end
+end
+
+return Typography

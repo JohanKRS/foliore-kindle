@@ -435,6 +435,29 @@ function Locator:pages(n)
     return first, math.max(first, last)
 end
 
+--[[--
+A page's section, as the web's reader counts it: its fragment, its first and
+last pages, how far through it the page is, and how far through the book (the
+web's percent: sections done and the part of this one, over the sections).
+nil when the page is in no section.
+]]
+function Locator:at(page)
+    local n = fragmentOf(self.document:getPageXPointer(page))
+    if not n then
+        return nil
+    end
+    local first, last = self:pages(n)
+    local pages = last - first + 1
+    local progression = pages > 1 and math.max(0, math.min(1, (page - first) / (pages - 1))) or 1
+    local href = self:source(n)
+    local index = href and self.index[href]
+    local fraction
+    if index then
+        fraction = math.max(0, math.min(1, (index - 1 + progression) / #self.sections))
+    end
+    return { fragment = n, first = first, last = last, progression = progression, fraction = fraction }
+end
+
 --- The engine's text of a fragment, from its start to xp (to its end without xp).
 function Locator:text(n, xp)
     local document = self.document

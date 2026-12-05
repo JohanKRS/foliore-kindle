@@ -47,47 +47,81 @@ function Theme.dark()
     return Settings.get("dark_ui") == true
 end
 
+local reading = false
+
+--[[--
+While a book is open, everything Foliore paints (the bars, the options, the
+contents) follows the reading's light or dark instead of the interface's.
+]]
+function Theme.setReading(on)
+    reading = on and true or false
+end
+
+local function readingDark()
+    local prefs = Settings.get("reader")
+    return type(prefs) == "table" and prefs.dark == true
+end
+
+local function invertHex(hex)
+    local r, g, b = tonumber(hex:sub(2, 3), 16), tonumber(hex:sub(4, 5), 16), tonumber(hex:sub(6, 7), 16)
+    return string.format("#%02x%02x%02x", 255 - r, 255 - g, 255 - b)
+end
+
 local palettes = {}
 
 --[[--
 The palette, by role: the web's colours on a colour screen, greys elsewhere;
 light, or dark when the interface is dark (black under light ink, the best
-an e-ink screen does). hex: the same colours for the icons.
+an e-ink screen does), or, in a book, when the reading is. Under KOReader's
+night mode (a dark reading) the screen is inverted, so the colours are
+inverted beforehand, to show as they are. hex: the same colours for the icons.
 ]]
 function Theme.palette()
-    local key = (Theme.color() and "color" or "gray") .. (Theme.dark() and "-dark" or "")
+    local dark = reading and readingDark() or (not reading and Theme.dark())
+    local inverted = reading and Screen.night_mode
+    local base = (Theme.color() and "color" or "gray") .. (dark and "-dark" or "")
+    local key = base .. (inverted and "-inverted" or "")
     if palettes[key] then
         return palettes[key]
     end
     local hex
-    if key == "color" then
+    if base == "color" then
         hex = {
             bg = "#ffffff", ink = "#24231f", muted = "#6e6860", line = "#d8cfc1", soft = "#ddd3c4",
             brass = "#a87335", brass_ink = "#684216", moss = "#405a4a", abandoned = "#a8583d",
             placeholder = "#e9e1d4", rule = "#c9c4bb", diamond = "#b5afa5", field = "#9d968c",
+            tint = "#f3e6cf", track = "#cccccc", on_bg = "#f3e6cf", on_border = "#a87335", on_ink = "#684216",
         }
-    elseif key == "color-dark" then
+    elseif base == "color-dark" then
         hex = {
             bg = "#000000", ink = "#f0e7d8", muted = "#c1b7a7", line = "#3a352e", soft = "#2a2620",
             brass = "#d39b57", brass_ink = "#e2ab68", moss = "#89a18e", abandoned = "#e09a80",
             placeholder = "#242820", rule = "#4a4339", diamond = "#5a5247", field = "#6a6257",
+            tint = "#3a2a16", track = "#4a4339", on_bg = "#3a2a16", on_border = "#d39b57", on_ink = "#e2ab68",
         }
-    elseif key == "gray" then
+    elseif base == "gray" then
         hex = {
             bg = "#ffffff", ink = "#000000", muted = "#555555", line = "#bbbbbb", soft = "#cccccc",
             brass = "#000000", brass_ink = "#000000", moss = "#444444", abandoned = "#555555",
             placeholder = "#e6e6e6", rule = "#c9c9c9", diamond = "#b5b5b5", field = "#9a9a9a",
+            tint = "#e2e2e2", track = "#cccccc", on_bg = "#111111", on_border = "#111111", on_ink = "#ffffff",
         }
     else
         hex = {
             bg = "#000000", ink = "#ffffff", muted = "#aaaaaa", line = "#444444", soft = "#333333",
             brass = "#ffffff", brass_ink = "#ffffff", moss = "#bbbbbb", abandoned = "#aaaaaa",
             placeholder = "#222222", rule = "#555555", diamond = "#666666", field = "#777777",
+            tint = "#333333", track = "#555555", on_bg = "#eeeeee", on_border = "#eeeeee", on_ink = "#000000",
         }
     end
-    local palette = { hex = hex, dark = Theme.dark() }
+    if inverted then
+        for role, value in pairs(hex) do
+            hex[role] = invertHex(value)
+        end
+    end
+    local palette = { hex = hex, dark = dark }
     for role, value in pairs(hex) do
-        if key:match("^gray") then
+        if base:match("^gray") then
             palette[role] = gray(tonumber(value:sub(2, 3), 16))
         else
             palette[role] = rgb(value)
