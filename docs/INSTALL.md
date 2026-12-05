@@ -46,8 +46,12 @@ cancels it. Low free space pauses downloads and keeps previous copies.
 
 ## Updating
 
-Copy the folders of the new version's zip over the old ones, the same way. The
-books, the sign-in and the settings stay.
+Copy the new version's `foliore/` folder over the old one. The books, the
+sign-in and the settings stay. Leave `documents/Foliore.sh` alone unless the
+new one differs: writing it again, even unchanged, makes the Kindle index it
+again as an ordinary file, and the library loses Foliore's cover or the item
+itself until the jailbreak's scriptlet support is refreshed (in Jobman, update
+the jailbreak's environment, then restart the Kindle).
 
 ## Removing
 
