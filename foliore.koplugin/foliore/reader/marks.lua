@@ -48,6 +48,18 @@ local function list(id)
     return out
 end
 
+--- A bookmark's quote is the first 100 letters from its place: cut inside a word, it ends at the last whole one.
+local function clip(quote)
+    local _, letters = quote:gsub("[^\128-\191]", "")
+    if letters >= 95 and not quote:match("[%.!?;:]$") then
+        local cut = quote:match("^(.*%S)%s+%S+$")
+        if cut then
+            return cut .. "…"
+        end
+    end
+    return quote
+end
+
 local Marks = Panel:extend{
     name = "foliore_bookmarks",
 }
@@ -93,7 +105,7 @@ function Marks:build()
         local quote = (bookmark.locator and bookmark.locator.quote or ""):gsub("%s+", " "):gsub("^ ", "")
         local lines
         if quote ~= "" then
-            lines = Theme.wrap(quote, face, width, 2)
+            lines = Theme.wrap(clip(quote), face, width, 2)
         else
             local fraction = bookmark.locator and bookmark.locator.progression or 0
             lines = { I18n.t("reader.percent", { percent = math.floor(fraction * 100) }) }
