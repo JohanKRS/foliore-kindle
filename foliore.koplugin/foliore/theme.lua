@@ -257,6 +257,39 @@ local function glyphOf(face, code, bold)
     return RenderText:getGlyph(face, code, bold), false
 end
 
+--[[--
+A choice among others, as words and not boxes (the windows' choices): the one
+chosen in brass and bold, the others in the muted ink. On a screen without
+colour, where the brass is black, the chosen one is underlined as well. Centred
+in (x, y, w, h). face: its type; bold: the chosen one's (none: face).
+]]
+function Theme.choice(bb, x, y, w, h, label, on, face, bold)
+    local p = Theme.palette()
+    local f = on and bold or face
+    local tw = math.min(Theme.textWidth(label, f), w - Theme.S(8))
+    local tx = x + math.floor((w - tw) / 2)
+    local base = y + math.floor(h / 2) + Theme.S(5)
+    Theme.text(bb, tx, base, label, f, on and p.brass_ink or p.muted, w - Theme.S(8))
+    if on and not Theme.color() then
+        Theme.rect(bb, tx, base + Theme.S(6), tw, math.max(2, Theme.S(2)), p.brass)
+    end
+end
+
+--- A switch, its right end at right and its middle at cy: brass and to the right when on.
+function Theme.switch(bb, right, cy, on)
+    local p = Theme.palette()
+    local w, h = Theme.S(44), Theme.S(24)
+    local x, y = right - w, cy - math.floor(h / 2)
+    local r = math.floor(h / 2)
+    Theme.roundRect(bb, x, y, w, h, on and p.brass or p.track, r)
+    Theme.circle(bb, on and x + w - r or x + r, y + r, Theme.S(9), p.bg)
+end
+
+--- A section's name over its choices, in the windows: in Cormorant, as the app's titles.
+function Theme.label(bb, x, y, text, max_width)
+    Theme.text(bb, x, y, text, Theme.face(Theme.SERIF_BOLD, 20), Theme.palette().ink, max_width)
+end
+
 --- Paints a rectangle in any colour (grey or RGB).
 function Theme.rect(bb, x, y, w, h, color)
     if w <= 0 or h <= 0 then

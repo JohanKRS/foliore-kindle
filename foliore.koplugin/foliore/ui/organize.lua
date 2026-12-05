@@ -445,14 +445,17 @@ local Menu = InputContainer:extend{
 }
 Organize.Menu = Menu
 
-local PAD, LEGEND, CHIP, GAP, GROUP, RESET = 16, 27, 36, 8, 9, 44
+local PAD, ROW, HEAD, PICK, RESET = 18, 50, 52, 41, 50
 
 --[[--
-The groups of choices, as the web's window has them: each a legend and its
-chips; a chip { label, on, set (the options it makes) }; an item of chips
-that keep to one row (an order and its reverse) is { chips = { … } }.
+The window's sections, as the web's window has them, one line each: its name
+and what is chosen. A tap opens the section's choices in the window, and
+choosing one comes back to the lines (what shows under the covers, being
+several at once, stays open). The stacks are a switch on their own line.
+A section: { label, value (the choice, in words), choices = { { label, on, set } }, many },
+or { label, toggle = { on, set } }; set gives the options it makes.
 ]]
-function Menu:groups()
+function Menu:sections()
     local o = self.options
     local function choose(name, value)
         return function()
@@ -464,132 +467,34 @@ function Menu:groups()
             return next
         end
     end
-    local function one(name, values, key)
-        local items = {}
-        for _, value in ipairs(values) do
-            items[#items + 1] = { label = I18n.t(key(value)), on = o[name] == value, set = choose(name, value) }
+    local sections = {}
+    local function one(label, name, values, key)
+        local choices, value = {}, nil
+        for _, v in ipairs(values) do
+            local text = I18n.t(key .. v)
+            choices[#choices + 1] = { label = text, on = o[name] == v, set = choose(name, v) }
+            if o[name] == v then
+                value = text
+            end
         end
-        return items
+        sections[#sections + 1] = { label = I18n.t(label), value = value, choices = choices }
     end
-    local sorts = {}
-    for i = 1, #Organize.SORTS, 2 do
-        local pair = { chips = {} }
-        for j = i, math.min(i + 1, #Organize.SORTS) do
-            local value = Organize.SORTS[j]
-            table.insert(pair.chips, { label = I18n.t("sort." .. value), on = o.sort == value, set = choose("sort", value) })
-        end
-        sorts[#sorts + 1] = pair
-    end
-    local shows = {}
+    one("organize.reading", "reading", Organize.READING, "readingFilter.")
+    one("organize.series", "series", Organize.SERIES, "seriesFilter.")
+    sections[#sections + 1] = { label = I18n.t("organize.stacks"), toggle = { on = o.stacks, set = choose("stacks", not o.stacks) } }
+    one("organize.sort", "sort", Organize.SORTS, "sort.")
+    one("organize.coverSize", "size", Organize.SIZES, "organize.size.")
+    local shows, names = {}, {}
     for _, name in ipairs(Organize.SHOW) do
-        shows[#shows + 1] = { label = I18n.t("organize." .. name), on = o[name], set = choose(name, not o[name]) }
-    end
-    return {
-        { legend = I18n.t("organize.reading"), items = one("reading", Organize.READING, function(v) return "readingFilter." .. v end) },
-        { legend = I18n.t("organize.series"), items = one("series", Organize.SERIES, function(v) return "seriesFilter." .. v end),
-            toggle = { label = I18n.t("organize.stacks"), on = o.stacks, set = choose("stacks", not o.stacks) } },
-        { legend = I18n.t("organize.sort"), items = sorts },
-        { legend = I18n.t("organize.coverSize"), items = one("size", Organize.SIZES, function(v) return "organize.size." .. v end) },
-        { legend = I18n.t("organize.display"), items = shows },
-    }
-end
-
---[[--
-Lays the chips of a group in rows width wide, as the web's do: each as wide as
-its words at least, never on two lines; the rows as even in number as they can
-be (three and two rather than four and one), each row filled, its chips as
-even as their words let them be. Returns the rows: { { x, w, chip } … }.
-]]
-function Menu:flow(items, width, face)
-    local gap = S(GAP)
-    local pad = S(14)
-    local function natural(chip)
-        return Theme.textWidth(chip.label, face) + 2 * pad
-    end
-    -- Each item: its chips, its natural width and its weight (a pair, two).
-    local list = {}
-    for _, item in ipairs(items) do
-        local chips = item.chips or { item }
-        local w = 0
-        for _, chip in ipairs(chips) do
-            w = w + natural(chip)
-        end
-        list[#list + 1] = { chips = chips, natural = w + gap * (#chips - 1), weight = #chips }
-    end
-    local function rows(cap)
-        local out, row, used, count = {}, {}, 0, 0
-        for _, item in ipairs(list) do
-            local need = (#row > 0 and gap or 0) + item.natural
-            if #row > 0 and (used + need > width or count >= cap) then
-                out[#out + 1] = row
-                row, used, count = {}, 0, 0
-                need = item.natural
-            end
-            row[#row + 1] = item
-            used = used + need
-            count = count + 1
-        end
-        if #row > 0 then
-            out[#out + 1] = row
-        end
-        return out
-    end
-    local laid = rows(math.huge)
-    if #laid > 1 and #list > #laid then
-        local even = rows(math.ceil(#list / #laid))
-        if #even == #laid then
-            laid = even
+        local text = I18n.t("organize." .. name)
+        shows[#shows + 1] = { label = text, on = o[name], set = choose(name, not o[name]) }
+        if o[name] then
+            names[#names + 1] = text
         end
     end
-    -- Within a row the room is shared by weight, an item narrower than its words keeping their width.
-    local function share(entries, room)
-        local fixed = {}
-        while true do
-            local weights, rest = 0, room
-            for i, entry in ipairs(entries) do
-                if fixed[i] then
-                    rest = rest - fixed[i]
-                else
-                    weights = weights + entry.weight
-                end
-            end
-            local grew = false
-            for i, entry in ipairs(entries) do
-                if not fixed[i] and math.floor(rest * entry.weight / weights) < entry.natural then
-                    fixed[i] = entry.natural
-                    grew = true
-                end
-            end
-            if not grew then
-                local widths = {}
-                for i, entry in ipairs(entries) do
-                    widths[i] = fixed[i] or math.floor(rest * entry.weight / weights)
-                end
-                return widths
-            end
-        end
-    end
-    local out = {}
-    for _, row in ipairs(laid) do
-        local widths = share(row, width - gap * (#row - 1))
-        local placed, x = {}, 0
-        for i, item in ipairs(row) do
-            local inner = {}
-            for _, chip in ipairs(item.chips) do
-                inner[#inner + 1] = { natural = natural(chip), weight = 1, chip = chip }
-            end
-            local chip_widths = share(inner, widths[i] - gap * (#inner - 1))
-            for j, entry in ipairs(inner) do
-                placed[#placed + 1] = { x = x, w = chip_widths[j], chip = entry.chip }
-                x = x + chip_widths[j] + gap
-            end
-        end
-        -- The last chip ends at the row's end, whatever the rounding left.
-        local last = placed[#placed]
-        last.w = width - last.x
-        out[#out + 1] = placed
-    end
-    return out
+    sections[#sections + 1] = { label = I18n.t("organize.display"), value = #names > 0 and table.concat(names, ", ") or "–",
+        choices = shows, many = true }
+    return sections
 end
 
 --[[--
@@ -608,42 +513,25 @@ function Menu:init()
     end
 end
 
---- Where the window and its chips are, for the options now.
+--- Where the window is, for the options now and the section open (self.open), if one is.
 function Menu:place()
     local sw = Screen:getWidth()
-    local box_w = math.min(S(480), sw - S(24))
+    local box_w = math.min(S(460), sw - S(24))
     local x = sw - S(24) - box_w
     -- Under the header, as far from its line as the bottom bar's words are from theirs.
     local y = S(64) + S(12)
-    local face = Theme.face(Theme.SANS, 14.5)
-    local inner = box_w - 2 * S(PAD)
-    local layout, cy = {}, y + S(PAD) - S(4)
-    for _, group in ipairs(self:groups()) do
-        local entry = { legend = group.legend, legend_y = cy, rows = {} }
-        cy = cy + S(LEGEND)
-        for i, row in ipairs(self:flow(group.items, inner, face)) do
-            if i > 1 then
-                cy = cy + S(GAP)
-            end
-            entry.rows[#entry.rows + 1] = { y = cy, chips = row }
-            cy = cy + S(CHIP)
+    self.list = self:sections()
+    local h
+    if self.open then
+        h = S(HEAD) + #self.list[self.open].choices * S(PICK) + S(4)
+    else
+        h = #self.list * S(ROW) + S(2)
+        self.reset = not Organize.isDefault(self.options)
+        if self.reset then
+            h = h + S(RESET)
         end
-        if group.toggle then
-            cy = cy + S(GAP)
-            entry.rows[#entry.rows + 1] = { y = cy, chips = { { x = 0, w = inner, chip = group.toggle } } }
-            cy = cy + S(CHIP)
-        end
-        layout[#layout + 1] = entry
-        cy = cy + S(GROUP)
     end
-    cy = cy + S(PAD) - S(GROUP)
-    self.reset_y = nil
-    if not Organize.isDefault(self.options) then
-        self.reset_y = cy
-        cy = cy + S(RESET)
-    end
-    self.layout = layout
-    self.box = Geom:new{ x = x, y = y, w = box_w, h = cy - y }
+    self.box = Geom:new{ x = x, y = y, w = box_w, h = h }
 end
 
 function Menu:paintTo(bb)
@@ -653,42 +541,71 @@ function Menu:paintTo(bb)
     end
 end
 
-local function chip(bb, p, x, y, w, h, label, on, face, bold)
-    if on then
-        Theme.roundRect(bb, x, y, w, h, p.on_bg, S(6))
-        Theme.border(bb, x, y, w, h, math.max(1, S(1.5)), p.on_border, S(6))
-    else
-        Theme.roundRect(bb, x, y, w, h, p.bg, S(6))
-        Theme.border(bb, x, y, w, h, math.max(1, S(1)), p.field, S(6))
-    end
-    local f = on and bold or face
-    local tw = math.min(Theme.textWidth(label, f), w - S(8))
-    Theme.text(bb, x + math.floor((w - tw) / 2), y + math.floor(h / 2) + S(5), label, f, on and p.on_ink or p.ink, w - S(8))
-end
-
 function Menu:paint(bb)
     local p = Theme.palette()
     local box = self.box
     Theme.roundRect(bb, box.x, box.y, box.w, box.h, p.bg, S(10))
     Theme.border(bb, box.x, box.y, box.w, box.h, math.max(1, S(1.5)), p.ink, S(10))
-    local legend_face = Theme.face(Theme.SANS, 13.5)
-    local face = Theme.face(Theme.SANS, 14.5)
-    local bold = Theme.face(Theme.SANS_BOLD, 14.5)
-    local left = box.x + S(PAD)
+    local left, right = box.x + S(PAD), box.x + box.w - S(PAD)
+    local width = right - left
+    local line = math.max(1, S(1))
+    local name_face = Theme.face(Theme.SERIF_BOLD, 20)
     self.targets = {}
-    for _, group in ipairs(self.layout) do
-        Theme.text(bb, left, group.legend_y + S(21), group.legend, legend_face, p.muted)
-        for _, row in ipairs(group.rows) do
-            for _, c in ipairs(row.chips) do
-                chip(bb, p, left + c.x, row.y, c.w, S(CHIP), c.chip.label, c.chip.on, face, bold)
-                self.targets[#self.targets + 1] = { x = left + c.x, y = row.y, w = c.w, h = S(CHIP), chip = c.chip }
+    if self.open then
+        -- The section's choices, under its name and the way back.
+        local section = self.list[self.open]
+        local y = box.y
+        local back = S(26)
+        Theme.paintIcon(bb, "chevron-left", left - S(6), y + math.floor((S(HEAD) - back) / 2), back, p.hex.ink)
+        Theme.text(bb, left + S(22), y + S(34), section.label, Theme.face(Theme.SERIF_BOLD, 22), p.ink, width - S(22))
+        Theme.rect(bb, left, y + S(HEAD) - line, width, line, p.line)
+        self.targets[#self.targets + 1] = { y = y, h = S(HEAD), back = true }
+        local face, bold = Theme.face(Theme.SANS, 15), Theme.face(Theme.SANS_BOLD, 15)
+        local check = S(20)
+        local cy = y + S(HEAD)
+        for i, choice in ipairs(section.choices) do
+            if i > 1 then
+                Theme.rect(bb, left, cy, width, line, p.line)
             end
+            Theme.text(bb, left, cy + S(26), choice.label, choice.on and bold or face, choice.on and p.brass_ink or p.ink,
+                width - check - S(10))
+            if choice.on then
+                Theme.paintIcon(bb, "check", right - check, cy + math.floor((S(PICK) - check) / 2), check, p.hex.brass)
+            end
+            self.targets[#self.targets + 1] = { y = cy, h = S(PICK), choice = choice, many = section.many }
+            cy = cy + S(PICK)
         end
+        return
     end
-    if self.reset_y then
-        local line = math.max(1, S(1))
-        Theme.rect(bb, box.x + line, self.reset_y, box.w - 2 * line, line, p.line)
-        Theme.text(bb, left, self.reset_y + S(29), I18n.t("organize.reset"), Theme.face(Theme.SANS_BOLD, 15), p.brass_ink)
+    -- One line a section: its name, and what is chosen beside it (or the stacks' switch).
+    local value_face = Theme.face(Theme.SANS_BOLD, 15)
+    local chevron = S(22)
+    local cy = box.y
+    for i, section in ipairs(self.list) do
+        if i > 1 then
+            Theme.rect(bb, left, cy, width, line, p.line)
+        end
+        local name_w = math.min(Theme.textWidth(section.label, name_face), width - S(60))
+        Theme.text(bb, left, cy + S(32), section.label, name_face, p.ink, width - S(60))
+        if section.toggle then
+            Theme.switch(bb, right, cy + math.floor(S(ROW) / 2), section.toggle.on)
+            self.targets[#self.targets + 1] = { y = cy, h = S(ROW), toggle = section.toggle }
+        else
+            Theme.paintIcon(bb, "chevron-right", right - chevron + S(5), cy + math.floor((S(ROW) - chevron) / 2), chevron, p.hex.muted)
+            local room = width - name_w - S(16) - chevron
+            local value = Theme.fit(section.value or "", value_face, room)
+            local vw = Theme.textWidth(value, value_face)
+            Theme.text(bb, right - chevron - vw, cy + S(31), value, value_face, p.brass_ink)
+            self.targets[#self.targets + 1] = { y = cy, h = S(ROW), open = i }
+        end
+        cy = cy + S(ROW)
+    end
+    self.reset_y = nil
+    if self.reset then
+        cy = cy + S(2)
+        self.reset_y = cy
+        Theme.rect(bb, box.x + line, cy, box.w - 2 * line, line, p.line)
+        Theme.text(bb, left, cy + S(33), I18n.t("organize.reset"), name_face, p.brass_ink)
     end
 end
 
@@ -698,7 +615,7 @@ function Menu:onTapOrganize(_, ges)
         self:close()
         return true
     end
-    if self.reset_y and pos.y >= self.reset_y then
+    if self.reset_y and not self.open and pos.y >= self.reset_y then
         local defaults = {}
         for k, v in pairs(Organize.DEFAULTS) do
             defaults[k] = v
@@ -707,8 +624,17 @@ function Menu:onTapOrganize(_, ges)
         return true
     end
     for _, t in ipairs(self.targets or {}) do
-        if pos.x >= t.x and pos.x < t.x + t.w and pos.y >= t.y - S(GAP) / 2 and pos.y < t.y + t.h + S(GAP) / 2 then
-            self:change(t.chip.set())
+        if pos.y >= t.y and pos.y < t.y + t.h then
+            if t.back then
+                self:turn(nil)
+            elseif t.open then
+                self:turn(t.open)
+            elseif t.toggle then
+                self:change(t.toggle.set())
+            elseif t.choice then
+                -- One choice comes back to the lines; of several, the section stays open.
+                self:change(t.choice.set(), t.many and self.open or nil)
+            end
             break
         end
     end
@@ -726,19 +652,33 @@ function Menu:onSwipeOrganize(_, ges)
     return true
 end
 
---- Keeps the options, shows them in the library under it, and in the window (which may grow or shrink).
-function Menu:change(options)
+--- Repaints where the window was and is now (it grows and shrinks).
+function Menu:repaint(before)
+    local box = self.box
+    local region = Geom:new{ x = math.min(before.x, box.x), y = math.min(before.y, box.y), w = math.max(before.w, box.w),
+        h = math.max(before.y + before.h, box.y + box.h) - math.min(before.y, box.y) }
+    UIManager:setDirty(self, "ui", region)
+end
+
+--- Opens a section's choices (i), or comes back to the lines (nil).
+function Menu:turn(i)
+    local before = self.box
+    self.open = i
+    self:place()
+    self:repaint(before)
+end
+
+--- Keeps the options and shows them in the library under it, and in the window, open on the section given.
+function Menu:change(options, open)
     local before = self.box
     self.options = options
+    self.open = open
     Organize.save(options)
     self:place()
     if self.onChange then
         self.onChange(options)
     end
-    local box = self.box
-    local region = Geom:new{ x = math.min(before.x, box.x), y = math.min(before.y, box.y), w = math.max(before.w, box.w),
-        h = math.max(before.y + before.h, box.y + box.h) - math.min(before.y, box.y) }
-    UIManager:setDirty(self, "ui", region)
+    self:repaint(before)
 end
 
 function Menu:show()

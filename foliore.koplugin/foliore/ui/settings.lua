@@ -74,19 +74,8 @@ function SettingsScreen:setup()
     self.kept = kept()
 end
 
-local function chip(bb, p, x, y, w, h, label, on)
-    local face = Theme.face(Theme.SANS, 15)
-    local bold = Theme.face(Theme.SANS_BOLD, 15)
-    if on then
-        Theme.roundRect(bb, x, y, w, h, p.on_bg, S(6))
-        Theme.border(bb, x, y, w, h, math.max(1, S(1.5)), p.on_border, S(6))
-    else
-        Theme.roundRect(bb, x, y, w, h, p.bg, S(6))
-        Theme.border(bb, x, y, w, h, math.max(1, S(1)), p.field, S(6))
-    end
-    local f = on and bold or face
-    local tw = math.min(Theme.textWidth(label, f), w - S(12))
-    Theme.text(bb, x + math.floor((w - tw) / 2), y + math.floor(h / 2) + S(5), label, f, on and p.on_ink or p.ink, w - S(12))
+local function chip(bb, x, y, w, h, label, on)
+    Theme.choice(bb, x, y, w, h, label, on, Theme.face(Theme.SANS, 16), Theme.face(Theme.SANS_BOLD, 16))
 end
 
 function SettingsScreen:paint(bb)
@@ -124,7 +113,7 @@ function SettingsScreen:paint(bb)
         for i, choice in ipairs(choices) do
             local x = left + (i - 1) * (cw + gap)
             local cwi = i == #choices and right - x or cw
-            chip(bb, p, x, y + S(4), cwi, S(42), choice[2], current == choice[1])
+            chip(bb, x, y + S(4), cwi, S(42), choice[2], current == choice[1])
             self:tap(x, y, cwi, S(50), function()
                 choose(choice[1])
             end)
