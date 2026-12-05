@@ -103,8 +103,8 @@ function Base:isTap(ges)
     if down and inScroll(self, down.y) then
         local dx, dy = pos.x - down.x, pos.y - down.y
         if math.abs(dy) >= S(SLOP) and math.abs(dy) >= math.abs(dx) then
-            -- A page, as a swipe turns it (but no pull at the top: a slid tap shouldn't sync).
-            self:scrollBy(self:pageStep(dy < 0 and 1 or -1))
+            -- As a swipe moves it (but no pull at the top: a slid tap shouldn't sync).
+            self:scrollBy(self:fingerStep(-dy, true))
             self.scrolled_at = ges.time
             return false
         elseif math.abs(dx) >= S(SLOP) then
@@ -171,6 +171,18 @@ function Base:pageStep(dir)
     return dir * math.floor(self.scroll.height * 0.85)
 end
 
+--[[--
+How far a finger's travel moves what scrolls (dy > 0 down the content):
+a swipe turns a page, a slow drag moves it with the finger. A screen may
+choose otherwise (the library turns a page for both).
+]]
+function Base:fingerStep(dy, swiped)
+    if swiped then
+        return self:pageStep(dy > 0 and 1 or -1)
+    end
+    return dy
+end
+
 function Base:onFolioreSwipe(_, ges)
     self.touch = nil
     if not inScroll(self, ges.pos.y) then
@@ -178,24 +190,21 @@ function Base:onFolioreSwipe(_, ges)
     end
     self.pan_from = nil
     self.scrolled_at = ges.time
-    self:flick(ges.direction)
-    return true
-end
-
---- A swipe in direction: a page up or down, the pull at the top, or sideways.
-function Base:flick(direction)
+    local travel = ges.end_pos and (ges.pos.y - ges.end_pos.y) or ges.distance or 0
+    local direction = ges.direction
     if direction == "north" or direction == "northeast" or direction == "northwest" then
-        self:scrollBy(self:pageStep(1))
+        self:scrollBy(self:fingerStep(math.abs(travel), true))
     elseif direction == "south" or direction == "southeast" or direction == "southwest" then
         if self.offset == 0 and self.onPullDown then
             -- Pulled down at the top: the screen's refresh (the library syncs).
             self:onPullDown()
         else
-            self:scrollBy(self:pageStep(-1))
+            self:scrollBy(self:fingerStep(-math.abs(travel), true))
         end
     elseif self.onSideSwipe then
         self:onSideSwipe(direction)
     end
+    return true
 end
 
 function Base:onFolioreTouch(_, ges)
@@ -218,7 +227,7 @@ function Base:onFoliorePanRelease(_, ges)
     end
     self.touch = nil
     if self.pan_from then
-        self:scrollBy(self.pan_from - ges.pos.y)
+        self:scrollBy(self:fingerStep(self.pan_from - ges.pos.y, false))
         self.scrolled_at = ges.time
         self.pan_from = nil
     end
@@ -232,7 +241,7 @@ end
 function Base:onFolioreHoldRelease(_, ges)
     self.touch = nil
     if self.pan_from then
-        self:scrollBy(self.pan_from - ges.pos.y)
+        self:scrollBy(self:fingerStep(self.pan_from - ges.pos.y, false))
         self.scrolled_at = ges.time
         self.pan_from = nil
     end

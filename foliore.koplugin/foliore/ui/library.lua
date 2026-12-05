@@ -5,7 +5,9 @@ author and the series under each), filtered, ordered and shown as Organize
 says (ui/organize.lua): three in a row, or four or two; a series of two books
 or more in a stack, when chosen, which opens the series' screen (this screen,
 with series set: its books in their order). The header searches; the bottom
-bar goes to the book being read and to the account.
+bar goes to the book being read and to the account. Every gesture up or down
+turns a page of whole rows, as the Kindle's own library; a thin bar in the
+right margin shows where the page is and, dragged or tapped, goes anywhere.
 
 Only the rows in view are painted, and the covers are decoded as they come into
 view, so a library of thousands of books scrolls as one of ten.
@@ -13,6 +15,7 @@ view, so a library of thousands of books scrolls as one of ten.
 local Base = require("foliore/ui/base")
 local Chrome = require("foliore/ui/chrome")
 local Covers = require("foliore/ui/covers")
+local Geom = require("ui/geometry")
 local I18n = require("foliore/i18n")
 local Notification = require("ui/widget/notification")
 local Organize = require("foliore/ui/organize")
@@ -129,52 +132,198 @@ function Library:setup()
     end
 end
 
---[[--
-A swipe's page: down, the row that did not fit whole comes to the top; up, the
-rows above come in whole, the one at the top going to the bottom.
-]]
-function Library:pageStep(dir)
-    local s = self.scroll
-    local pad = S(17)
+--- The rows of the grid, each with where the list stands to show it at the top.
+function Library:rows()
     local rows, seen = {}, {}
     for _, card in ipairs(self.cards) do
         if not seen[card.y] then
             seen[card.y] = true
-            rows[#rows + 1] = { top = card.y, bottom = card.y + card.slot + S(7) + card.text_h }
+            rows[#rows + 1] = {
+                at = #rows == 0 and 0 or card.y - S(17),
+                bottom = card.y + card.slot + S(7) + card.text_h,
+            }
         end
     end
+    return rows
+end
+
+--- Where a page down from offset goes: the first row that did not fit whole comes to the top.
+local function pageDown(rows, offset, height)
+    for _, row in ipairs(rows) do
+        if row.bottom > offset + height and row.at > offset then
+            return row.at
+        end
+    end
+end
+
+--[[--
+A page, as the Kindle's own library turns them: down, the row that did not fit
+whole comes to the top; up, back to the page whose page down comes here, so a
+page up undoes a page down.
+]]
+function Library:pageStep(dir)
+    local rows, height = self:rows(), self.scroll.height
     local target
     if dir > 0 then
-        for _, row in ipairs(rows) do
-            if row.bottom > self.offset + s.height and row.top - pad > self.offset then
-                target = row.top - pad
-                break
-            end
-        end
+        target = pageDown(rows, self.offset, height)
     else
-        local first
         for _, row in ipairs(rows) do
-            if row.top >= self.offset then
-                first = row
+            if row.at >= self.offset then
                 break
             end
-        end
-        if first then
-            for _, row in ipairs(rows) do
-                if row.top - pad >= first.bottom - s.height and row.top - pad < self.offset then
-                    target = row.top - pad
-                    break
-                end
+            local down = pageDown(rows, row.at, height)
+            if not down or down >= self.offset then
+                target = row.at
+                break
             end
-        end
-        if target and target <= (rows[1] and rows[1].top - pad or 0) then
-            target = 0
         end
     end
     if not target then
         return Base.pageStep(self, dir)
     end
     return target - self.offset
+end
+
+--- Every gesture up or down turns a page of whole rows, as the Kindle's own library does.
+function Library:fingerStep(dy)
+    if math.abs(dy) < S(12) then
+        return 0
+    end
+    return self:pageStep(dy > 0 and 1 or -1)
+end
+
+-- The scrollbar: a thin bar at the screen's edge, in the margin, so it pushes
+-- nothing aside. A finger anywhere in the margin drags it; a tap there jumps.
+local BAR_W, BAR_ZONE = 4, 26
+
+--- Where the bar runs and how long its thumb is (nil when everything fits).
+function Library:barTrack()
+    local s = self.scroll
+    if not s or not self.content or s.content <= s.height + S(4) then
+        return nil
+    end
+    local top, height = s.top + S(10), s.height - S(20)
+    return {
+        x = self.dimen.w - S(7) - S(BAR_W), w = S(BAR_W), top = top, height = height,
+        thumb = math.max(S(44), math.floor(height * s.height / s.content)),
+        max = s.content - s.height,
+    }
+end
+
+function Library:inBar(pos)
+    local s = self.scroll
+    return self:barTrack() ~= nil and pos.x >= self.dimen.w - S(BAR_ZONE)
+        and pos.y >= s.top and pos.y < s.top + s.height
+end
+
+--- The place for a finger at y on the bar (the thumb's middle under it), at the top of a row.
+function Library:barOffset(y)
+    local t = self:barTrack()
+    local f = (y - t.top - t.thumb / 2) / math.max(1, t.height - t.thumb)
+    local want = math.floor(math.max(0, math.min(1, f)) * t.max + 0.5)
+    if want >= t.max - S(8) then
+        return t.max
+    end
+    local best = 0
+    for _, row in ipairs(self:rows()) do
+        if math.abs(row.at - want) < math.abs(best - want) then
+            best = row.at
+        end
+    end
+    return math.min(best, t.max)
+end
+
+function Library:paintBar(bb, p)
+    local t = self:barTrack()
+    if not t then
+        return
+    end
+    local offset = self.bar_preview or self.offset
+    local y = t.top + math.floor((t.height - t.thumb) * offset / t.max + 0.5)
+    local line = math.max(1, S(1))
+    Theme.rect(bb, t.x + math.floor((t.w - line) / 2), t.top, line, t.height, p.line)
+    Theme.roundRect(bb, t.x, y, t.w, t.thumb, p.muted, math.floor(t.w / 2))
+end
+
+function Library:barRegion()
+    local s = self.scroll
+    return Geom:new{ x = self.dimen.w - S(BAR_ZONE), y = s.top, w = S(BAR_ZONE), h = s.height }
+end
+
+--- The finger moves on the bar: only the thumb follows it, the covers wait for the finger to lift.
+function Library:dragBar(y)
+    self.bar_preview = self:barOffset(y)
+    self:refresh("ui", self:barRegion())
+    return true
+end
+
+--- The finger lifts off the bar (or taps it): the list goes where the thumb is.
+function Library:dropBar(y, ges)
+    self.on_bar, self.touch, self.pan_from = nil, nil, nil
+    local target = self:barOffset(y)
+    self.bar_preview = nil
+    self.scrolled_at = ges.time
+    if target ~= self.offset then
+        self:scrollBy(target - self.offset)
+    else
+        self:refresh("ui", self:barRegion())
+    end
+    return true
+end
+
+function Library:onFolioreTouch(arg, ges)
+    self.on_bar = self:inBar(ges.pos) or nil
+    self.bar_preview = nil
+    return Base.onFolioreTouch(self, arg, ges)
+end
+
+function Library:onFoliorePan(arg, ges)
+    if self.on_bar then
+        return self:dragBar(ges.pos.y)
+    end
+    return Base.onFoliorePan(self, arg, ges)
+end
+
+function Library:onFolioreHoldPan(arg, ges)
+    if self.on_bar then
+        return self:dragBar(ges.pos.y)
+    end
+    return Base.onFolioreHoldPan(self, arg, ges)
+end
+
+function Library:onFolioreHold(arg, ges)
+    if self.on_bar then
+        return true
+    end
+    return Base.onFolioreHold(self, arg, ges)
+end
+
+function Library:onFoliorePanRelease(arg, ges)
+    if self.on_bar then
+        return self:dropBar(ges.pos.y, ges)
+    end
+    return Base.onFoliorePanRelease(self, arg, ges)
+end
+
+function Library:onFolioreHoldRelease(arg, ges)
+    if self.on_bar then
+        return self:dropBar(ges.pos.y, ges)
+    end
+    return Base.onFolioreHoldRelease(self, arg, ges)
+end
+
+function Library:onFolioreSwipe(arg, ges)
+    if self.on_bar then
+        return self:dropBar((ges.end_pos or ges.pos).y, ges)
+    end
+    return Base.onFolioreSwipe(self, arg, ges)
+end
+
+function Library:onFolioreTap(arg, ges)
+    if self.on_bar then
+        return self:dropBar(ges.pos.y, ges)
+    end
+    return Base.onFolioreTap(self, arg, ges)
 end
 
 --- After a scroll, the covers of the page below and of half a page above are decoded while nothing happens.
@@ -545,6 +694,8 @@ function Library:paint(bb)
             break
         end
     end
+
+    self:paintBar(bb, p)
 
     if #self.cards == 0 and not self.status then
         local face = Theme.face(Theme.SERIF, 22)
