@@ -44,31 +44,37 @@ end
 
 Sync.listen(function(event)
     if event.phase == "session_locked" then
+        App.locking = true
         local reader = require("apps/reader/readerui").instance
         if reader and reader.document then reader:onClose() end
         closeAll()
         App.state = { offset = 0, query = "", book = nil, book_offset = 0 }
         App.talk = nil
+        App.locking = false
     elseif event.phase == "signed_out" then
-        App.showSignIn()
+        App.showSignIn(event.error)
     end
 end)
 
-function App.showSignIn()
+function App.showSignIn(err)
+    if App.signin then
+        if err then
+            App.signin.error = I18n.error(err)
+            App.signin:refresh("ui")
+        end
+        return
+    end
     local SignIn = require("foliore/ui/signin")
     App.signin = SignIn:new{
+        error = err and I18n.error(err),
         onSignedIn = function(answer, server, address)
             Store.set("account", answer.account)
             Store.set("server", server)
-            if not Store.save() then
+            if not Store.save() or not Settings.signIn(answer, server, address) then
                 App.signin.error = I18n.error("storage")
                 App.signin:refresh("ui")
                 return
             end
-            Settings.set("address", address)
-            Settings.set("server", server)
-            Settings.set("device", answer.device)
-            Settings.set("token", answer.token)
             if App.signin then
                 UIManager:close(App.signin)
                 App.signin = nil
@@ -367,11 +373,13 @@ closes. The sign-in, or the library (and the book's page it was left on); a
 quiet sync with it.
 ]]
 function App.showHome()
-    if App.leaving then return end
+    if App.leaving or App.locking then return end
+    if Sync.needsRemoval() and not Sync.clearAccount() then
+        App.showSignIn("storage")
+        return
+    end
     if not Settings.signedIn() then
-        if not App.signin then
-            App.showSignIn()
-        end
+        App.showSignIn()
         return
     end
     App.showLibrary()
@@ -384,22 +392,32 @@ function App.showHome()
     Sync.start({ quiet = true })
 end
 
-function App.leave()
-    if App.leaving then return end
+function App.leave(for_native_lock)
+    if App.leaving and not for_native_lock then return end
     App.leaving = true
     local reader = require("apps/reader/readerui").instance
     if reader and reader.document then reader:onClose() end
     Sync.cancel()
-    local ok, err = pcall(function()
-        Store.save()
+    local ok, saved = pcall(function()
         if G_reader_settings then
             G_reader_settings:flush()
         end
+        return Sync.needsRemoval() or Store.save()
     end)
-    if not ok then
-        require("logger").warn("Foliore: saving before leaving failed", err)
+    if ok and saved or for_native_lock then
+        UIManager:quit()
+        return
     end
-    UIManager:quit()
+    App.leaving = false
+    local _ = require("gettext")
+    UIManager:show(require("ui/widget/confirmbox"):new{
+        text = I18n.t("settings.unsaved"),
+        cancel_text = _("Retry"),
+        cancel_callback = function() UIManager:nextTick(function() App.leave() end) end,
+        ok_text = I18n.t("settings.leaveUnsaved"),
+        ok_callback = function() App.leaving = true; UIManager:quit() end,
+        dismissable = false,
+    })
 end
 
 return App

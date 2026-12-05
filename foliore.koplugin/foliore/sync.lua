@@ -43,14 +43,31 @@ local function emit(event)
     end
 end
 
--- Authentication failures lock the account. Only an explicit revocation from
--- the authenticated Foliore server authorizes deleting the offline library.
-function Sync.clearAccount()
-    local cleared = Store.clear() and Dictionaries.forget()
-    Settings.set("avatar_version", nil)
+local removal_required = false
+
+function Sync.needsRemoval()
+    return removal_required or Paths.removalPending()
+end
+
+local function beginRemoval()
+    removal_required = true
+    Settings.lock()
+    return Paths.beginRemoval()
+end
+
+local function finishRemoval()
     require("foliore/ui/covers").forget()
     require("foliore/ui/chrome").forgetAvatar()
-    return cleared
+    if not (Store.clear() and Dictionaries.forget() and Settings.signOut(true) and Paths.finishRemoval()) then
+        return false
+    end
+    removal_required = false
+    return true
+end
+
+-- Used for a confirmed account change or to resume an interrupted removal.
+function Sync.clearAccount()
+    return beginRemoval() and finishRemoval()
 end
 
 function Sync.cancel()
@@ -63,17 +80,51 @@ end
 
 local function signedOut(result)
     if not Settings.signedIn() then return end
+    local revoked = result.error == "device_revoked" and result.details and result.details.code == "device_revoked"
+    Settings.lock()
+    local marked = revoked and beginRemoval()
     Sync.cancel()
-    Settings.signOut()
+    -- Closing the reader can write its last sidecar. Close it before removal.
     emit({ phase = "session_locked" })
-    if result.error == "device_revoked" and result.details and result.details.code == "device_revoked" then
-        Sync.clearAccount()
-    end
+    local ok
+    if revoked then ok = marked and finishRemoval()
+    else ok = Settings.signOut() end
     Sync.running = false
-    emit({ phase = "signed_out" })
+    emit({ phase = "signed_out", error = not ok and "storage" or nil })
 end
 
 Api.onUnauthorized = signedOut
+
+-- A proxy's HTML login screen can also return 200. Only a Foliore receipt
+-- acknowledges a queued change. A removed book is terminal as well.
+local function acknowledged(entry, result)
+    if result.status == 404 and result.error == "book_not_found" and result.details
+        and result.details.code == "book_not_found" then return true end
+    local reply = result.json
+    if result.status ~= 200 or result.error or type(reply) ~= "table" then return false end
+    if entry.route == "reading/position" then
+        return type(reply.saved) == "boolean" and (reply.clock == nil or type(reply.clock) == "number")
+    end
+    if entry.route == "reading/bookmark" or entry.route == "reading/bookmark-delete" then
+        if not Store.isArray(reply.bookmarks) then return false end
+        for _, mark in ipairs(reply.bookmarks) do
+            if type(mark) ~= "table" or type(mark.id) ~= "string" or type(mark.locator) ~= "table" then return false end
+        end
+        return true
+    end
+    local map
+    if entry.route == "books/rating" then map = reply.ratings
+    elseif entry.route == "reading/status" or entry.route == "reading/finished" then map = reply.reading end
+    if type(map) ~= "table" or (getmetatable(map) or {}).__jsontype == "array" then return false end
+    for _, id in ipairs(entry.body.ids) do
+        if entry.route == "books/rating" then
+            if map[id] ~= entry.body.rating then return false end
+        elseif entry.body.status ~= "unread" and entry.body.finished ~= false and type(map[id]) ~= "table" then
+            return false
+        end
+    end
+    return true
+end
 
 --- Sends the changes made here; stops at the first one the network refuses.
 local sending = false
@@ -101,7 +152,7 @@ local function sendQueue()
             signedOut(result)
             return false
         end
-        if result.status ~= 200 and result.error ~= "book_not_found" then
+        if not acknowledged(entry, result) then
             sending = false
             return false
         end
@@ -111,7 +162,6 @@ local function sendQueue()
             have.clock = math.max(have.clock or 0, result.json.clock)
         elseif (entry.route == "reading/bookmark" or entry.route == "reading/bookmark-delete") and result.status == 200 then
             local bookmarks = result.json and result.json.bookmarks
-            if type(bookmarks) ~= "table" then sending = false; return false end
             Store.have(entry.body.id).bookmarks = bookmarks
             if entry.undo then
                 for _, mark in ipairs(bookmarks) do
@@ -255,11 +305,9 @@ server can't be reached (a sync in the background).
 ]]
 function Sync.start(opts)
     opts = opts or {}
+    if Sync.running or Sync.needsRemoval() or not Settings.signedIn() then return false end
     if not Store.healthy() then
         emit({ phase = "error", error = "storage" })
-        return false
-    end
-    if Sync.running or not Settings.signedIn() then
         return false
     end
     Sync.running = true
@@ -299,10 +347,11 @@ function Sync.start(opts)
 
         -- Books that left the library (deleted, or moved to the Trash) leave the device.
         local s = Store.load()
+        local failures = dictionary_error and 1 or 0
         for id in pairs(s.have) do
             if not Store.book(id) then
-                Paths.removeBook(id)
-                s.have[id] = nil
+                if Paths.removeBook(id) then s.have[id] = nil
+                else failures = failures + 1 end
             end
         end
         Store.save()
@@ -323,8 +372,6 @@ function Sync.start(opts)
         end
         local done_covers, done_books = 0, 0
         local index = 0
-        local failures = dictionary_error and 1 or 0
-
         local function step()
             index = index + 1
             local task = tasks[index]

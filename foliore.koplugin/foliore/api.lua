@@ -139,7 +139,7 @@ local function transfer(options, address, headers, tmp)
     local result = { status = status, headers = response_headers }
     if tmp and status == 200 then
         local length = tonumber(Api.header(result, "Content-Length"))
-        if bytes == 0 or length and length ~= bytes or options.size and options.size ~= bytes
+        if bytes == 0 and options.size ~= 0 or length and length ~= bytes or options.size and options.size ~= bytes
             or options.route == "device/file" and not validEpub(tmp) then
             result.error = "invalid_file"
         end
@@ -152,7 +152,17 @@ local function transfer(options, address, headers, tmp)
             content = table.concat(chunks)
         end
         local manifest = options.route == "device/library" or options.route == "device/dictionaries"
-        result.json = content and Json.decode(content, manifest)
+        local receipt_map
+        if options.route == "books/rating" then receipt_map = "ratings"
+        elseif options.route == "reading/status" or options.route == "reading/finished" then receipt_map = "reading" end
+        result.json = content and Json.decode(content, manifest, receipt_map ~= nil)
+        if receipt_map and status == 200 then
+            -- A null value confirms clearing a rating or status. A missing key does not.
+            local values = type(result.json) == "table" and result.json[receipt_map]
+            for _, id in ipairs(options.body.ids) do
+                if type(values) ~= "table" or values[id] == nil then result.error = "invalid_receipt"; break end
+            end
+        end
         if manifest and status == 200 and not result.json then result.error = "invalid_manifest" end
         if status >= 400 then
             result.details = type(result.json) == "table" and type(result.json.error) == "table" and result.json.error or nil
@@ -203,7 +213,8 @@ function Api.request(options)
     if tmp then
         writing[tmp] = nil
         if result.status == 200 and not result.error then
-            if Paths.confined(directory, tmp) and Paths.confined(directory, options.file) and os.rename(tmp, options.file) then return result end
+            if Paths.confined(directory, tmp) and Paths.confined(directory, options.file)
+                and os.rename(tmp, options.file) and ffiUtil.fsyncDirectory(options.file) then return result end
             result.error = "disk"
         end
         os.remove(tmp)

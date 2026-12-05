@@ -9,6 +9,7 @@ local I18n = require("foliore/i18n")
 local InputDialog = require("ui/widget/inputdialog")
 local Settings = require("foliore/settings")
 local Store = require("foliore/store")
+local Sync = require("foliore/sync")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
 local _ = require("gettext")
@@ -25,6 +26,10 @@ function SignIn:setup()
     self.username = ""
     self.password = ""
     self.mode = "code"
+end
+
+function SignIn:onCloseWidget()
+    self.closed = true
 end
 
 --- A field: its label above, its box, and what was typed (or the hint, quieter).
@@ -76,7 +81,6 @@ function SignIn:paint(bb)
     local left = S(24)
     Theme.text(bb, left, S(36), leave, back_face, p.ink)
     self:tap(0, 0, left * 2 + Theme.textWidth(leave, back_face), S(60), function()
-        self.closed = true
         require("foliore/app").leave()
     end)
     local name = Theme.face(Theme.SERIF, 64)
@@ -203,6 +207,11 @@ function SignIn:connect()
     if self.closed or not self:ready() then
         return
     end
+    if Sync.needsRemoval() and not Sync.clearAccount() then
+        self.error = I18n.error("storage")
+        self:refresh("ui")
+        return
+    end
     self.busy = true
     self.error = nil
     self:refresh("ui")
@@ -235,7 +244,7 @@ function SignIn:connect()
                     text = I18n.t("signin.switchAccount"),
                     ok_text = _("Continue"),
                     ok_callback = function()
-                        if require("foliore/sync").clearAccount() then accept()
+                        if Sync.clearAccount() then accept()
                         else self.error = I18n.error("storage"); self:refresh("ui") end
                     end,
                 })

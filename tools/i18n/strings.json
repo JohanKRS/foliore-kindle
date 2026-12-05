@@ -33,6 +33,8 @@
   "settings.about": {"web": "settings.about"},
   "settings.version": {"web": "settings.version"},
   "settings.leave": {"en": "Back to the Kindle", "pt-BR": "Voltar ao Kindle", "es": "Volver al Kindle", "fr": "Revenir au Kindle", "de": "Zurück zum Kindle", "it": "Torna al Kindle", "ja": "Kindle に戻る", "zh-CN": "返回 Kindle"},
+  "settings.unsaved": {"en": "The latest changes could not be saved. Retry or leave the app and lose those changes.", "pt-BR": "Não foi possível salvar as últimas alterações. Tente de novo ou saia do aplicativo e descarte essas alterações.", "es": "No se pudieron guardar los últimos cambios. Inténtalo de nuevo o sal de la aplicación y descarta esos cambios.", "fr": "Impossible d’enregistrer les dernières modifications. Réessayez ou quittez l’application en perdant ces modifications.", "de": "Die letzten Änderungen konnten nicht gespeichert werden. Versuche es erneut oder verlasse die App und verwirf diese Änderungen.", "it": "Impossibile salvare le ultime modifiche. Riprova oppure esci dall’app e scarta queste modifiche.", "ja": "最新の変更を保存できませんでした。再試行するか、変更を破棄してアプリを終了してください。", "zh-CN": "无法保存最近的更改。请重试，或放弃这些更改并退出应用。"},
+  "settings.leaveUnsaved": {"en": "Leave without saving", "pt-BR": "Sair sem salvar", "es": "Salir sin guardar", "fr": "Quitter sans enregistrer", "de": "Ohne Speichern beenden", "it": "Esci senza salvare", "ja": "保存せずに終了", "zh-CN": "不保存并退出"},
   "book.back": {"web": "action.back"},
   "book.finished": {"web": "book.finished"},
   "book.abandoned": {"web": "book.abandoned"},

@@ -95,16 +95,36 @@ function Paths.exists(path)
     return lfs.attributes(path, "mode") == "file"
 end
 
+-- This empty file survives removal of books, covers, caches and dictionaries.
+-- After an interrupted removal it keeps the old library locked across restarts.
+function Paths.removalPending()
+    return lfs.symlinkattributes(Paths.root() .. "/account-removal.pending", "mode") ~= nil
+end
+
+function Paths.beginRemoval()
+    local dir = Paths.root()
+    local marker = dir .. "/account-removal.pending"
+    if not Paths.confined(dir, marker) then return false end
+    local file = io.open(marker, "ab")
+    if not file or not file:close() then return false end
+    return require("ffi/util").fsyncDirectory(dir)
+end
+
+function Paths.finishRemoval()
+    local dir = Paths.root()
+    return os.remove(dir .. "/account-removal.pending") and require("ffi/util").fsyncDirectory(dir)
+end
+
 --- Removes a book's file and KOReader's notes about it (its .sdr folder).
 function Paths.removeBook(id)
-    if not Paths.validId(id) then return end
-    local file = Paths.book(id)
-    if not Paths.confined(Paths.root(), file) then return false end
-    os.remove(file)
-    local sdr = Paths.root() .. "/books/" .. id .. ".sdr"
-    Paths.removeTree(sdr)
-    if Paths.confined(Paths.root(), Paths.cover(id, false)) then os.remove(Paths.cover(id, false)) end
-    if Paths.confined(Paths.root(), Paths.cover(id, true)) then os.remove(Paths.cover(id, true)) end
+    local dir = Paths.root()
+    if not Paths.validId(id) or not Paths.confined(dir, dir .. "/books") or not Paths.confined(dir, dir .. "/covers") then
+        return false
+    end
+    for _, file in ipairs({ Paths.book(id), Paths.cover(id, false), Paths.cover(id, true) }) do
+        if lfs.symlinkattributes(file) and not os.remove(file) then return false end
+    end
+    return Paths.removeTree(dir .. "/books/" .. id .. ".sdr")
 end
 
 function Paths.clearDownloads()

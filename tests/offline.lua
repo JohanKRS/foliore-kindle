@@ -16,6 +16,10 @@ Paths.root = function() return "memory" end
 Paths.state = function() return "memory/library.json" end
 Paths.confined = function() return true end
 Paths.exists = function() return true end
+local marker, writable = false, true
+Paths.removalPending = function() return marker end
+Paths.beginRemoval = function() if writable then marker = true end; return writable end
+Paths.finishRemoval = function() marker = false; return true end
 local deleted = false
 Paths.removeBook = function() deleted = true end
 Paths.clearDownloads = function() deleted = true; return true end
@@ -38,12 +42,14 @@ local Api = { defer = function(fn) fn() end, cancel = noop, header = function() 
 package.loaded["foliore/api"] = Api
 package.loaded["ui/uimanager"] = {}
 package.loaded["foliore/ai"] = { refresh = noop }
-local signed = true
+local signed, token = true, true
 package.loaded["foliore/settings"] = { signedIn = function() return signed end,
-    signOut = function() signed = false end, get = noop, set = noop }
+    lock = function() signed = false end,
+    signOut = function() signed, token = false, false; return true end, get = noop, set = noop }
 local dictionaries = require("foliore/dictionaries")
-local dict = {id="pt-en", version="v1", files={{name="pt-en.ifo",size=123}}}
+local dict = {id="pt-en", version="v1", files={{name="pt-en.ifo",size=123},{name="pt-en.idx",size=15},{name="pt-en.dict.dz",size=99}}}
 assert(#dictionaries.parse({ dictionaries = {dict} }) == 1)
+assert(not dictionaries.parse({dictionaries={{id="pt-en",version="v2",files={{name="pt-en.ifo",size=123}}}}}))
 assert(not dictionaries.parse({}) and not dictionaries.parse({ dictionaries={dict, {}} }))
 assert(#dictionaries.parse({ dictionaries={} }) == 0)
 package.loaded["foliore/dictionaries"] = { check = noop, download = function() return false end,
@@ -71,11 +77,30 @@ list = {status=200,json={account={id="user"},books={{id="bad/id"}}}}
 assert(Sync.start() and Sync.progress.phase == "error" and not deleted and Store.book("book"))
 Store.enqueueReading({id="book", at=9000000, seconds=37})
 assert(not Sync.sendQueued() and #Store.queue() == 1 and #attempts[1] == 32)
+local report_id = attempts[1]
+for _, ambiguous in ipairs({ {status=200}, {status=200,json={}}, {status=200,json={saved=true,clock="yesterday"}},
+    {status=502,error="book_not_found"} }) do
+    post = ambiguous
+    assert(not Sync.sendQueued() and #Store.queue() == 1 and attempts[#attempts] == report_id)
+end
 Store.enqueueReading({id="book", at=9010000, seconds=5})
 assert(#Store.queue() == 2)
 post = {status=200,json={saved=false}}
-assert(Sync.sendQueued() and #Store.queue() == 0 and attempts[1] == attempts[2] and attempts[2] ~= attempts[3])
+assert(Sync.sendQueued() and #Store.queue() == 0 and attempts[#attempts-1] == report_id and attempts[#attempts] ~= report_id)
+for _, change in ipairs({
+    {route="books/rating", body={ids={"book"},rating=4}, ack={ratings={book=4}}},
+    {route="reading/status", body={ids={"book"},status="abandoned"}, ack={reading={book={status="abandoned"}}}},
+    {route="reading/finished", body={ids={"book"},finished=true}, ack={reading={book={status="read"}}}},
+}) do
+    Store.enqueue({route=change.route, body=change.body})
+    post = {status=200,json={}}
+    assert(not Sync.sendQueued() and #Store.queue()==1)
+    post = {status=200,json=change.ack}
+    assert(Sync.sendQueued() and #Store.queue()==0)
+end
 Store.enqueue({route="reading/bookmark",body={id="book",locator={href="c",textOffset=1}}})
+post = {status=200,json={bookmarks={{}}}}
+assert(not Sync.sendQueued() and #Store.queue()==1)
 post = {status=200,json={bookmarks={{id="mark",locator={href="c",textOffset=1}}}}}
 assert(Sync.sendQueued() and Store.have("book").bookmarks[1].id == "mark")
 Store.enqueue({route="reading/bookmark-delete",body={id="book",bookmark="mark"}})
@@ -83,9 +108,26 @@ post = {status=200,json={bookmarks={}}}
 assert(Sync.sendQueued() and #Store.have("book").bookmarks == 0)
 Store.enqueueReading({id="book",at=9020000,seconds=3})
 post = {status=401,error="http_401"}
-assert(not Sync.sendQueued() and not signed and not deleted and #Store.queue()==1)
-signed = true
+assert(not Sync.sendQueued() and not signed and not deleted and #Store.queue()==1 and not Sync.needsRemoval())
+signed, token = true, true
 post = {status=401,error="device_revoked",details={code="device_revoked"}}
 Paths.exists = function() return false end
-assert(not Sync.sendQueued() and not signed and deleted and #Store.queue()==0 and #Store.books()==0)
+writable = false
+assert(not Sync.sendQueued() and not signed and token and not deleted and not marker and Sync.needsRemoval())
+assert(not Sync.start() and not Sync.clearAccount() and #Store.queue()==1)
+writable = true
+local clear = Paths.clearDownloads
+Paths.clearDownloads = function() return false end
+assert(not Sync.clearAccount() and marker and token and not deleted)
+-- A fresh process finds the marker even with the old token still on disk.
+package.loaded["foliore/sync"] = nil
+Sync = require("foliore/sync")
+signed = true
+assert(Sync.needsRemoval() and not Sync.start())
+Paths.clearDownloads = clear
+local dicts = package.loaded["foliore/dictionaries"]
+dicts.forget = function() return false end
+assert(not Sync.clearAccount() and marker and not signed and token and deleted and #Store.books()==0)
+dicts.forget = function() return true end
+assert(Sync.clearAccount() and not Sync.needsRemoval() and not token and #Store.queue()==0)
 print("Offline storage, dictionary manifest, retry, authentication and bookmark regressions passed.")

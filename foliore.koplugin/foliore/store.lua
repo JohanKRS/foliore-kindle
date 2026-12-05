@@ -110,7 +110,8 @@ function Store.index()
 end
 
 function Store.save()
-    if not state or unreadable then return false end
+    if not state then return true end
+    if unreadable then return false end
     local path = Paths.state()
     if not Paths.confined(Paths.root(), path) or not Paths.confined(Paths.root(), path .. ".tmp")
         or not Paths.confined(Paths.root(), path .. ".bak") then return false end

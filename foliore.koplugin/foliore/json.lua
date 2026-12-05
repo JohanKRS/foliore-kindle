@@ -24,12 +24,12 @@ local function strip(value, strict)
     return value
 end
 
-function Json.decode(text, strict)
+function Json.decode(text, strict, keep_nulls)
     local ok, value = pcall(rapidjson.decode, text)
     if not ok or value == nil then
         return nil
     end
-    return strip(value, strict)
+    return keep_nulls and value or strip(value, strict)
 end
 
 function Json.encode(value)

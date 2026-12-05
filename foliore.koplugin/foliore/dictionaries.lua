@@ -82,17 +82,18 @@ function Dictionaries.parse(json)
         if type(entry) == "table" and type(entry.id) == "string" and entry.id:match(ID) and type(entry.version) == "string"
             and #entry.id <= 64 and not ids[entry.id] and #entry.version <= 128 and entry.version:match("^%w+$") and Store.isArray(entry.files) then
             ids[entry.id] = true
-            local files, names, bytes, ok = {}, {}, 0, false
+            local files, names, bytes = {}, {}, 0
             for _, file in ipairs(entry.files) do
                 if type(file) == "table" and safeName(file.name) and not names[file.name:lower()]
                     and type(file.size) == "number" and file.size >= 0 and file.size == math.floor(file.size) then
                     names[file.name:lower()] = true
                     files[#files + 1] = { name = file.name, size = tonumber(file.size) or 0 }
-                    bytes = bytes + (tonumber(file.size) or 0)
-                    ok = ok or file.name:match("%.ifo$") ~= nil
+                    bytes = bytes + file.size
                 else return nil end
             end
-            if not ok then return nil end
+            local id = entry.id
+            if not names[id .. ".ifo"] or not names[id .. ".idx"]
+                or not (names[id .. ".dict"] or names[id .. ".dict.dz"]) then return nil end
             list[#list + 1] = {
                 id = entry.id,
                 words = type(entry.words) == "string" and entry.words or entry.id:match("^(.-)%-[a-z]+$"),
@@ -210,6 +211,7 @@ end
 function Dictionaries.forget()
     local dir = Dictionaries.dir()
     if not Paths.removeTree(dir) then return false end
+    if isDir(koreaderDir()) and not require("ffi/util").fsyncDirectory(koreaderDir()) then return false end
     Dictionaries.reload()
     return true
 end
@@ -239,7 +241,7 @@ function Dictionaries.check()
         wanted[entry.id] = entry
     end
     local dir = Dictionaries.dir()
-    if lfs.symlinkattributes(dir, "mode") == "link" then return nil end
+    if lfs.symlinkattributes(dir, "mode") == "link" then return nil, "disk" end
     util.makePath(dir)
     local changed = false
     for name in lfs.dir(dir) do
@@ -250,11 +252,12 @@ function Dictionaries.check()
             local old_id = name:match("^%.old%-(.+)$")
             if old_id and wanted[old_id] and not isDir(dir .. "/" .. old_id) then
                 -- Power was lost between the two renames.
-                if os.rename(path, dir .. "/" .. old_id) then changed = true end
+                if not os.rename(path, dir .. "/" .. old_id) then return nil, "disk" end
+                changed = true
             elseif old_id or not id:match(ID) or not entry
                 or (id ~= name and readFile(path .. "/.version") ~= entry.version) then
                 -- Gone from the server, a download of another version, or what a swap left behind.
-                Paths.removeTree(path)
+                if not Paths.removeTree(path) then return nil, "disk" end
                 changed = changed or id == name
             end
         end
@@ -288,9 +291,7 @@ end
 local function swap(entry)
     local dir = Dictionaries.dir()
     local new, current, old = dir .. "/.new-" .. entry.id, dir .. "/" .. entry.id, dir .. "/.old-" .. entry.id
-    if isDir(old) then
-        Paths.removeTree(old)
-    end
+    if isDir(old) and not Paths.removeTree(old) then return false end
     if isDir(current) and not os.rename(current, old) then
         return false
     end
@@ -298,10 +299,8 @@ local function swap(entry)
         os.rename(old, current)
         return false
     end
-    if isDir(old) then
-        Paths.removeTree(old)
-    end
-    return true
+    if not require("ffi/util").fsyncDirectory(dir) then return false end
+    return Paths.removeTree(old)
 end
 
 --[[--
@@ -363,8 +362,12 @@ function Dictionaries.download(jobs, report, finished, offline)
                 return UIManager:scheduleIn(0.05, nextDictionary)
             end
             local path = new .. "/" .. file.name
+            if not Paths.confined(dir, path) then
+                failures = failures + 1
+                return UIManager:nextTick(nextDictionary)
+            end
             -- A file that came before a sync cut short (written whole, or not at all).
-            if lfs.attributes(path, "size") == file.size then
+            if lfs.symlinkattributes(path, "mode") == "file" and lfs.attributes(path, "size") == file.size then
                 return UIManager:nextTick(nextFile)
             end
             fetchFile(entry, file, path, function(result)

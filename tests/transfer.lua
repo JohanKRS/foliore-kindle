@@ -12,7 +12,7 @@ package.loaded.socketutil = { set_timeout = function() end }
 package.loaded.ltn12 = {}
 local space = 32 * 1024 * 1024
 package.loaded.util = { diskUsage = function() return {available=space} end }
-package.loaded["ffi/util"] = { fsyncOpenedFile = function() return true end }
+package.loaded["ffi/util"] = { fsyncOpenedFile = function() return true end, fsyncDirectory = function() return true end }
 package.loaded["foliore/paths"] = {root = function() return "." end, confined = function() return true end}
 local calls, answer = 0
 local http = { request = function(request)
