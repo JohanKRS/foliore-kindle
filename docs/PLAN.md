@@ -32,8 +32,10 @@ mockups the design follows are in the project's files (`foliore-web/kindle-app/`
 Most of what the app needs exists already (books, covers, reading, ratings,
 stats, AI conversations). New:
 
-1. **Device sign-in.** `POST auth/device { username, password, name }` returns a
-   device token (`fdev_…`). Behind it is a session of a new kind (`device`) that
+1. **Device sign-in.** In Settings › Devices the web shows a 6-digit code that
+   lasts a few minutes; the Kindle sends the server address and that code
+   (`POST auth/device { code, name }`), or the username and password instead,
+   and gets a device token (`fdev_…`). The password is never kept on the Kindle. Behind it is a session of a new kind (`device`) that
    carries the library key sealed with the token, like the MCP access, and lasts
    until revoked. The app sends it as `Authorization: Bearer fdev_…`; requests
    with it need no CSRF token (nothing is sent on their behalf by a browser).
@@ -57,7 +59,9 @@ stats, AI conversations). New:
     (`href`, `progression`, `textOffset`, `quote`).
 - `patches/`: KOReader user patches that open Foliore instead of the file
   browser, hide KOReader's menus in the reader, and draw the sleep screen.
-- `launcher/`: how the Kindle starts it (a KUAL / KPM entry and a scriptlet).
+- `launcher/`: how the Kindle starts it: a scriptlet (`Foliore.sh` in
+  `documents/`) that shows in the Kindle's library as a book with its own
+  cover (`# Name:`, `# Author:` and `# Icon:` lines), and a KUAL entry.
 - `tools/build.sh`: downloads the fixed KOReader release for the Kindle
   (`kindlehf`, firmware 5.16.3 and later), adds the plugin and patches, and
   writes the release zip. GitHub Actions publishes it.
@@ -73,4 +77,7 @@ stats, AI conversations). New:
    ways, reading time.
 4. Statistics, account box, settings, sleep screen, color.
 5. Conversations about the library and the book.
-6. Release zip, install guide, first install on the Kindle.
+6. Release zip, install guide, first install on the Kindle. The first run is
+   part of the product: the launcher's cover (options shown before it is
+   final), installing by copying one folder, the sign-in screen with the code,
+   and the first sync showing the covers as they arrive.
