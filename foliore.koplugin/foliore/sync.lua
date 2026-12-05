@@ -268,6 +268,22 @@ function Sync.flush()
     end)
 end
 
+--[[--
+Sends what waits, now (for a screen that asks the server next and wants its
+answer to include it). False when it could not all be sent.
+]]
+function Sync.sendQueued()
+    if Sync.running or not Settings.signedIn() or not connected() then
+        return false
+    end
+    local sent = sendQueue()
+    if sent == "signed_out" then
+        signedOut()
+        return false
+    end
+    return sent
+end
+
 --- Sends a change made here now when it can, or at the next sync.
 function Sync.send(route, body, replace)
     Store.enqueue({ route = route, body = body, replace = replace })
