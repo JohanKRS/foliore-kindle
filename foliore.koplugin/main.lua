@@ -68,29 +68,29 @@ function Foliore:onReaderReady()
 end
 
 --[[--
-"Ask the AI" on a passage selected (in KOReader's menu for a selection, with
-the AI's key for the reader), and the conversation opened at once when the
-book was opened to have it (from the ✦'s menu or Conversations).
+A passage selected opens Foliore's menu for it, instead of KOReader's
+(reader/selection.lua): Ask the AI (with the AI's key for the reader), and,
+for a few words (an expression), the dictionary. A word alone held goes to
+the dictionary at once, as in KOReader. And the conversation opens at once
+when the book was opened to have it (from the ✦'s menu or Conversations).
 ]]
 function Foliore:startChat()
     local Ai = require("foliore/ai")
-    local I18n = require("foliore/i18n")
-    if self.ui.highlight then
-        self.ui.highlight:addToHighlightDialog("00_foliore_ask", function(highlight)
-            return {
-                text = I18n.t("chat.ask"),
-                show_in_highlight_dialog_func = function()
-                    return self.reading ~= nil and Ai.reader()
-                end,
-                callback = function()
-                    local selected = highlight.selected_text
-                    highlight:onClose()
-                    if selected then
-                        self:askAbout(selected)
-                    end
-                end,
-            }
-        end)
+    local highlight = self.ui.highlight
+    if highlight then
+        local own = highlight.onShowHighlightMenu
+        highlight.onShowHighlightMenu = function(this, index)
+            -- index: a highlight made before, which KOReader's own menu edits.
+            if index or not self.reading then
+                return own(this, index)
+            end
+            local ok, err = pcall(self.showSelection, self)
+            if not ok then
+                logger.warn("Foliore: the menu for the passage could not open", err)
+                return own(this, index)
+            end
+            return true
+        end
     end
     if require("foliore/app").takeTalk(self.reading.id) and Ai.reader() then
         require("ui/uimanager"):nextTick(function()
@@ -99,6 +99,48 @@ function Foliore:startChat()
             end
         end)
     end
+end
+
+-- Up to this many words, a passage selected can be looked up in the dictionary.
+local EXPRESSION = 3
+
+--- The menu for the passage selected, under it (nothing to offer: the passage goes).
+function Foliore:showSelection()
+    local highlight = self.ui.highlight
+    local selected = highlight.selected_text
+    if not selected or not selected.text then
+        return
+    end
+    local I18n = require("foliore/i18n")
+    local items = {}
+    if require("foliore/ai").reader() then
+        items[#items + 1] = { icon = "auto-awesome", label = I18n.t("chat.ask"), action = function()
+            highlight:onClose()
+            self:askAbout(selected)
+        end }
+    end
+    local dictionary = self.ui.dictionary
+    local _, words = selected.text:gsub("%S+", "")
+    if words <= EXPRESSION and dictionary and dictionary.enabled_dict_names and #dictionary.enabled_dict_names > 0 then
+        items[#items + 1] = { icon = "dictionary", label = I18n.t("reader.dictionary"), action = function()
+            -- The passage stays marked while the definition shows; the dictionary lets it go.
+            highlight:lookupDict()
+            highlight:onClose(true)
+        end }
+    end
+    if #items == 0 then
+        highlight:clear()
+        return
+    end
+    self:closeSelection()
+    self.selection = require("foliore/reader/selection"):new{
+        boxes = selected.sboxes or {},
+        items = items,
+        onDismiss = function()
+            highlight:clear()
+        end,
+    }
+    self.selection:show()
 end
 
 --- The conversation about the book, over the page.
@@ -394,7 +436,16 @@ function Foliore:closeControls()
     end
 end
 
+--- The book moved under the menu for a passage selected (another place, the type): the menu goes.
+function Foliore:closeSelection()
+    if self.selection then
+        self.selection:close()
+        self.selection = nil
+    end
+end
+
 function Foliore:onPageUpdate(page)
+    self:closeSelection()
     self:each("moved")
     -- The words a search went to stay marked until the page turns.
     if self.marked_page and page ~= self.marked_page then
@@ -406,11 +457,13 @@ function Foliore:onPageUpdate(page)
 end
 
 function Foliore:onPosUpdate()
+    self:closeSelection()
     self:each("moved")
 end
 
 function Foliore:onCloseDocument()
     self:each("close")
+    self:closeSelection()
     if self.talk and self.talk.cancel then
         self.talk.cancel()
     end

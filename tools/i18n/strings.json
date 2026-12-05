@@ -69,6 +69,7 @@
   "reader.addBookmark": {"web": "reader.addBookmark"},
   "reader.noBookmarks": {"web": "reader.noBookmarks"},
   "reader.search": {"web": "reader.search"},
+  "reader.dictionary": {"en": "Dictionary", "pt-BR": "Dicionário", "es": "Diccionario", "fr": "Dictionnaire", "de": "Wörterbuch", "it": "Dizionario", "ja": "辞書", "zh-CN": "词典"},
   "reader.searchHint": {"web": "reader.searchHint"},
   "reader.noResults": {"web": "reader.noResults"},
   "book.markRead": {"web": "book.markRead"},
