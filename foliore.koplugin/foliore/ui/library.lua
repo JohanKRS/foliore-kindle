@@ -25,6 +25,8 @@ local S = Theme.S
 
 local Library = Base:extend{
     name = "foliore_library",
+    -- Covers are pictures: the Kindle dithers them when it refreshes.
+    dithered = true,
 }
 
 local FINISHED = 0.995
@@ -127,7 +129,96 @@ function Library:setup()
     end
 end
 
+--[[--
+A swipe's page: down, the row that did not fit whole comes to the top; up, the
+rows above come in whole, the one at the top going to the bottom.
+]]
+function Library:pageStep(dir)
+    local s = self.scroll
+    local pad = S(17)
+    local rows, seen = {}, {}
+    for _, card in ipairs(self.cards) do
+        if not seen[card.y] then
+            seen[card.y] = true
+            rows[#rows + 1] = { top = card.y, bottom = card.y + card.slot + S(7) + card.text_h }
+        end
+    end
+    local target
+    if dir > 0 then
+        for _, row in ipairs(rows) do
+            if row.bottom > self.offset + s.height and row.top - pad > self.offset then
+                target = row.top - pad
+                break
+            end
+        end
+    else
+        local first
+        for _, row in ipairs(rows) do
+            if row.top >= self.offset then
+                first = row
+                break
+            end
+        end
+        if first then
+            for _, row in ipairs(rows) do
+                if row.top - pad >= first.bottom - s.height and row.top - pad < self.offset then
+                    target = row.top - pad
+                    break
+                end
+            end
+        end
+        if target and target <= (rows[1] and rows[1].top - pad or 0) then
+            target = 0
+        end
+    end
+    if not target then
+        return Base.pageStep(self, dir)
+    end
+    return target - self.offset
+end
+
+--- After a scroll, the covers of the page below and of half a page above are decoded while nothing happens.
+function Library:prefetch()
+    self.prefetching = (self.prefetching or 0) + 1
+    local generation = self.prefetching
+    local s = self.scroll
+    if not s or not self.cards then
+        return
+    end
+    local from, to = self.offset - math.floor(s.height / 2), self.offset + 2 * s.height
+    local queue = {}
+    for _, card in ipairs(self.cards) do
+        if card.y + card.slot >= from and card.y <= to then
+            queue[#queue + 1] = card
+        end
+    end
+    local index = 0
+    local function next()
+        if self.prefetching ~= generation then
+            return
+        end
+        index = index + 1
+        local card = queue[index]
+        if not card then
+            return
+        end
+        Covers.get(card.book.id, card.w, math.floor(card.w * Covers.ratio(card.book.id, false) + 0.5), false)
+        UIManager:scheduleIn(0.02, next)
+    end
+    UIManager:scheduleIn(0.6, next)
+end
+
+function Library:onScrolled()
+    self:prefetch()
+end
+
+--- Settings › Text changed: the cards' lines take another room.
+function Library:onFolioreTextChanged()
+    self:layout()
+end
+
 function Library:onCloseWidget()
+    self.prefetching = (self.prefetching or 0) + 1
     if self.unlisten then
         self.unlisten()
         self.unlisten = nil
@@ -170,20 +261,24 @@ function Library:entries()
 end
 
 -- The covers' width, the gap between them and the type, for each size (in the mockups' units, a screen 632 wide).
+-- Each size's columns fill the width between the margins (632 = 2 × 28 + columns × width + gaps).
 local SIZES = {
-    small = { columns = 4, width = 122, gap = 24, title = 15.5, small = 12 },
-    medium = { columns = 3, width = 160, gap = 40, title = 17.5, small = 13 },
-    large = { columns = 2, width = 256, gap = 48, title = 20, small = 14.5 },
+    small = { columns = 4, width = 130, gap = 18, title = 15.5, small = 12 },
+    medium = { columns = 3, width = 176, gap = 24, title = 17.5, small = 13 },
+    large = { columns = 2, width = 272, gap = 32, title = 20, small = 14.5 },
 }
+local MARGIN = Chrome.MARGIN
 -- How far a stack's books behind rise at their far corner, tilted as on the web.
 local RISE = 6
 
+--- The faces of a card's lines, at the size and weight of Settings › Text.
 local function faces(size)
     size = SIZES[size] or SIZES.medium
     return {
-        title = Theme.face(Theme.SERIF_BOLD, size.title),
-        author = Theme.face(Theme.SANS, size.small),
-        rating = Theme.face(Theme.SANS_BOLD, size.small - 0.5),
+        title = Theme.reading("title", size.title),
+        author = Theme.reading("body", size.small),
+        rating = Theme.reading("bold", size.small - 0.5),
+        mark = S(14 * Theme.textScale()),
     }
 end
 
@@ -210,7 +305,7 @@ function Library:layout()
     local size = SIZES[o.size] or SIZES.medium
     local f = faces(o.size)
     local width = S(size.width)
-    local mark = S(14) + S(5)
+    local mark = f.mark + S(5)
     local title_line = math.floor(f.title.size * 1.12 + 0.5)
     local small_line = math.floor(f.author.size * 1.25 + 0.5)
     self.lines = { title = title_line, small = small_line }
@@ -243,7 +338,7 @@ function Library:layout()
         if col == 0 then
             closeRow()
         end
-        local card = { x = S(36) + col * (width + S(size.gap)), w = width }
+        local card = { x = S(MARGIN) + col * (width + S(size.gap)), w = width }
         local book = entry.book
         if book then
             card.book = book
@@ -362,7 +457,7 @@ function Library:paintCard(bb, card, top)
     for i, line in ipairs(card.title) do
         local w = Theme.text(bb, card.x, base, line, f.title, p.ink)
         if i == #card.title and card.state ~= "unread" then
-            local size = S(14)
+            local size = f.mark
             local icon = card.state == "read" and "done" or "abandoned"
             local color = card.state == "read" and p.hex.moss or p.hex.abandoned
             Theme.paintIcon(bb, icon, card.x + w + S(5), base - size + S(2), size, color)
@@ -404,8 +499,25 @@ function Library:paint(bb)
 
     if self.status then
         local face = Theme.face(Theme.SANS, 13.5)
-        local tw = Theme.textWidth(self.status, face)
-        Theme.text(bb, math.floor((w - tw) / 2), top + S(28) - self.offset, self.status, face, p.muted)
+        local ly = top + S(28) - self.offset
+        if self.retry then
+            -- "Not downloaded: Dom Casmurro · Try again", centred, Try again in brass.
+            local bold = Theme.face(Theme.SANS_BOLD, 13.5)
+            local again, sep = I18n.t("sync.retry"), "  ·  "
+            local sw, aw = Theme.textWidth(sep, face), Theme.textWidth(again, bold)
+            local room = w - S(36) - sw - aw
+            local tw = math.min(Theme.textWidth(self.status, face), room)
+            local x = math.floor((w - tw - sw - aw) / 2)
+            x = x + Theme.text(bb, x, ly, self.status, face, p.muted, room)
+            x = x + Theme.text(bb, x, ly, sep, face, p.muted)
+            Theme.text(bb, x, ly, again, bold, p.brass_ink)
+            if ly > top then
+                self:tap(x - S(10), ly - S(24), aw + S(20), S(36), function() Sync.start() end)
+            end
+        else
+            local tw = Theme.textWidth(self.status, face)
+            Theme.text(bb, math.floor((w - tw) / 2), ly, self.status, face, p.muted)
+        end
     end
     if self.filters then
         -- "Showing only: Reading · Show all", centred, Show all in brass.
@@ -457,6 +569,10 @@ function Library:paint(bb)
     end
     if self.sync_progress then
         Theme.rect(bb, 0, S(Chrome.HEADER) - S(1), math.floor(w * self.sync_progress), S(2), p.brass)
+    end
+    if not self.prefetched then
+        self.prefetched = true
+        self:prefetch()
     end
     local current = Library.current()
     Chrome.bottomBar(self, bb, {
@@ -550,9 +666,40 @@ function Library:said(count)
     return count
 end
 
+--- What a sync did not bring, as the line names it: "Dom Casmurro", or "Dom Casmurro and 2 more".
+function Library.missedNames(missed)
+    local names, seen = {}, {}
+    local dictionaries = (Store.get("dictionaries") or {}).list or {}
+    for _, item in ipairs(missed or {}) do
+        local name
+        if item.kind == "dictionary" then
+            for _, entry in ipairs(dictionaries) do
+                if entry.id == item.id then name = entry.name end
+            end
+            name = name or item.id
+        elseif item.kind == "dictionaries" then
+            name = I18n.t("sync.dictionariesName")
+        else
+            local book = item.id and Store.book(item.id)
+            name = book and book.title
+        end
+        if name and not seen[name] then
+            seen[name] = true
+            names[#names + 1] = name
+        end
+    end
+    if #names == 0 then
+        return nil
+    elseif #names == 1 then
+        return names[1]
+    end
+    return I18n.t("sync.more", { title = names[1], count = #names - 1 })
+end
+
 function Library:onSync(event)
     local phase = event.phase
     local had_status = self.status ~= nil
+    self.retry = nil
     if phase == "list" then
         if #Store.books() == 0 then
             self.status = I18n.t("sync.first")
@@ -572,7 +719,11 @@ function Library:onSync(event)
         self.sync_progress = nil
         if (event.failures or 0) > 0 then
             self.first = false
-            self.status = I18n.t(event.error == "space" and "sync.space" or "sync.partial", { count = event.failures })
+            local names = event.error ~= "space" and Library.missedNames(event.missed)
+            self.status = names and I18n.t("sync.missed", { names = names })
+                or I18n.t(event.error == "space" and "sync.space" or "sync.partial", { count = event.failures })
+            -- Low storage stays until there is room; anything else can be tried again now.
+            self.retry = event.error ~= "space"
         elseif self.first then
             self.first = false
             self.status = I18n.t("sync.done")

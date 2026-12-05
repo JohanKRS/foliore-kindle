@@ -306,7 +306,7 @@ end
 --[[--
 Downloads the dictionaries check() gave, one after the other, each file in a
 process of its own. report({ done, total, id }) as each dictionary starts,
-and with done = total at the end; then finished(failures), or offline(reason)
+and with done = total at the end; then finished(failures, cause, ids of those that did not come), or offline(reason)
 when the network went away (reason "signed_out": the device was disconnected).
 ]]
 function Dictionaries.download(jobs, report, finished, offline)
@@ -317,6 +317,12 @@ function Dictionaries.download(jobs, report, finished, offline)
     local generation = Dictionaries.generation
     local dir = Dictionaries.dir()
     local index, failures = 0, 0
+    -- The ids of the dictionaries that did not come.
+    local missed = {}
+    local function fail(entry)
+        failures = failures + 1
+        missed[#missed + 1] = entry.id
+    end
     local nextDictionary
 
     local function finish(callback, ...)
@@ -332,19 +338,19 @@ function Dictionaries.download(jobs, report, finished, offline)
         local entry = jobs[index]
         if not entry then
             report({ done = #jobs, total = #jobs })
-            return finish(finished, failures)
+            return finish(finished, failures, nil, missed)
         end
         report({ done = index - 1, total = #jobs, id = entry.id })
         local new = dir .. "/.new-" .. entry.id
         if not Paths.confined(dir, new .. "/res") or not Paths.confined(dir, new .. "/.version") then
-            failures = failures + 1
+            fail(entry)
             return UIManager:nextTick(nextDictionary)
         end
         util.makePath(new .. "/res")
         local marker = new .. "/.version"
         if readFile(marker) ~= entry.version then
             if not util.writeToFile(entry.version, marker, true) or readFile(marker) ~= entry.version then
-                failures = failures + 1
+                fail(entry)
                 return UIManager:nextTick(nextDictionary)
             end
         end
@@ -357,13 +363,13 @@ function Dictionaries.download(jobs, report, finished, offline)
                 if swap(entry) then
                     Dictionaries.reload()
                 else
-                    failures = failures + 1
+                    fail(entry)
                 end
                 return UIManager:scheduleIn(0.05, nextDictionary)
             end
             local path = new .. "/" .. file.name
             if not Paths.confined(dir, path) then
-                failures = failures + 1
+                fail(entry)
                 return UIManager:nextTick(nextDictionary)
             end
             -- A file that came before a sync cut short (written whole, or not at all).
@@ -378,11 +384,11 @@ function Dictionaries.download(jobs, report, finished, offline)
                 if result.status == 401 then
                     return finish(offline, result)
                 end
-                if result.error == "space" then return finish(finished, failures + #jobs - index + 1, "space") end
+                if result.error == "space" then return finish(finished, failures + #jobs - index + 1, "space", missed) end
                 if result.status ~= 200 or result.error then
                     -- This dictionary waits for the next sync; the others come.
                     logger.warn("Foliore: a dictionary's file did not come", entry.id, file.name, result.error or result.status)
-                    failures = failures + 1
+                    fail(entry)
                     return UIManager:scheduleIn(0.05, nextDictionary)
                 end
                 UIManager:scheduleIn(0.05, nextFile)

@@ -9,10 +9,12 @@ local Chrome = require("foliore/ui/chrome")
 local Base = require("foliore/ui/base")
 local I18n = require("foliore/i18n")
 local Paths = require("foliore/paths")
+local Event = require("ui/event")
 local Settings = require("foliore/settings")
 local Store = require("foliore/store")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local Version = require("foliore/version")
 local lfs = require("libs/libkoreader-lfs")
 
@@ -146,6 +148,45 @@ function SettingsScreen:paint(bb)
             end
         end)
 
+    -- The text one reads in the app: its size and its weight side by side, each choice drawn as it would be.
+    local gap = S(28)
+    local half = math.floor((right - left - gap) / 2)
+    local second = left + half + gap
+    Theme.text(bb, left, y + S(26), I18n.t("settings.textSize"), label_face, p.muted, half)
+    Theme.text(bb, second, y + S(26), I18n.t("settings.textWeight"), label_face, p.muted, half)
+    y = y + S(SECTION)
+    local function samples(x, width, choices, current, choose)
+        local cw = math.floor(width / #choices)
+        for i, choice in ipairs(choices) do
+            local cx = x + (i - 1) * cw
+            Theme.choice(bb, cx, y + S(4), cw, S(42), "Aa", current == choice.key, choice.face, choice.face)
+            self:tap(cx, y, cw, S(50), function()
+                choose(choice.key)
+            end)
+        end
+    end
+    local sizes = {}
+    for _, size in ipairs(Theme.TEXT_SIZES) do
+        sizes[#sizes + 1] = { key = size[1], face = Theme.face(Theme.SANS, 15 * size[2]) }
+    end
+    local chosen_size = Settings.get("text_size") or "normal"
+    samples(left, half, sizes, chosen_size, function(key)
+        Settings.set("text_size", key)
+        UIManager:broadcastEvent(Event:new("FolioreTextChanged"))
+        UIManager:setDirty("all", "ui")
+    end)
+    local weights = {
+        { key = "normal", face = Theme.face(Theme.SANS, 17) },
+        { key = "medium", face = Theme.face(Theme.SANS_MEDIUM, 17) },
+        { key = "strong", face = Theme.face(Theme.SANS_SEMIBOLD, 17) },
+    }
+    samples(second, half, weights, Theme.textWeight(), function(key)
+        Settings.set("text_weight", key)
+        UIManager:broadcastEvent(Event:new("FolioreTextChanged"))
+        UIManager:setDirty("all", "ui")
+    end)
+    y = y + S(CHIPS)
+
     section(I18n.t("settings.about"))
     row(I18n.t("settings.version"), Version)
     -- Licenses and acknowledgements ›
@@ -184,7 +225,7 @@ function SettingsScreen:showLicenses()
     self.licenses = require("foliore/ui/licenses"):new{
         onBack = function()
             if self.licenses then
-                UIManager:close(self.licenses, "ui")
+                UIManager:close(self.licenses, Refresh.SCREEN)
                 self.licenses = nil
             end
         end,

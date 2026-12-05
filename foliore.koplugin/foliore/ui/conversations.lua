@@ -20,6 +20,8 @@ local ROW = 92
 
 local Conversations = Base:extend{
     name = "foliore_conversations",
+    -- Covers are pictures: the Kindle dithers them when it refreshes.
+    dithered = true,
 }
 
 --- Conversations:new{ onOpen(conversation), onClose }.
@@ -60,10 +62,12 @@ function Conversations:paint(bb)
     Theme.rect(bb, 0, 0, w, h, p.bg)
     local top = S(HEADER) + 1
     local height = h - top
-    local row = S(ROW)
+    -- At the size and weight of Settings › Text (k: the size's factor).
+    local k = Theme.textScale()
+    local row = S(ROW * k)
     self.scroll = { top = top, height = height, content = #self.list * row + S(16) }
-    local title = Theme.face(Theme.SANS_BOLD, 16)
-    local small = Theme.face(Theme.SANS, 13)
+    local title = Theme.reading("bold", 16)
+    local small = Theme.reading("body", 13)
     local x0, x1 = S(PAD), w - S(PAD)
     local view = bb:viewport(0, top, w, height)
     for i, conversation in ipairs(self.list) do
@@ -82,11 +86,11 @@ function Conversations:paint(bb)
             local tx = x0 + S(48) + S(18)
             local date = when(conversation.updatedAt)
             local dw = Theme.textWidth(date, small)
-            Theme.text(view, x1 - dw, mid - S(14), date, small, p.muted)
-            Theme.text(view, tx, mid - S(14), AiMenu.label(conversation), small, p.muted, x1 - dw - S(16) - tx)
+            Theme.text(view, x1 - dw, mid - S(14 * k), date, small, p.muted)
+            Theme.text(view, tx, mid - S(14 * k), AiMenu.label(conversation), small, p.muted, x1 - dw - S(16) - tx)
             local lines = Theme.wrap(AiMenu.words(conversation), title, x1 - tx, 2)
             for j, line in ipairs(lines) do
-                Theme.text(view, tx, mid + S(10) + (j - 1) * S(21) - (#lines - 1) * S(4), line, title, p.ink)
+                Theme.text(view, tx, mid + S(10 * k) + (j - 1) * S(21 * k) - (#lines - 1) * S(4 * k), line, title, p.ink)
             end
             if i < #self.list then
                 Theme.rect(view, tx, y + row - 1, x1 - tx, math.max(1, S(1)), p.line)

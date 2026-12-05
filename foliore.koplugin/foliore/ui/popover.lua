@@ -9,6 +9,7 @@ local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local Screen = Device.screen
 
 local S = Theme.S
@@ -84,7 +85,7 @@ function Popover:onTapPopover(_, ges)
 end
 
 function Popover:close()
-    UIManager:close(self, "ui", self.box)
+    UIManager:close(self, Refresh.WINDOW, self.box)
 end
 
 function Popover:show()

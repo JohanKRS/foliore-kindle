@@ -12,6 +12,7 @@ local InputContainer = require("ui/widget/container/inputcontainer")
 local Store = require("foliore/store")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local logger = require("logger")
 local Screen = Device.screen
 
@@ -83,6 +84,10 @@ function Account:init()
             TapAccount = { GestureRange:new{ ges = "tap", range = self.dimen } },
             PanAccount = { GestureRange:new{ ges = "pan", range = self.dimen } },
             PanReleaseAccount = { GestureRange:new{ ges = "pan_release", range = self.dimen } },
+            -- A finger that rests on the knob before sliding holds, then pans.
+            HoldAccount = { GestureRange:new{ ges = "hold", range = self.dimen } },
+            HoldPanAccount = { GestureRange:new{ ges = "hold_pan", range = self.dimen } },
+            HoldReleaseAccount = { GestureRange:new{ ges = "hold_release", range = self.dimen } },
             SwipeAccount = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         }
     end
@@ -173,9 +178,10 @@ function Account:paint(bb)
         if item.kind == "who" then
             local size = S(34)
             Chrome.avatar(bb, left - S(4), y + math.floor((hgt - size) / 2), size)
+            local right = Chrome.battery(bb, box.x + box.w - S(18), y + math.floor(hgt / 2))
             local account = Store.get("account")
             Theme.text(bb, text_x, y + math.floor(hgt / 2) + S(6), account and account.username or "", bold, p.ink,
-                box.x + box.w - text_x - S(16))
+                right - text_x - S(16))
         elseif item.kind == "line" then
             Theme.rect(bb, box.x + S(1), y + math.floor(hgt / 2), box.w - S(2), math.max(1, S(1)), p.line)
         elseif item.kind == "row" or item.kind == "label" then
@@ -220,6 +226,40 @@ local function fractionAt(place, x)
     return (x - place.x0) / math.max(1, place.x1 - place.x0)
 end
 
+--- Repaints a slider's row. The light's colour does not survive the fast
+--- black-and-white refresh, so a slider always refreshes as ui.
+function Account:refreshRow(place)
+    UIManager:setDirty(self, "ui", Geom:new{ x = self.box.x, y = place.y, w = self.box.w, h = place.h })
+end
+
+--- Moves a slider to x: the knob follows the finger and the light changes
+--- with it, once per step of the light.
+function Account:slide(place, x)
+    local key = place.item.key
+    local value = math.max(0, math.min(1, fractionAt(place, x)))
+    self.dragging = { key = key, value = value, place = place }
+    local step = math.floor(value * 24 + 0.5)
+    if self.applied ~= key .. step then
+        self.applied = key .. step
+        self:set(key, value)
+    end
+    self:refreshRow(place)
+end
+
+--- Ends a slide where the finger left it; the knob then shows the light's own value.
+function Account:endSlide(x)
+    local dragging = self.dragging
+    if not dragging then
+        return
+    end
+    if x then
+        self:slide(dragging.place, x)
+    end
+    self:set(dragging.key, self.dragging.value)
+    self.dragging, self.applied = nil, nil
+    self:refreshRow(dragging.place)
+end
+
 function Account:onTapAccount(_, ges)
     local pos = ges.pos
     if not pos:intersectWith(self.box) then
@@ -232,8 +272,8 @@ function Account:onTapAccount(_, ges)
     end
     local item = place.item
     if item.kind == "slider" then
-        self:set(item.key, fractionAt(place, pos.x))
-        UIManager:setDirty(self, "ui", Geom:new{ x = self.box.x, y = place.y, w = self.box.w, h = place.h })
+        self:slide(place, pos.x)
+        self:endSlide()
     elseif item.toggle == "wifi" then
         self:toggleWifi()
     elseif item.action then
@@ -244,22 +284,32 @@ function Account:onTapAccount(_, ges)
 end
 
 function Account:onPanAccount(_, ges)
-    local place = self:placeAt(ges.start_pos or ges.pos)
+    local place = self.dragging and self.dragging.place or self:placeAt(ges.start_pos or ges.pos)
     if place and place.item.kind == "slider" then
-        self.dragging = { key = place.item.key, value = math.max(0, math.min(1, fractionAt(place, ges.pos.x))), place = place }
-        UIManager:setDirty(self, "fast", Geom:new{ x = self.box.x, y = place.y, w = self.box.w, h = place.h })
+        self:slide(place, ges.pos.x)
     end
     return true
 end
 
-function Account:onPanReleaseAccount()
-    local dragging = self.dragging
-    if dragging then
-        self.dragging = nil
-        self:set(dragging.key, dragging.value)
-        UIManager:setDirty(self, "ui", Geom:new{ x = self.box.x, y = dragging.place.y, w = self.box.w, h = dragging.place.h })
+function Account:onPanReleaseAccount(_, ges)
+    self:endSlide(ges and ges.pos and ges.pos.x)
+    return true
+end
+
+function Account:onHoldAccount(_, ges)
+    local place = self:placeAt(ges.pos)
+    if place and place.item.kind == "slider" then
+        self:slide(place, ges.pos.x)
     end
     return true
+end
+
+function Account:onHoldPanAccount(_, ges)
+    return self:onPanAccount(_, ges)
+end
+
+function Account:onHoldReleaseAccount(_, ges)
+    return self:onPanReleaseAccount(_, ges)
 end
 
 function Account:onSwipeAccount(_, ges)
@@ -268,10 +318,12 @@ function Account:onSwipeAccount(_, ges)
         return true
     end
     -- A quick slide along a slider sets it where the finger left it.
-    local place = self:placeAt(ges.pos)
+    local place = self.dragging and self.dragging.place or self:placeAt(ges.pos)
     if place and place.item.kind == "slider" and ges.end_pos then
-        self:set(place.item.key, fractionAt(place, ges.end_pos.x))
-        UIManager:setDirty(self, "ui", Geom:new{ x = self.box.x, y = place.y, w = self.box.w, h = place.h })
+        self.dragging = self.dragging or { key = place.item.key, value = 0, place = place }
+        self:endSlide(ges.end_pos.x)
+    else
+        self.dragging, self.applied = nil, nil
     end
     return true
 end
@@ -286,7 +338,7 @@ function Account:close()
         return
     end
     self.closed = true
-    UIManager:close(self, "ui", self.box)
+    UIManager:close(self, Refresh.WINDOW, self.box)
     if self.onClose then
         self.onClose()
     end

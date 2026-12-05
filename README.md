@@ -65,6 +65,9 @@ The zip also carries other people's work, each under its own license:
 - **[Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant)**, by the
   Cormorant Project Authors, under the SIL Open Font License 1.1
   ([fonts/OFL.txt](foliore.koplugin/fonts/OFL.txt)).
+- **[Noto Sans](https://github.com/notofonts/latin-greek-cyrillic)** Medium and
+  SemiBold, for the heavier text weights, by the Noto Project Authors, under the
+  SIL Open Font License 1.1 ([fonts/NotoSans-OFL.txt](foliore.koplugin/fonts/NotoSans-OFL.txt)).
 - **[Material Icons](https://github.com/google/material-design-icons)**, by Google,
   under the Apache License 2.0 ([icons/NOTICE](foliore.koplugin/icons/NOTICE),
   [icons/LICENSE-2.0.txt](foliore.koplugin/icons/LICENSE-2.0.txt)).

@@ -19,6 +19,7 @@ local Device = require("device")
 local Geom = require("ui/geometry")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local Screen = Device.screen
 
 local S = Theme.S
@@ -166,7 +167,7 @@ function Panel:close()
     if self.onClosing then
         self:onClosing()
     end
-    UIManager:close(self, "ui", self.box)
+    UIManager:close(self, Refresh.WINDOW, self.box)
     if self.onClose then
         self.onClose()
     end

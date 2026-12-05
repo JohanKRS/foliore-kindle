@@ -4,14 +4,17 @@ shown and kept for the next paints (the last few dozen), its proportions read
 from the file's header without decoding it, and a drawn cover for the books
 whose image has not come yet.
 ]]
+local Blitbuffer = require("ffi/blitbuffer")
 local Paths = require("foliore/paths")
 local RenderImage = require("ui/renderimage")
 local Store = require("foliore/store")
 local Theme = require("foliore/theme")
+local ffi = require("ffi")
 
 local Covers = {}
 
-local MAX = 36
+-- Three pages of the library at the medium size, the one shown and the next ones decoded ahead.
+local MAX = 54
 local cache, order = {}, {}
 local ratios = {}
 
@@ -103,6 +106,34 @@ function Covers.ratio(id, full)
     return ratio
 end
 
+-- How much more colour a cover gets on a colour screen: the Kaleido panel mutes
+-- what it shows, and the Kindle's own library brightens its covers the same way.
+local VIVID = 1.3
+
+--- Gives a decoded cover more colour, in place (RGB images only).
+local function vivid(bb)
+    local kind = bb:getType()
+    local size = kind == Blitbuffer.TYPE_BBRGB32 and 4 or kind == Blitbuffer.TYPE_BBRGB24 and 3 or nil
+    if not size then
+        return
+    end
+    local data = ffi.cast("uint8_t*", bb.data)
+    local stride = tonumber(bb.stride)
+    local floor = math.floor
+    for y = 0, bb:getHeight() - 1 do
+        local row = y * stride
+        for x = 0, bb:getWidth() - 1 do
+            local i = row + x * size
+            local r, g, b = data[i], data[i + 1], data[i + 2]
+            local l = 0.299 * r + 0.587 * g + 0.114 * b
+            r, g, b = l + (r - l) * VIVID, l + (g - l) * VIVID, l + (b - l) * VIVID
+            data[i] = r < 0 and 0 or r > 255 and 255 or floor(r + 0.5)
+            data[i + 1] = g < 0 and 0 or g > 255 and 255 or floor(g + 0.5)
+            data[i + 2] = b < 0 and 0 or b > 255 and 255 or floor(b + 0.5)
+        end
+    end
+end
+
 --- The cover as a blitbuffer w × h, or nil when it isn't here.
 function Covers.get(id, w, h, full)
     local path = Paths.cover(id, full)
@@ -120,6 +151,9 @@ function Covers.get(id, w, h, full)
         return nil
     end
     bb = RenderImage:scaleBlitBuffer(image, w, h, true)
+    if Theme.color() then
+        vivid(bb)
+    end
     remember(key, bb)
     return bb
 end

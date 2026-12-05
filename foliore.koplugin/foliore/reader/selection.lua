@@ -11,6 +11,7 @@ local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local Screen = Device.screen
 
 local S = Theme.S
@@ -126,7 +127,7 @@ function Selection:close()
         return
     end
     self.closed = true
-    UIManager:close(self, "ui", self.area)
+    UIManager:close(self, Refresh.WINDOW, self.area)
 end
 
 function Selection:show()

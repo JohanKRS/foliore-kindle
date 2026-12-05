@@ -234,10 +234,13 @@ local function checkDictionaries()
 end
 
 --- Downloads the dictionaries checkDictionaries() gave, after the books, with the Kindle free meanwhile.
-local function downloadDictionaries(jobs, failures, changed)
-    local function finish(missed, cause)
+local function downloadDictionaries(jobs, failures, missed, changed)
+    local function finish(count, cause, ids)
         Sync.running = false
-        emit({ phase = "done", failures = failures + missed, error = cause, changed = changed })
+        for _, id in ipairs(ids or {}) do
+            missed[#missed + 1] = { kind = "dictionary", id = id }
+        end
+        emit({ phase = "done", failures = failures + count, error = cause, changed = changed, missed = missed })
     end
     if not Dictionaries.download(jobs, function(p)
         emit({ phase = "dictionaries", done = p.done, total = p.total, id = p.id })
@@ -357,7 +360,12 @@ function Sync.start(opts)
 
         -- Books that left the library (deleted, or moved to the Trash) leave the device.
         local s = Store.load()
+        -- What did not come, for the line that names it: { kind, id }.
+        local missed = {}
         local failures = dictionary_error and 1 or 0
+        if dictionary_error then
+            missed[1] = { kind = "dictionaries" }
+        end
         for id in pairs(s.have) do
             if not Store.book(id) then
                 if Paths.removeBook(id) then s.have[id] = nil
@@ -388,7 +396,7 @@ function Sync.start(opts)
             if generation ~= Sync.generation then return end
             if not task then
                 if not Store.save() then failures = failures + 1 end
-                downloadDictionaries(dictionaries, failures, #tasks > 0)
+                downloadDictionaries(dictionaries, failures, missed, #tasks > 0)
                 return
             end
             local result = fetch(task)
@@ -406,11 +414,13 @@ function Sync.start(opts)
             if result.error == "space" then
                 Store.save()
                 Sync.running = false
-                emit({ phase = "done", failures = failures + #tasks - index + 1, error = "space", changed = true })
+                emit({ phase = "done", failures = failures + #tasks - index + 1, error = "space", changed = true, missed = missed })
                 return
             end
             if result.error or result.status ~= 200 and result.status ~= 304 then
+                logger.warn("Foliore: a download did not come", task.kind, task.id, result.error or result.status)
                 failures = failures + 1
+                missed[#missed + 1] = { kind = task.kind, id = task.id }
             end
             if task.kind == "cover" then
                 done_covers = done_covers + 1

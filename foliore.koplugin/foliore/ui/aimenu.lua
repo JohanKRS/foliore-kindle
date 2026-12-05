@@ -13,6 +13,7 @@ local InputContainer = require("ui/widget/container/inputcontainer")
 local Store = require("foliore/store")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local logger = require("logger")
 local Screen = Device.screen
 
@@ -188,7 +189,7 @@ function AiMenu:close()
         return
     end
     self.closed = true
-    UIManager:close(self, "ui", self.box)
+    UIManager:close(self, Refresh.WINDOW, self.box)
     if self.onClose then
         self.onClose()
     end

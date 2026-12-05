@@ -46,6 +46,8 @@ end
 
 local Stats = Base:extend{
     name = "foliore_stats",
+    -- Covers are pictures: the Kindle dithers them when it refreshes.
+    dithered = true,
 }
 
 -- ---- The time read ----
