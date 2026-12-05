@@ -68,6 +68,16 @@ The zip also carries other people's work, each under its own license:
   under the Apache License 2.0 ([icons/NOTICE](foliore.koplugin/icons/NOTICE),
   [icons/LICENSE-2.0.txt](foliore.koplugin/icons/LICENSE-2.0.txt)).
 
+The dictionaries are not in the zip: each Kindle takes them from its own Foliore
+server, which downloads those its administrator adds. They are
+**[Wiktionary](https://www.wiktionary.org/)**'s, by its contributors, under the
+Creative Commons Attribution-ShareAlike 4.0 license
+([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), built as StarDict
+dictionaries by **[xxyzz/wiktionary_stardict](https://github.com/xxyzz/wiktionary_stardict)**
+(GPL-3.0-or-later) and repacked unchanged on Foliore Web's `dictionaries` release.
+
+The app shows these licenses in Settings › About › Licenses and acknowledgements.
+
 Foliore is an independent project. It is not affiliated with, endorsed by or
 sponsored by Amazon, nor by the KOReader project. Kindle is a trademark of
 Amazon.com, Inc. or its affiliates.
@@ -83,3 +93,6 @@ Amazon.com, Inc. or its affiliates.
 - The Kindle developers of the [MobileRead forums](https://www.mobileread.com/forums/),
   whose years of work on the Kindle's insides all of the above builds on.
 - The Cormorant project, for the type of the titles, and Google, for Material Icons.
+- Wiktionary's contributors, for the definitions, and
+  [xxyzz](https://github.com/xxyzz/wiktionary_stardict), for building them into
+  dictionaries KOReader reads.

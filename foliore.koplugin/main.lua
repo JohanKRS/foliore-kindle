@@ -65,6 +65,13 @@ function Foliore:onReaderReady()
     if not asked then
         logger.warn("Foliore: the conversation about the book could not start", failure)
     end
+    -- A word's definitions in Foliore's window, the book's language first (reader/dictionary.lua).
+    local looked, problem = pcall(function()
+        require("foliore/reader/dictionary").install(self)
+    end)
+    if not looked then
+        logger.warn("Foliore: the dictionary's window could not be set", problem)
+    end
 end
 
 --[[--
@@ -474,6 +481,9 @@ end
 
 function Foliore:onPageUpdate(page)
     self:closeSelection()
+    if self.lookup then
+        self.lookup:close()
+    end
     self:each("moved")
     -- The words a search went to stay marked until the page turns.
     if self.marked_page and page ~= self.marked_page then
