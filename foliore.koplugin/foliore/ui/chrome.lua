@@ -140,30 +140,35 @@ function Chrome.bottomBar(screen, bb, opts)
     Theme.text(bb, cx - math.floor(Theme.textWidth(label, lf) / 2), label_y, label, lf, active and p.brass_ink or p.ink)
     screen:tap(0, top, third, h - top, opts.onLibrary)
 
-    -- The book in the middle, raised in a tab above the bar.
+    -- The book in the middle, standing over the bar, and the bar rising around it (as on the phone).
     cx = math.floor(w / 2)
     local book = opts.book
     if book then
-        local tab_w, tab_h = S(48), S(27)
-        local tx, ty = cx - math.floor(tab_w / 2), top - tab_h
-        -- A ring of the page's colour around the tab keeps it clear over a dark cover.
-        Theme.roundRect(bb, tx - line, ty - line, tab_w + 2 * line, tab_h + S(12), p.bg, S(7))
-        Theme.border(bb, tx, ty, tab_w, tab_h + S(12), line, p.ink, S(6))
-        Theme.rect(bb, tx, top, tab_w, S(14), p.bg)
-        Theme.rect(bb, tx + line, ty + line, tab_w - 2 * line, tab_h, p.bg)
-        local cw = S(36)
-        local ch = math.floor(cw * Covers.ratio(book.id, false) + 0.5)
-        local cy = ty + S(5)
-        Covers.paint(bb, book, tx + S(6), cy, cw, ch, false, S(2))
+        Chrome.rise(bb, cx, top, line)
+        -- 36 by 52, as on the phone: the cover fills it, cut to the middle (as object-fit: cover).
+        local cw, ch = S(36), S(52)
+        local cx0, cy = cx - math.floor(cw / 2), top - S(15)
+        local ratio = Covers.ratio(book.id, false)
+        local iw, ih = cw, math.floor(cw * ratio + 0.5)
+        if ih < ch then
+            iw, ih = math.floor(ch / ratio + 0.5), ch
+        end
+        local image = Covers.get(book.id, iw, ih, false)
+        if image then
+            bb:blitFrom(image, cx0, cy, math.floor((image:getWidth() - cw) / 2), math.floor((image:getHeight() - ch) / 2), cw, ch)
+            Covers.corners(bb, cx0, cy, cw, ch, S(3), p.bg)
+        else
+            Covers.paint(bb, book, cx0, cy, cw, ch, false, S(3))
+        end
         local fraction = book.reading and book.reading.fraction
         if fraction and fraction > 0 and not (book.reading.finishedAt or book.reading.abandonedAt) then
-            Chrome.progress(bb, tx + S(6), cy + ch - S(3), cw, S(3), fraction)
+            Chrome.progress(bb, cx0, cy + ch - S(3), cw, S(3), fraction)
         end
         active = opts.active == "book"
         lf = active and bold or face
         label = opts.label or I18n.t("nav.continue")
         Theme.text(bb, cx - math.floor(Theme.textWidth(label, lf) / 2), label_y, label, lf, active and p.brass_ink or p.ink)
-        screen:tap(third, ty, w - 2 * third, h - ty, opts.onBook)
+        screen:tap(third, top - S(20), w - 2 * third, h - top + S(20), opts.onBook)
     end
 
     -- The account
@@ -174,6 +179,35 @@ function Chrome.bottomBar(screen, bb, opts)
     label = account and account.username or ""
     Theme.text(bb, cx - math.floor(math.min(Theme.textWidth(label, face), third - S(20)) / 2), label_y, label, face, p.ink, third - S(20))
     screen:tap(w - third, top, third, h - top, opts.onAccount)
+end
+
+--[[--
+The bar's rise around the book in the middle, as the web draws it on the
+phone: 58 wide and 20 over the bar's line, round at the top and curving into
+the bar at its foot, filled with the bar's colour; the line goes up and over
+it, unbroken. cx: its middle; top: the bar's line (line pixels thick).
+]]
+function Chrome.rise(bb, cx, top, line)
+    local p = Theme.palette()
+    local w, h = S(58), S(21)
+    local x, y = cx - math.floor(w / 2), top + line - h
+    -- The line's width in the drawing's units (58 across), so that it matches the bar's.
+    local t = line * 58 / w
+    local half = t / 2
+    local xl, xr, yb, yt = 6 + half, 52 - half, 21 - half, half
+    local path = string.format(
+        "M0 %.3f H%.3f A6 6 0 0 0 %.3f %.3f V%.3f A6.5 6.5 0 0 1 %.3f %.3f H%.3f A6.5 6.5 0 0 1 %.3f %.3f V%.3f A6 6 0 0 0 %.3f %.3f H58",
+        yb, xl - 6, xl, yb - 6, yt + 6.5, xl + 6.5, yt, xr - 6.5, xr, yt + 6.5, yb - 6, xr + 6, yb)
+    local svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 58 21" width="' .. w .. '" height="' .. h .. '">'
+        .. '<path fill="' .. p.hex.bg .. '" d="M0 20h.5A5.5 5.5 0 0 0 6 14.5V7a7 7 0 0 1 7-7h32a7 7 0 0 1 7 7v7.5a5.5 5.5 0 0 0 5.5 5.5h.5v1H0z"/>'
+        .. '<path fill="none" stroke="' .. p.hex.ink .. '" stroke-width="' .. string.format("%.3f", t) .. '" d="' .. path .. '"/>'
+        .. "</svg>"
+    local shape = Theme.svg("rise-" .. p.hex.bg:sub(2) .. p.hex.ink:sub(2) .. "-" .. line, svg, w, h)
+    if shape then
+        -- The bar's own line stops under the rise; the drawing carries it over.
+        Theme.rect(bb, x, top, w, line, p.bg)
+        bb:alphablitFrom(shape, x, y, 0, 0, w, h)
+    end
 end
 
 --- A reading progress bar over the foot of a cover: read part in brass, the rest lightened.
