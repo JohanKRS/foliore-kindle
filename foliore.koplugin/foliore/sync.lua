@@ -95,11 +95,21 @@ end
 
 Api.onUnauthorized = signedOut
 
+-- Foliore's own error, not a proxy's page with the same status.
+local function refused(result, code)
+    return result.error == code and result.details ~= nil and result.details.code == code
+end
+
 -- A proxy's HTML login screen can also return 200. Only a Foliore receipt
--- acknowledges a queued change. A removed book is terminal as well.
+-- acknowledges a queued change. A removed book is terminal as well, and so is
+-- a change Foliore refuses as invalid: sent again it gets the same answer, and
+-- it would hold back the queue, and every sync, behind it for good.
 local function acknowledged(entry, result)
-    if result.status == 404 and result.error == "book_not_found" and result.details
-        and result.details.code == "book_not_found" then return true end
+    if result.status == 404 and refused(result, "book_not_found") then return true end
+    if result.status == 400 and refused(result, "invalid_field") then
+        logger.warn("Foliore: the server refused a change for good", entry.route, result.details.field)
+        return true
+    end
     local reply = result.json
     if result.status ~= 200 or result.error or type(reply) ~= "table" then return false end
     if entry.route == "reading/position" then
