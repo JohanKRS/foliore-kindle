@@ -238,6 +238,7 @@ function Book:setState(status)
         -- Not read: its progress and its place go, and it opens from the start.
         book.reading = nil
         book.position = nil
+        Store.forgetPlace(book.id)
     end
     Store.save()
     Sync.send("reading/status", { ids = { book.id }, status = status }, "status:" .. book.id)
