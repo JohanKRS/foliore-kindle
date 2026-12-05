@@ -105,7 +105,7 @@ local function progress(bb, x, w, bottom, fraction)
     local bar_w, bar_h = S(230), math.max(2, S(3))
     local bar_y = bottom - S(66) - bar_h
     local percent = math.floor(math.max(0, math.min(1, fraction)) * 100) .. "%"
-    local face = Theme.face(Theme.SERIF_REGULAR, 96)
+    local face = Theme.face(Theme.SERIF_REGULAR, 96, true)
     Theme.text(bb, cx - math.floor(Theme.textWidth(percent, face) / 2), bar_y - S(36), percent, face, white)
     local x0 = cx - math.floor(bar_w / 2)
     bb:lightenRect(x0, bar_y, bar_w, bar_h, 0.35)
