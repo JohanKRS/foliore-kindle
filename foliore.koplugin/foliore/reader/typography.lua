@@ -28,6 +28,8 @@ Typography.DEFAULTS = {
     line_pages = false,
     line_percent = true,
     line_bar = false,
+    -- Whose progress the pages, the percent and the bar count: the book's (as the web's) or the chapter's.
+    line_scope = "book",
 }
 Typography.MIN_SIZE = 12
 Typography.MAX_SIZE = 40

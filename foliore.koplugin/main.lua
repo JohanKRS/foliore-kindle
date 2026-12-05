@@ -258,7 +258,9 @@ function Foliore:startChrome()
     local Typography = require("foliore/reader/typography")
     Theme.setReading(true)
     Typography.night(self.ui, Typography.prefs().dark)
-    self.footer = require("foliore/reader/footer").attach(self.ui, self.reading.locator)
+    local Footer = require("foliore/reader/footer")
+    local Screen = require("device").screen
+    self.footer = Footer.attach(self.ui, self.reading.locator)
     local open = function()
         self:showControls()
         return true
@@ -280,6 +282,17 @@ function Foliore:startChrome()
             handler = open,
         },
         {
+            -- A tap on the reading line swaps the book's progress and the chapter's (as the Tт window does).
+            id = "foliore_line_tap",
+            ges = "tap",
+            screen_zone = { ratio_x = 0, ratio_y = 1 - Footer.height() / Screen:getHeight(), ratio_w = 1,
+                ratio_h = Footer.height() / Screen:getHeight() },
+            overrides = { "tap_forward", "tap_backward" },
+            handler = function()
+                return self:swapLineScope()
+            end,
+        },
+        {
             id = "readermenu_swipe",
             ges = "swipe",
             screen_zone = { ratio_x = 0, ratio_y = 0, ratio_w = 1, ratio_h = 0.12 },
@@ -291,6 +304,21 @@ function Foliore:startChrome()
             end,
         },
     })
+end
+
+--- The reading line counts the chapter's progress instead of the book's, or back (nothing shown: the page turns).
+function Foliore:swapLineScope()
+    local Footer = require("foliore/reader/footer")
+    if not Footer.showing() then
+        return false
+    end
+    local Typography = require("foliore/reader/typography")
+    Typography.set("line_scope", Typography.prefs().line_scope == "chapter" and "book" or "chapter")
+    local Screen = require("device").screen
+    local h = Footer.height()
+    require("ui/uimanager"):setDirty(self.ui, "ui", require("ui/geometry"):new{
+        x = 0, y = Screen:getHeight() - h, w = Screen:getWidth(), h = h })
+    return true
 end
 
 function Foliore:showControls()
