@@ -1,7 +1,10 @@
 --[[--
-The library: every book of the account in a grid of three that scrolls, as on
-the web (the covers whole, in their own proportions, bottoms in line; the
-title, the author and the series under each). The header searches; the bottom
+The library: every book of the account in a grid that scrolls, as on the web
+(the covers whole, in their own proportions, bottoms in line; the title, the
+author and the series under each), filtered, ordered and shown as Organize
+says (ui/organize.lua): three in a row, or four or two; a series of two books
+or more in a stack, when chosen, which opens the series' screen (this screen,
+with series set: its books in their order). The header searches; the bottom
 bar goes to the book being read and to the account.
 
 Only the rows in view are painted, and the covers are decoded as they come into
@@ -12,6 +15,7 @@ local Chrome = require("foliore/ui/chrome")
 local Covers = require("foliore/ui/covers")
 local I18n = require("foliore/i18n")
 local Notification = require("ui/widget/notification")
+local Organize = require("foliore/ui/organize")
 local Store = require("foliore/store")
 local Sync = require("foliore/sync")
 local Theme = require("foliore/theme")
@@ -110,6 +114,7 @@ end
 
 function Library:setup()
     self.query = self.query or ""
+    self.options = self.options or Organize.options()
     self.offset = 0
     self.status = nil
     self.sync_progress = nil
@@ -129,8 +134,8 @@ function Library:onCloseWidget()
     end
 end
 
---- The books shown: all of them, or those the search finds.
-function Library:list()
+--- The books the search finds (all of them, with no search).
+function Library:found()
     local books = Store.books()
     local words = {}
     for word in fold(self.query):gmatch("%S+") do
@@ -156,28 +161,63 @@ function Library:list()
     return found
 end
 
-local function faces()
+--- What the grid shows, in its order: books ({ book }) and stacks ({ series = { name, books } }).
+function Library:entries()
+    if self.of_series then
+        return Organize.entries(Store.books(), self.options, false, self.of_series)
+    end
+    return Organize.entries(self:found(), self.options, self.query:match("%S") ~= nil)
+end
+
+-- The covers' width, the gap between them and the type, for each size (in the mockups' units, a screen 632 wide).
+local SIZES = {
+    small = { columns = 4, width = 122, gap = 24, title = 15.5, small = 12 },
+    medium = { columns = 3, width = 160, gap = 40, title = 17.5, small = 13 },
+    large = { columns = 2, width = 256, gap = 48, title = 20, small = 14.5 },
+}
+-- How far a stack's books behind rise at their far corner, tilted as on the web.
+local RISE = 6
+
+local function faces(size)
+    size = SIZES[size] or SIZES.medium
     return {
-        title = Theme.face(Theme.SERIF_BOLD, 17.5),
-        author = Theme.face(Theme.SANS, 13),
+        title = Theme.face(Theme.SERIF_BOLD, size.title),
+        author = Theme.face(Theme.SANS, size.small),
+        rating = Theme.face(Theme.SANS_BOLD, size.small - 0.5),
     }
 end
 
+--- The rating's star and number, at the end of the author's line (the web's Show › Rating).
+local function ratingWidth(rating, f)
+    return f.rating.size + S(2) + Theme.textWidth(tostring(rating), f.rating)
+end
+
+--- The line over the grid, when filters leave books out: which, and Show all.
+function Library:filterLine()
+    local names = Organize.filters(self.options, self.of_series)
+    if #names == 0 then
+        return nil
+    end
+    return I18n.t("library.filteredBy", { filters = table.concat(names, ", ") })
+end
+
 --[[--
-Places every book: each card's place in what scrolls, its cover's height and
-its lines of text. Rows are as tall as their tallest cover and text.
+Places every book and stack: each card's place in what scrolls, its cover's
+height and its lines of text. Rows are as tall as their tallest cover and text.
 ]]
 function Library:layout()
-    local f = faces()
-    local width = S(160)
+    local o = self.options
+    local size = SIZES[o.size] or SIZES.medium
+    local f = faces(o.size)
+    local width = S(size.width)
     local mark = S(14) + S(5)
     local title_line = math.floor(f.title.size * 1.12 + 0.5)
     local small_line = math.floor(f.author.size * 1.25 + 0.5)
     self.lines = { title = title_line, small = small_line }
+    self.filters = self:filterLine()
 
     local cards = {}
-    local y = S(17) + (self.status and S(30) or 0)
-    local books = self:list()
+    local y = S(17) + (self.status and S(30) or 0) + (self.filters and S(30) or 0)
     local row = {}
     local function closeRow()
         if #row == 0 then
@@ -192,28 +232,60 @@ function Library:layout()
             card.y = y
             card.slot = cover_h
         end
-        y = y + cover_h + S(7) + text_h + S(14)
+        y = y + cover_h + S(7) + text_h + (text_h > 0 and S(14) or S(16))
         row = {}
     end
-    for i, book in ipairs(books) do
-        local col = (i - 1) % 3
+    local function height(book)
+        return math.floor(width * Covers.ratio(book.id, false) + 0.5)
+    end
+    for i, entry in ipairs(self:entries()) do
+        local col = (i - 1) % size.columns
         if col == 0 then
             closeRow()
         end
-        local state = Library.state(book)
-        local title = Theme.wrap(book.title or "", f.title, width - (state ~= "unread" and mark or 0), 2)
-        local series = Library.series(book)
-        local card = {
-            book = book,
-            x = S(36) + col * S(200),
-            w = width,
-            cover_h = math.floor(width * Covers.ratio(book.id, false) + 0.5),
-            title = title,
-            state = state,
-            author = book.authors and book.authors[1] or nil,
-            series = series,
-        }
-        card.text_h = #title * title_line + S(2) + small_line + (series and (S(1) + small_line) or 0)
+        local card = { x = S(36) + col * (width + S(size.gap)), w = width }
+        local book = entry.book
+        if book then
+            card.book = book
+            card.cover_h = height(book)
+            card.state = Library.state(book)
+            if o.showSeries then
+                if self.of_series then
+                    local index = tonumber(book.seriesIndex)
+                    if index then
+                        card.series = I18n.t("library.seriesNumber", {
+                            number = index == math.floor(index) and string.format("%d", index) or tostring(index) })
+                    end
+                else
+                    card.series = Library.series(book)
+                end
+            end
+            card.author = o.showAuthor and book.authors and book.authors[1] or nil
+            card.rating = o.showRating and tonumber(book.rating) or nil
+            if card.rating and card.rating <= 0 then
+                card.rating = nil
+            end
+        else
+            local books = entry.series.books
+            card.stack = entry.series
+            card.book = books[1]
+            card.cover_h = height(books[1])
+            for k = 2, math.min(3, #books) do
+                card.cover_h = math.max(card.cover_h, height(books[k]) + S(RISE))
+            end
+            local all = true
+            for _, b in ipairs(books) do
+                all = all and Library.state(b) == "read"
+            end
+            card.state = all and "read" or "unread"
+            card.author = o.showAuthor and books[1].authors and books[1].authors[1] or nil
+            card.series = o.showSeries and I18n.t("library.stackCount", { count = #books }) or nil
+        end
+        local name = card.stack and card.stack.name or book.title or ""
+        card.title = o.showTitle and Theme.wrap(name, f.title, width - (card.state ~= "unread" and mark or 0), 2) or {}
+        local has_small = card.author or card.rating
+        card.text_h = #card.title * title_line + ((has_small or card.series) and #card.title > 0 and S(2) or 0)
+            + (has_small and small_line or 0) + (card.series and ((has_small and S(1) or 0) + small_line) or 0)
         cards[#cards + 1] = card
         row[#row + 1] = card
     end
@@ -222,20 +294,66 @@ function Library:layout()
     self.content = y + S(10)
 end
 
+--[[--
+A book behind a stack's first, tilted as on the web (around its foot's left
+corner, rising to the right; or the other way): column by column, each raised
+by its share of rise. bottom: where its foot is.
+]]
+function Library:paintBehind(bb, book, x, bottom, w, rise, to_right)
+    local p = Theme.palette()
+    local h = math.floor(w * Covers.ratio(book.id, false) + 0.5)
+    local image = Covers.get(book.id, w, h, false)
+    local own
+    if not image then
+        own = require("ffi/blitbuffer").new(w, h, bb:getType())
+        Covers.placeholder(own, book, 0, 0, w, h)
+        image = own
+    end
+    local line = math.max(1, S(1))
+    for col = 0, w - 1 do
+        local t = to_right and col or (w - 1 - col)
+        local y = bottom - h - math.floor(rise * t / math.max(1, w - 1) + 0.5)
+        bb:blitFrom(image, x + col, y, col, 0, 1, h)
+        -- A thin edge keeps a dark cover behind from melting into a dark page.
+        Theme.rect(bb, x + col, y, 1, line, p.line)
+    end
+    -- And its far side, the one that rises.
+    Theme.rect(bb, to_right and x + w - line or x, bottom - h - rise, line, h, p.line)
+    if own then
+        own:free()
+    end
+end
+
 function Library:paintCard(bb, card, top)
     local p = Theme.palette()
-    local f = faces()
+    local f = faces(self.options.size)
     local book = card.book
     local y = top + card.y - self.offset
-    local cover_y = y + card.slot - card.cover_h
-    Covers.paint(bb, book, card.x, cover_y, card.w, card.cover_h, false, S(4))
-    local fraction = Library.progress(book)
-    if fraction then
-        Chrome.progress(bb, card.x, cover_y + card.cover_h - S(5), card.w, S(5), fraction)
+    local bottom = y + card.slot
+    local front_h = math.floor(card.w * Covers.ratio(book.id, false) + 0.5)
+    local cover_y = bottom - front_h
+    if card.stack then
+        -- The second book tilts to the right, the third to the left; the third is the lowest.
+        local books = card.stack.books
+        if books[3] then
+            self:paintBehind(bb, books[3], card.x, bottom, card.w, S(RISE), false)
+        end
+        self:paintBehind(bb, books[2], card.x, bottom, card.w, S(RISE), true)
     end
-    self:tap(card.x, math.max(self.scroll.top, y), card.w, math.min(y + card.slot + S(7) + card.text_h, self.scroll.top + self.scroll.height) - math.max(self.scroll.top, y), function()
-        self.onOpen(book)
-    end)
+    Covers.paint(bb, book, card.x, cover_y, card.w, front_h, false, S(4))
+    local fraction = not card.stack and Library.progress(book)
+    if fraction then
+        Chrome.progress(bb, card.x, cover_y + front_h - S(5), card.w, S(5), fraction)
+    end
+    local action = function()
+        if card.stack then
+            self.onSeries(card.stack.name)
+        else
+            self.onOpen(book)
+        end
+    end
+    local tap_top = math.max(self.scroll.top, y)
+    self:tap(card.x, tap_top, card.w, math.min(y + card.slot + S(7) + card.text_h, self.scroll.top + self.scroll.height) - tap_top, action)
 
     local ty = y + card.slot + S(7)
     local title_line = self.lines.title
@@ -251,14 +369,27 @@ function Library:paintCard(bb, card, top)
         end
         base = base + title_line
     end
-    ty = ty + #card.title * title_line + S(2)
+    ty = ty + #card.title * title_line + (#card.title > 0 and S(2) or 0)
     local small = self.lines.small
     local sbase = ty + math.floor((small - f.author.size * 1.36) / 2 + Theme.ascent(f.author))
-    if card.author then
-        Theme.text(bb, card.x, sbase, card.author, f.author, p.muted, card.w)
+    if card.author or card.rating then
+        local room = card.w
+        if card.rating then
+            -- A star and the number at the end of the author's line.
+            local rw = ratingWidth(card.rating, f)
+            local star = f.rating.size
+            local rx = card.x + card.w - rw
+            Theme.paintIcon(bb, "star", rx, sbase - star + S(2), star, p.hex.brass)
+            Theme.text(bb, rx + star + S(2), sbase, tostring(card.rating), f.rating, p.brass_ink)
+            room = card.w - rw - S(6)
+        end
+        if card.author then
+            Theme.text(bb, card.x, sbase, card.author, f.author, p.muted, room)
+        end
+        sbase = sbase + small + S(1)
     end
     if card.series then
-        Theme.text(bb, card.x, sbase + small + S(1), card.series, f.author, p.brass_ink, card.w)
+        Theme.text(bb, card.x, sbase, card.series, f.author, p.brass_ink, card.w)
     end
 end
 
@@ -275,6 +406,22 @@ function Library:paint(bb)
         local tw = Theme.textWidth(self.status, face)
         Theme.text(bb, math.floor((w - tw) / 2), top + S(28) - self.offset, self.status, face, p.muted)
     end
+    if self.filters then
+        -- "Showing only: Reading · Show all", centred, Show all in brass.
+        local face = Theme.face(Theme.SANS, 13.5)
+        local bold = Theme.face(Theme.SANS_BOLD, 13.5)
+        local all = I18n.t("library.clearFilters")
+        local sep = "  ·  "
+        local fw, sw, aw = Theme.textWidth(self.filters, face), Theme.textWidth(sep, face), Theme.textWidth(all, bold)
+        local x = math.floor((w - fw - sw - aw) / 2)
+        local ly = top + S(28) + (self.status and S(30) or 0) - self.offset
+        x = x + Theme.text(bb, x, ly, self.filters, face, p.muted)
+        x = x + Theme.text(bb, x, ly, sep, face, p.muted)
+        Theme.text(bb, x, ly, all, bold, p.brass_ink)
+        if ly > top then
+            self:tap(x - S(10), ly - S(24), aw + S(20), S(36), function() self:showAll() end)
+        end
+    end
 
     local view_top, view_bottom = self.offset, self.offset + (bottom - top)
     for _, card in ipairs(self.cards) do
@@ -288,19 +435,25 @@ function Library:paint(bb)
 
     if #self.cards == 0 and not self.status then
         local face = Theme.face(Theme.SERIF, 22)
-        local text = I18n.t(self.query ~= "" and "library.noMatch" or "library.empty")
+        local none = self.query ~= "" or self.filters or #Store.books() > 0
+        local text = I18n.t(none and "library.noMatch" or "library.empty")
         local tw = Theme.textWidth(text, face)
         Theme.text(bb, math.floor((w - tw) / 2), top + S(120), text, face, p.muted)
     end
 
-    Chrome.header(self, bb, {
-        search = self.query,
-        onSearch = function() self:search() end,
-        onClear = function() self:setQuery("") end,
-        onAI = self.onAI,
-        ai_open = self.ai_open,
-        onOrganize = self.onOrganize,
-    })
+    if self.of_series then
+        Chrome.backHeader(self, bb, { label = self.of_series, onBack = self.onBack })
+    else
+        Chrome.header(self, bb, {
+            search = self.query,
+            onSearch = function() self:search() end,
+            onClear = function() self:setQuery("") end,
+            onAI = self.onAI,
+            ai_open = self.ai_open,
+            onOrganize = self.onOrganize,
+            organize_open = self.organize_open,
+        })
+    end
     if self.sync_progress then
         Theme.rect(bb, 0, S(Chrome.HEADER) - S(1), math.floor(w * self.sync_progress), S(2), p.brass)
     end
@@ -309,7 +462,13 @@ function Library:paint(bb)
         active = "library",
         book = current,
         label = I18n.t("nav.continue"),
-        onLibrary = function() self:toTop() end,
+        onLibrary = function()
+            if self.of_series then
+                (self.onLibrary or self.onBack)()
+            else
+                self:toTop()
+            end
+        end,
         onBook = function() if current then self.onRead(current) end end,
         onAccount = self.onAccount,
     })
@@ -325,6 +484,29 @@ function Library:toTop()
         self.query = ""
         self:layout()
         self:refresh("ui")
+    end
+end
+
+--- Organize's choices changed: the grid shows them, from its top.
+function Library:organize(options)
+    self.options = options
+    self.offset = 0
+    self:layout()
+    self:refresh("ui")
+end
+
+--- The filters off (the line over the grid's Show all), as the web's.
+function Library:showAll()
+    local options = {}
+    for k, v in pairs(self.options) do
+        options[k] = v
+    end
+    options.reading, options.series = "all", "all"
+    Organize.save(options)
+    if self.onOptions then
+        self.onOptions(options)
+    else
+        self:organize(options)
     end
 end
 

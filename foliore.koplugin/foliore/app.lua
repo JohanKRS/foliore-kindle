@@ -21,7 +21,8 @@ local App = {
 }
 
 local function closeAll()
-    for _, key in ipairs({ "aimenu", "chat", "conversations", "settings", "stats", "book", "library", "signin" }) do
+    for _, key in ipairs({ "aimenu", "organize", "chat", "conversations", "settings", "stats", "book", "series", "library",
+        "signin" }) do
         local screen = App[key]
         if screen then
             if key == "library" then
@@ -30,7 +31,7 @@ local function closeAll()
                 App.state.book_offset = screen.offset
             end
             App[key] = nil
-            if screen.close and (key == "chat" or key == "conversations" or key == "aimenu") then
+            if screen.close and (key == "chat" or key == "conversations" or key == "aimenu" or key == "organize") then
                 -- Its own close also puts the keyboard away.
                 screen.onClose = nil
                 screen:close()
@@ -78,9 +79,75 @@ function App.showLibrary()
         onRead = function(book) App.read(book) end,
         onAccount = function() App.showAccount() end,
         onAI = function(anchor) App.showAiMenu(anchor, App.library) end,
+        onOrganize = function() App.showOrganize() end,
+        onOptions = function(options) App.organized(options) end,
+        onSeries = function(name) App.showSeries(name) end,
     }
     App.library:show("full")
     return App.library
+end
+
+--- Organize's window, under its button; a second tap on the button closes it.
+function App.showOrganize()
+    if App.organize then
+        App.organize:close()
+        return
+    end
+    local library = App.library
+    if not library then
+        return
+    end
+    local Organize = require("foliore/ui/organize")
+    library.organize_open = true
+    library:refresh("ui")
+    App.organize = Organize.Menu:new{
+        options = library.options,
+        onChange = function(options) App.organized(options) end,
+        onClose = function()
+            App.organize = nil
+            library.organize_open = nil
+            library:refresh("ui")
+        end,
+    }
+    App.organize:show()
+end
+
+--- Organize's choices, in the library and in a series' screen open over it.
+function App.organized(options)
+    for _, screen in ipairs({ App.library, App.series }) do
+        if screen then
+            screen:organize(options)
+        end
+    end
+end
+
+--- A series' screen (a stack tapped, a series in the statistics): its books in their order.
+function App.showSeries(name)
+    if App.series then
+        UIManager:close(App.series, "ui")
+        App.series = nil
+    end
+    local Library = require("foliore/ui/library")
+    local Organize = require("foliore/ui/organize")
+    App.series = Library:new{
+        of_series = name,
+        options = App.library and App.library.options or Organize.options(),
+        onOpen = function(book) App.openBook(book) end,
+        onRead = function(book) App.read(book) end,
+        onAccount = function() App.showAccount() end,
+        onBack = function() App.closeSeries() end,
+        onLibrary = function() App.backToLibrary() end,
+        onOptions = function(options) App.organized(options) end,
+        onSeries = function(other) App.showSeries(other) end,
+    }
+    App.series:show("ui")
+end
+
+function App.closeSeries()
+    if App.series then
+        UIManager:close(App.series, "ui")
+        App.series = nil
+    end
 end
 
 --- A book's page, over the library.
@@ -110,8 +177,8 @@ function App.closeBook()
         App.book = nil
     end
     -- What changed on the page (a mark, a rating) shows in the grid too.
-    if App.library then
-        App.library:layout()
+    for _, screen in ipairs({ App.library, App.series }) do
+        screen:layout()
     end
     App.state.book = nil
     App.state.book_offset = 0
@@ -234,7 +301,7 @@ end
 
 --- Closes the pages over the library (statistics, settings, a book's page): the library as it was left.
 function App.backToLibrary()
-    for _, key in ipairs({ "settings", "stats" }) do
+    for _, key in ipairs({ "settings", "stats", "series" }) do
         if App[key] then
             UIManager:close(App[key], "ui")
             App[key] = nil
@@ -244,14 +311,6 @@ function App.backToLibrary()
         App.closeBook()
     end
     App.showLibrary()
-end
-
---- The library showing what a search finds (a series, from the statistics).
-function App.searchLibrary(query)
-    App.backToLibrary()
-    if App.library then
-        App.library:setQuery(query)
-    end
 end
 
 function App.showStats()
@@ -265,7 +324,7 @@ function App.showStats()
     local Stats = require("foliore/ui/stats")
     App.stats = Stats:new{
         onOpen = function(book) App.openBook(book) end,
-        onSeries = function(name) App.searchLibrary(name) end,
+        onSeries = function(name) App.showSeries(name) end,
         onLibrary = function() App.backToLibrary() end,
         onRead = function(book) App.read(book) end,
         onAccount = function() App.showAccount() end,
