@@ -103,6 +103,12 @@ Store.enqueueReading({id="book", at=9010000, seconds=5})
 assert(#Store.queue() == 2)
 post = {status=200,json={saved=false}}
 assert(Sync.sendQueued() and #Store.queue() == 0 and attempts[#attempts-1] == report_id and attempts[#attempts] ~= report_id)
+-- A proxy's 400 keeps the change; Foliore's own refusal of a field lets it go, so it holds nothing back.
+Store.enqueueReading({id="book", at=9015000, seconds=4})
+post = {status=400,error="http_400"}
+assert(not Sync.sendQueued() and #Store.queue() == 1)
+post = {status=400,error="invalid_field",details={code="invalid_field",field="locator"}}
+assert(Sync.sendQueued() and #Store.queue() == 0)
 for _, change in ipairs({
     {route="books/rating", body={ids={"book"},rating=4}, ack={ratings={book=4}}},
     {route="reading/status", body={ids={"book"},status="abandoned"}, ack={reading={book={status="abandoned"}}}},
