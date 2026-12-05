@@ -26,33 +26,43 @@ Where the reader (its ReaderUI) is: the page, the chapter's title, the page
 in the chapter and its pages (the web's "Page 1 of 3"), the part of the
 chapter read, and how far through the book (0 to 100, as the web rounds it).
 ]]
-function Footer.where(ui, locator)
+function Footer.where(ui, locator, opts)
     local document = ui.document
     local page = document:getCurrentPage()
     local where = { page = page, title = "", chapter_page = 1, chapter_pages = 1, progression = 0, percent = 0 }
-    if ui.toc then
-        where.title = (ui.toc:getTocTitleByPage(page) or ""):gsub("%s+", " ")
-        -- The chapter of the contents the page is in, as KOReader counts it: its page and its pages.
-        local done, count = ui.toc:getChapterPagesDone(page), ui.toc:getChapterPageCount(page)
-        if done and count and count > 0 then
-            where.toc_page, where.toc_pages = math.min(done + 1, count), count
+    local need_title = not opts or opts.chapter
+    local need_toc = not opts or (opts.scope == "chapter" and (opts.pages or opts.percent or opts.bar))
+    if ui.toc and (need_title or need_toc) then
+        if need_title then
+            where.title = (ui.toc:getTocTitleByPage(page) or ""):gsub("%s+", " ")
+        end
+        if need_toc then
+            -- The chapter of the contents the page is in, as KOReader counts it: its page and its pages.
+            local done, count = ui.toc:getChapterPagesDone(page), ui.toc:getChapterPageCount(page)
+            if done and count and count > 0 then
+                where.toc_page, where.toc_pages = math.min(done + 1, count), count
+            end
         end
     end
-    local section = locator and locator:at(page)
-    if section then
-        where.first, where.last = section.first, section.last
-        where.chapter_page = page - section.first + 1
-        where.chapter_pages = section.last - section.first + 1
-        where.progression = section.progression
-        if section.fraction then
-            where.percent = math.max(0, math.min(100, math.floor(section.fraction * 100)))
+    local need_progress = not opts or opts.pages or opts.percent or opts.bar
+    local need_section = need_progress and (not opts or opts.scope ~= "chapter" or not where.toc_pages)
+    if need_section then
+        local section = locator and locator:at(page)
+        if section then
+            where.first, where.last = section.first, section.last
+            where.chapter_page = page - section.first + 1
+            where.chapter_pages = section.last - section.first + 1
+            where.progression = section.progression
+            if section.fraction then
+                where.percent = math.max(0, math.min(100, math.floor(section.fraction * 100)))
+            end
+        else
+            local pages = document:getPageCount()
+            where.first, where.last = 1, pages
+            where.chapter_page, where.chapter_pages = page, pages
+            where.progression = pages > 1 and (page - 1) / (pages - 1) or 1
+            where.percent = math.floor(where.progression * 100)
         end
-    else
-        local pages = document:getPageCount()
-        where.first, where.last = 1, pages
-        where.chapter_page, where.chapter_pages = page, pages
-        where.progression = pages > 1 and (page - 1) / (pages - 1) or 1
-        where.percent = math.floor(where.progression * 100)
     end
     return where
 end
@@ -104,7 +114,7 @@ function Footer:paint(bb)
     if not (shows.chapter or shows.pages or shows.percent or shows.bar) then
         return
     end
-    local where = Footer.where(self.ui, self.locator)
+    local where = Footer.where(self.ui, self.locator, shows)
     local p = Theme.palette()
     local w, h = Screen:getWidth(), Screen:getHeight()
     local face = Theme.face(Theme.SANS, 12.5)

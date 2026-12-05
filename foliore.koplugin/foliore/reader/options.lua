@@ -92,10 +92,10 @@ function Options:paint(bb)
     Theme.text(bb, left + S(10), cy + S(27), "A", small_a, p.ink)
     Theme.text(bb, right - S(10) - Theme.textWidth("A", large_a), cy + S(29), "A", large_a, p.ink)
     local size_face = Theme.face(Theme.SERIF_BOLD, 28, true)
-    local size = tostring(prefs.size)
+    local size = tostring(self.pending_size or prefs.size)
     Theme.text(bb, left + math.floor((width - Theme.textWidth(size, size_face)) / 2), cy + S(29), size, size_face, p.ink)
-    self.targets[#self.targets + 1] = { x = left, y = cy, w = half, h = row_h, key = "size", value = prefs.size - 1 }
-    self.targets[#self.targets + 1] = { x = right - half, y = cy, w = half, h = row_h, key = "size", value = prefs.size + 1 }
+    self.targets[#self.targets + 1] = { x = left, y = cy, w = half, h = row_h, key = "size", value = -1 }
+    self.targets[#self.targets + 1] = { x = right - half, y = cy, w = half, h = row_h, key = "size", value = 1 }
 
     -- The rows of choices, each under a thin line.
     for i, row in ipairs(ROWS) do
@@ -163,10 +163,45 @@ function Options:onSwipeOptions(_, ges)
     return true
 end
 
+--- Applies a pending font-size change (coalesced from rapid +A / -A taps).
+function Options:flushSize()
+    if self.size_timer then
+        UIManager:unschedule(self.size_timer)
+        self.size_timer = nil
+    end
+    local target = self.pending_size
+    self.pending_size = nil
+    if target and target ~= Typography.prefs().size then
+        Typography.set("size", target)
+        local ok, err = pcall(Typography.apply, self.ui, "size")
+        if not ok then
+            logger.warn("Foliore: the reading option could not be set", "size", err)
+        end
+    end
+end
+
 --- Keeps a choice and sets it in the book.
 function Options:choose(key, value)
     if key == "size" then
-        value = math.max(Typography.MIN_SIZE, math.min(Typography.MAX_SIZE, value))
+        local current = self.pending_size or Typography.prefs().size
+        local target = math.max(Typography.MIN_SIZE, math.min(Typography.MAX_SIZE, current + value))
+        if target == current then
+            return
+        end
+        self.pending_size = target
+        UIManager:setDirty(self, "ui", Geom:new{ x = self.box.x, y = self.box.y, w = self.box.w, h = S(75) })
+        if self.size_timer then
+            UIManager:unschedule(self.size_timer)
+        end
+        self.size_timer = function()
+            self.size_timer = nil
+            self:flushSize()
+        end
+        UIManager:scheduleIn(0.25, self.size_timer)
+        return
+    end
+    if self.pending_size then
+        self:flushSize()
     end
     if Typography.prefs()[key] == value then
         return
@@ -192,6 +227,7 @@ function Options:close()
         return
     end
     self.closed = true
+    self:flushSize()
     UIManager:close(self, Refresh.WINDOW, self.box)
     if self.onClose then
         self.onClose()

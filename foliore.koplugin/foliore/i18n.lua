@@ -9,6 +9,8 @@ local I18n = {}
 -- The words in each language (made by tools/i18n/strings.mjs from the web's translations).
 local STRINGS = require("foliore/strings")
 
+local device_language
+
 --- The Kindle's own language (its locale file), for the screens before signing in.
 local function kindleLanguage()
     local file = io.open("/var/local/system/locale", "r")
@@ -20,25 +22,31 @@ local function kindleLanguage()
     return text:match("LANG=([%a_%-]+)")
 end
 
+local function deviceLanguage()
+    if device_language then
+        return device_language
+    end
+    local device = kindleLanguage() or (G_reader_settings and G_reader_settings:readSetting("language")) or os.getenv("LANGUAGE") or ""
+    device = device:gsub("_", "-")
+    if STRINGS[device] then
+        device_language = device
+        return device_language
+    end
+    -- By the language alone: Portuguese is Brazil's, Chinese the simplified one.
+    local base = device:match("^(%a%a)")
+    local by_base = { pt = "pt-BR", zh = "zh-CN" }
+    base = base and (by_base[base:lower()] or base:lower())
+    device_language = (base and STRINGS[base]) and base or "en"
+    return device_language
+end
+
 --- The language in use: the account's in Foliore, or the Kindle's.
 function I18n.language()
     local chosen = Settings.get("language")
     if chosen and STRINGS[chosen] then
         return chosen
     end
-    local device = kindleLanguage() or (G_reader_settings and G_reader_settings:readSetting("language")) or os.getenv("LANGUAGE") or ""
-    device = device:gsub("_", "-")
-    if STRINGS[device] then
-        return device
-    end
-    -- By the language alone: Portuguese is Brazil's, Chinese the simplified one.
-    local base = device:match("^(%a%a)")
-    local by_base = { pt = "pt-BR", zh = "zh-CN" }
-    base = base and (by_base[base:lower()] or base:lower())
-    if base and STRINGS[base] then
-        return base
-    end
-    return "en"
+    return deviceLanguage()
 end
 
 --- Which form a count takes in a language: "one" or "other" (CLDR's rules, as Intl.PluralRules).

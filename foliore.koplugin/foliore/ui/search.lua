@@ -16,6 +16,7 @@ local Refresh = require("foliore/ui/refresh")
 local Screen = Device.screen
 
 local S = Theme.S
+local WAIT = 0.35
 
 local Overlay = InputContainer:extend{
     name = "foliore_search",
@@ -25,9 +26,26 @@ local Overlay = InputContainer:extend{
 
 function Overlay:init()
     local w = Screen:getWidth()
+    local Chrome = require("foliore/ui/chrome")
     self.dimen = Geom:new{ x = 0, y = 0, w = w, h = Screen:getHeight() }
-    local x, y, pw, ph = require("foliore/ui/chrome").searchBox(w)
+    local x, y, pw, ph = Chrome.searchBox(w)
     self.pill = Geom:new{ x = x, y = y, w = pw, h = ph }
+    self.header_bottom = S(Chrome.HEADER) + 1
+    self.apply_later = function()
+        if self.closed or not self.input then
+            return
+        end
+        local kb = self.input.keyboard
+        local kb_h = kb and kb:isVisible() and kb.dimen and kb.dimen.h or 0
+        local region
+        if kb_h > 0 then
+            local h = self.dimen.h - kb_h - self.header_bottom
+            if h > 0 then
+                region = Geom:new{ x = 0, y = self.header_bottom, w = self.dimen.w, h = h }
+            end
+        end
+        self.onChange(self.input:getText(), region)
+    end
     self.input = InputText:new{
         text = self.text or "",
         hint = I18n.t("search.placeholder"),
@@ -41,7 +59,8 @@ function Overlay:init()
         scroll = false,
         strike_callback = function()
             if self.input then
-                self.onChange(self.input:getText())
+                UIManager:unschedule(self.apply_later)
+                UIManager:scheduleIn(WAIT, self.apply_later)
             end
         end,
         enter_callback = function()
@@ -79,6 +98,7 @@ function Overlay:done()
         return
     end
     self.closed = true
+    UIManager:unschedule(self.apply_later)
     self.onChange(self.input:getText())
     self.input:onCloseKeyboard()
     UIManager:close(self, Refresh.WINDOW, self.pill)

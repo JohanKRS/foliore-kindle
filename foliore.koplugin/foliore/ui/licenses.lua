@@ -80,13 +80,18 @@ Chinese and Japanese (not before a closing mark). A last line of one word
 takes the word before it along, so no paragraph ends on a word alone.
 ]]
 local function wrap(text, face, width)
-    local lines, line = {}, {}
+    local space_w = Theme.textWidth(" ", face)
+    local lines, line, line_w = {}, {}, 0
     for _, unit in ipairs(units(text)) do
-        line[#line + 1] = unit
-        if #line > 1 and not CLOSING[unit.text] and Theme.textWidth(join(line), face) > width then
-            line[#line] = nil
+        local uw = Theme.textWidth(unit.text, face)
+        local add = (#line > 0 and unit.space) and (space_w + uw) or uw
+        if #line > 0 and not CLOSING[unit.text] and line_w + add > width then
             lines[#lines + 1] = line
             line = { unit }
+            line_w = uw
+        else
+            line[#line + 1] = unit
+            line_w = line_w + add
         end
     end
     if #line > 0 then

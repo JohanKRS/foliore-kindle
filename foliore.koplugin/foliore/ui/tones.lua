@@ -4,10 +4,14 @@ the years of publication, as the web finds it: the colour that covers most of
 its cover (the fullest bucket of a small copy, averaged), or its drawn cover's
 colour while it has none. Measured once per cover and kept on the Kindle.
 ]]
+local bit = require("bit")
 local Blitbuffer = require("ffi/blitbuffer")
 local Paths = require("foliore/paths")
 local Store = require("foliore/store")
 local UIManager = require("ui/uimanager")
+local ffi = require("ffi")
+
+local rshift = bit.rshift
 
 local Tones = {}
 
@@ -33,40 +37,51 @@ local function save()
     end)
 end
 
---- The code points of a text (UTF-8).
-local function codepoints(text)
-    local codes = {}
-    for char in tostring(text):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        local c, n = char:byte(1), #char
-        local code = c
-        if n == 2 then
-            code = (c % 32) * 64 + (char:byte(2) % 64)
-        elseif n == 3 then
-            code = (c % 16) * 4096 + (char:byte(2) % 64) * 64 + (char:byte(3) % 64)
-        elseif n >= 4 then
-            code = (c % 8) * 262144 + (char:byte(2) % 64) * 4096 + (char:byte(3) % 64) * 64 + (char:byte(4) % 64)
+--- Hashes the UTF-8 code points of text without allocating a table.
+local function hashCodepoints(text, seed, mult)
+    local s = tostring(text)
+    local hash, i, n = seed, 1, #s
+    while i <= n do
+        local c = s:byte(i)
+        local code, step
+        if c < 0x80 then
+            code, step = c, 1
+        elseif c < 0xE0 then
+            local b2 = s:byte(i + 1)
+            if b2 then
+                code, step = (c % 32) * 64 + (b2 % 64), 2
+            else
+                code, step = c, 1
+            end
+        elseif c < 0xF0 then
+            local b2, b3 = s:byte(i + 1, i + 2)
+            if b3 then
+                code, step = (c % 16) * 4096 + (b2 % 64) * 64 + (b3 % 64), 3
+            else
+                code, step = c, 1
+            end
+        else
+            local b2, b3, b4 = s:byte(i + 1, i + 3)
+            if b4 then
+                code, step = (c % 8) * 262144 + (b2 % 64) * 4096 + (b3 % 64) * 64 + (b4 % 64), 4
+            else
+                code, step = c, 1
+            end
         end
-        codes[#codes + 1] = code
+        hash = (hash * mult + code) % 4294967296
+        i = i + step
     end
-    return codes
+    return hash
 end
 
 --- The drawn cover's colour of a book: one of five, by its id (the web's placeholderTone).
 function Tones.placeholder(id)
-    local hash = 0
-    for _, code in ipairs(codepoints(id)) do
-        hash = (hash * 31 + code) % 4294967296
-    end
-    return TONES[hash % 5 + 1]
+    return TONES[hashCodepoints(id, 0, 31) % 5 + 1]
 end
 
 --- A stable small number from a text, for each spine's own width and place (the web's wobble).
 function Tones.wobble(text, range)
-    local hash = 7
-    for _, code in ipairs(codepoints(text)) do
-        hash = (hash * 33 + code) % 4294967296
-    end
-    return (hash % 1000) / 1000 * range
+    return (hashCodepoints(text, 7, 33) % 1000) / 1000 * range
 end
 
 --- The colour that covers most of an image: its fullest bucket of a 24 × 36 copy, averaged.
@@ -76,19 +91,48 @@ local function dominant(path)
     if not ok or not image then
         return nil
     end
+    local w, h = image:getWidth(), image:getHeight()
+    local kind = image:getType()
+    local size = kind == Blitbuffer.TYPE_BBRGB32 and 4 or kind == Blitbuffer.TYPE_BBRGB24 and 3
+        or kind == Blitbuffer.TYPE_BB8 and 1 or nil
     local buckets, best = {}, nil
-    for y = 0, image:getHeight() - 1 do
-        for x = 0, image:getWidth() - 1 do
-            local c = image:getPixel(x, y):getColorRGB32()
-            local key = math.floor(c.r / 16) * 256 + math.floor(c.g / 16) * 16 + math.floor(c.b / 16)
-            local bucket = buckets[key]
-            if not bucket then
-                bucket = { 0, 0, 0, 0 }
-                buckets[key] = bucket
+    local function add(r, g, b)
+        local key = rshift(r, 4) * 256 + rshift(g, 4) * 16 + rshift(b, 4)
+        local bucket = buckets[key]
+        if not bucket then
+            bucket = { 0, 0, 0, 0 }
+            buckets[key] = bucket
+        end
+        bucket[1], bucket[2], bucket[3], bucket[4] = bucket[1] + r, bucket[2] + g, bucket[3] + b, bucket[4] + 1
+        if not best or bucket[4] > best[4] then
+            best = bucket
+        end
+    end
+    if size and image.data then
+        local data = ffi.cast("uint8_t*", image.data)
+        local stride = tonumber(image.stride)
+        if size == 1 then
+            for y = 0, h - 1 do
+                local row = y * stride
+                for i = row, row + w - 1 do
+                    local g = data[i]
+                    add(g, g, g)
+                end
             end
-            bucket[1], bucket[2], bucket[3], bucket[4] = bucket[1] + c.r, bucket[2] + c.g, bucket[3] + c.b, bucket[4] + 1
-            if not best or bucket[4] > best[4] then
-                best = bucket
+        else
+            local row_bytes = w * size
+            for y = 0, h - 1 do
+                local row = y * stride
+                for i = row, row + row_bytes - 1, size do
+                    add(data[i], data[i + 1], data[i + 2])
+                end
+            end
+        end
+    else
+        for y = 0, h - 1 do
+            for x = 0, w - 1 do
+                local c = image:getPixel(x, y):getColorRGB32()
+                add(c.r, c.g, c.b)
             end
         end
     end

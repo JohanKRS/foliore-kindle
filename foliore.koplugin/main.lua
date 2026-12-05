@@ -407,12 +407,18 @@ function Foliore:showPanel(module, props)
     panel:show()
 end
 
+local TOP_PANELS = {
+    options = true,
+    ["foliore/reader/find"] = true,
+}
+
 --- Shows on the bars which window is open, by its button.
 function Foliore:pressed(kind, on)
     local controls = self.controls
     if not controls then
         return
     end
+    local prev = controls.open
     if on then
         controls.open = kind
     elseif controls.open == kind then
@@ -420,8 +426,14 @@ function Foliore:pressed(kind, on)
     else
         return
     end
-    controls:refreshTop()
-    controls:refreshBottom()
+    local prev_top = prev ~= nil and TOP_PANELS[prev] == true
+    local next_top = controls.open ~= nil and TOP_PANELS[controls.open] == true
+    if prev_top or next_top then
+        controls:refreshTop()
+    end
+    if (prev ~= nil and not prev_top) or (controls.open ~= nil and not next_top) then
+        controls:refreshBottom()
+    end
 end
 
 function Foliore:showOptions()

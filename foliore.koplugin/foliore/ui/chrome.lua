@@ -229,20 +229,22 @@ function Chrome.rise(bb, cx, top, line, lift)
     local tall = 21 + lift
     local w, h = S(58), S(tall)
     local x, y = cx - math.floor(w / 2), top + line - h
-    -- The line's width in the drawing's units (58 across), so that it matches the bar's.
-    local t = line * 58 / w
-    local half = t / 2
-    local xl, xr, yb, yt = 6 + half, 52 - half, tall - half, half
-    local path = string.format(
-        "M0 %.3f H%.3f A6 6 0 0 0 %.3f %.3f V%.3f A6.5 6.5 0 0 1 %.3f %.3f H%.3f A6.5 6.5 0 0 1 %.3f %.3f V%.3f A6 6 0 0 0 %.3f %.3f H58",
-        yb, xl - 6, xl, yb - 6, yt + 6.5, xl + 6.5, yt, xr - 6.5, xr, yt + 6.5, yb - 6, xr + 6, yb)
-    local fill = string.format("M0 %.1fh.5A5.5 5.5 0 0 0 6 %.1fV7a7 7 0 0 1 7-7h32a7 7 0 0 1 7 7v%.1fa5.5 5.5 0 0 0 5.5 5.5h.5v1H0z",
-        tall - 1, tall - 6.5, tall - 13.5)
-    local svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 58 ' .. tall .. '" width="' .. w .. '" height="' .. h .. '">'
-        .. '<path fill="' .. p.hex.bg .. '" d="' .. fill .. '"/>'
-        .. '<path fill="none" stroke="' .. p.hex.ink .. '" stroke-width="' .. string.format("%.3f", t) .. '" d="' .. path .. '"/>'
-        .. "</svg>"
-    local shape = Theme.svg("rise-" .. p.hex.bg:sub(2) .. p.hex.ink:sub(2) .. "-" .. line .. "-" .. lift, svg, w, h)
+    local key = "rise-" .. p.hex.bg:sub(2) .. p.hex.ink:sub(2) .. "-" .. line .. "-" .. lift
+    local shape = Theme.svg(key, function()
+        -- The line's width in the drawing's units (58 across), so that it matches the bar's.
+        local t = line * 58 / w
+        local half = t / 2
+        local xl, xr, yb, yt = 6 + half, 52 - half, tall - half, half
+        local path = string.format(
+            "M0 %.3f H%.3f A6 6 0 0 0 %.3f %.3f V%.3f A6.5 6.5 0 0 1 %.3f %.3f H%.3f A6.5 6.5 0 0 1 %.3f %.3f V%.3f A6 6 0 0 0 %.3f %.3f H58",
+            yb, xl - 6, xl, yb - 6, yt + 6.5, xl + 6.5, yt, xr - 6.5, xr, yt + 6.5, yb - 6, xr + 6, yb)
+        local fill = string.format("M0 %.1fh.5A5.5 5.5 0 0 0 6 %.1fV7a7 7 0 0 1 7-7h32a7 7 0 0 1 7 7v%.1fa5.5 5.5 0 0 0 5.5 5.5h.5v1H0z",
+            tall - 1, tall - 6.5, tall - 13.5)
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 58 ' .. tall .. '" width="' .. w .. '" height="' .. h .. '">'
+            .. '<path fill="' .. p.hex.bg .. '" d="' .. fill .. '"/>'
+            .. '<path fill="none" stroke="' .. p.hex.ink .. '" stroke-width="' .. string.format("%.3f", t) .. '" d="' .. path .. '"/>'
+            .. "</svg>"
+    end, w, h)
     if shape then
         -- The bar's own line stops under the rise; the drawing carries it over.
         Theme.rect(bb, x, top, w, line, p.bg)

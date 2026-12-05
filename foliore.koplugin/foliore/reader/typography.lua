@@ -48,8 +48,15 @@ local FONTS = {
     mono = { "Droid Sans Mono", "Noto Sans Mono", "FreeMono" },
 }
 
+local cached_prefs
+local LAYOUT_KEYS = { size = true, font = true, spacing = true, margins = true, justify = true }
+Typography.version = 0
+
 --- The choice as it is now (each value checked, the defaults for what is missing).
 function Typography.prefs()
+    if cached_prefs then
+        return cached_prefs
+    end
     local saved = Settings.get("reader")
     local prefs = {}
     for key, default in pairs(Typography.DEFAULTS) do
@@ -72,13 +79,25 @@ function Typography.prefs()
     if not FONTS[prefs.font] then
         prefs.font = Typography.DEFAULTS.font
     end
+    cached_prefs = prefs
     return prefs
 end
 
 function Typography.set(key, value)
-    local prefs = Typography.prefs()
+    local cur = Typography.prefs()
+    if cur[key] == value then
+        return
+    end
+    local prefs = {}
+    for k, v in pairs(cur) do
+        prefs[k] = v
+    end
     prefs[key] = value
+    cached_prefs = nil
     Settings.set("reader", prefs)
+    if LAYOUT_KEYS[key] then
+        Typography.version = Typography.version + 1
+    end
 end
 
 local faces
@@ -186,7 +205,9 @@ function Typography.apply(ui, what)
     elseif what == "dark" then
         Typography.night(ui, prefs.dark)
     elseif what:match("^line") then
-        require("ui/uimanager"):setDirty(ui, "ui")
+        local h = require("foliore/reader/footer").height()
+        require("ui/uimanager"):setDirty(ui, "ui", require("ui/geometry"):new{
+            x = 0, y = Screen:getHeight() - h, w = Screen:getWidth(), h = h })
     end
 end
 

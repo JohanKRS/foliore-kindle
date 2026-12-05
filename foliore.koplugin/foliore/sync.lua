@@ -56,7 +56,7 @@ local function beginRemoval()
 end
 
 local function finishRemoval()
-    require("foliore/ui/covers").forget()
+    require("foliore/ui/covers").forget(nil, true)
     require("foliore/ui/chrome").forgetAvatar()
     if not (Store.clear() and Dictionaries.forget() and Settings.signOut(true) and Paths.finishRemoval()) then
         return false
@@ -144,6 +144,7 @@ local function sendQueue()
     local queue = Store.queue()
     while #queue > 0 and Settings.signedIn() do
         local entry = queue[1]
+        local sealed_now = false
         if not entry.sealed then
             if entry.route == "reading/position" and entry.body.seconds then
                 local random = io.open("/dev/urandom", "rb")
@@ -153,9 +154,10 @@ local function sendQueue()
                 entry.body.reportId = bytes:gsub(".", function(c) return string.format("%02x", c:byte()) end)
             end
             entry.sealed = true
+            sealed_now = true
         end
         -- The exact report must survive a lost acknowledgment or a restart.
-        if not Store.save() then sending = false; return false end
+        if sealed_now and not Store.save() then sending = false; return false end
         local result = Api.request({ method = "POST", route = entry.route, body = entry.body, timeout = { 10, 20 } })
         if result.status == 401 then
             sending = false
@@ -197,10 +199,21 @@ local function connected()
 end
 
 local function fetchAccountDetails()
+    local changed = false
     -- Whether the account has an AI key: the ✦ shows only then.
+    local prev_ai = Store.get("ai")
+    local prev_key = prev_ai and prev_ai.key == true
+    local prev_openai = prev_ai and prev_ai.openai == true
     require("foliore/ai").refresh()
+    local next_ai = Store.get("ai")
+    if prev_key ~= (next_ai and next_ai.key == true) or prev_openai ~= (next_ai and next_ai.openai == true) then
+        changed = true
+    end
     local state = Api.request({ route = "state" })
     if state.json and state.json.language then
+        if Settings.get("language") ~= state.json.language then
+            changed = true
+        end
         Settings.set("language", state.json.language)
     end
     local account = Store.get("account")
@@ -216,16 +229,21 @@ local function fetchAccountDetails()
         local result = url == "profile/avatar" and Api.request({ route = url, query = query, file = path })
         if result and result.status == 200 and not result.error then
             Settings.set("avatar_version", account.avatar)
+            changed = true
         end
     elseif account and not account.avatar then
-        os.remove(Paths.cache("avatar.jpg"))
-        Settings.set("avatar_version", nil)
+        if Settings.get("avatar_version") ~= nil or Paths.exists(Paths.cache("avatar.jpg")) then
+            os.remove(Paths.cache("avatar.jpg"))
+            Settings.set("avatar_version", nil)
+            changed = true
+        end
     end
+    return changed
 end
 
 --- The server's dictionaries: what is to be downloaded after the books (nil when nothing is).
-local function checkDictionaries()
-    local ok, jobs, err = pcall(Dictionaries.check)
+local function checkDictionaries(no_save)
+    local ok, jobs, err = pcall(Dictionaries.check, no_save)
     if not ok then
         logger.warn("Foliore: the dictionaries could not be checked", jobs)
         return nil, "dictionary"
@@ -347,15 +365,21 @@ function Sync.start(opts)
         if list.status == 401 then
             return signedOut(list)
         end
-        if list.status ~= 304 and not (list.status == 200 and acceptList(list)) then
+        local list_changed = list.status == 200
+        if not list_changed and list.status ~= 304 then
+            Sync.running = false
+            emit({ phase = "error", error = list.error })
+            return
+        end
+        if list_changed and not acceptList(list) then
             Sync.running = false
             emit({ phase = "error", error = list.error })
             return
         end
         Store.set("synced_at", os.time())
-        fetchAccountDetails()
+        local details_changed = fetchAccountDetails()
         if Sync.generation ~= generation then return end
-        local dictionaries, dictionary_error = checkDictionaries()
+        local dictionaries, dictionary_error = checkDictionaries(true)
         if Sync.generation ~= generation then return end
 
         -- Books that left the library (deleted, or moved to the Trash) leave the device.
@@ -366,13 +390,18 @@ function Sync.start(opts)
         if dictionary_error then
             missed[1] = { kind = "dictionaries" }
         end
+        local removed = false
         for id in pairs(s.have) do
             if not Store.book(id) then
-                if Paths.removeBook(id) then s.have[id] = nil
-                else failures = failures + 1 end
+                if Paths.removeBook(id) then
+                    s.have[id] = nil
+                    removed = true
+                else
+                    failures = failures + 1
+                end
             end
         end
-        Store.save()
+        local saved = Store.save()
 
         local covers, files = plan()
         local tasks = {}
@@ -382,6 +411,7 @@ function Sync.start(opts)
         for _, task in ipairs(files) do
             table.insert(tasks, task)
         end
+        local changed = list_changed or details_changed or removed or #tasks > 0
         local total_covers, total_books = #covers, 0
         for _, task in ipairs(files) do
             if task.kind == "file" then
@@ -395,8 +425,10 @@ function Sync.start(opts)
             local task = tasks[index]
             if generation ~= Sync.generation then return end
             if not task then
-                if not Store.save() then failures = failures + 1 end
-                downloadDictionaries(dictionaries, failures, missed, #tasks > 0)
+                if (#tasks > 0 and not Store.save()) or (#tasks == 0 and not saved) then
+                    failures = failures + 1
+                end
+                downloadDictionaries(dictionaries, failures, missed, changed)
                 return
             end
             local result = fetch(task)
@@ -429,9 +461,13 @@ function Sync.start(opts)
                 done_books = done_books + 1
                 emit({ phase = "books", done = done_books, total = total_books, id = task.id })
             end
-            Api.defer(step, 0.05)
+            Api.defer(step, 0.01)
         end
-        Api.defer(step, 0.05)
+        if #tasks == 0 then
+            step()
+        else
+            Api.defer(step, 0.01)
+        end
     end)
     return true
 end
