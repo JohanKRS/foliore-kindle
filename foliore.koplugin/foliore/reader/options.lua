@@ -129,15 +129,7 @@ function Options:paint(bb)
     Theme.rect(bb, left, ly + S(2), width, line, p.line)
     local jy = y + S(75) * #ROWS + S(115)
     Theme.text(bb, left, jy + S(6), I18n.t("reader.justify"), Theme.face(Theme.SANS, 15), p.ink)
-    local tw, th = S(44), S(24)
-    local tx, ty = right - tw, jy - math.floor(th / 2)
-    if prefs.justify then
-        Theme.roundRect(bb, tx, ty, tw, th, p.brass, math.floor(th / 2))
-        Theme.circle(bb, tx + tw - math.floor(th / 2), ty + math.floor(th / 2), S(9), p.bg)
-    else
-        Theme.roundRect(bb, tx, ty, tw, th, p.track, math.floor(th / 2))
-        Theme.circle(bb, tx + math.floor(th / 2), ty + math.floor(th / 2), S(9), p.bg)
-    end
+    Theme.switch(bb, right, jy, prefs.justify)
     self.targets[#self.targets + 1] = { x = left, y = jy - S(22), w = width, h = S(44), key = "justify", value = not prefs.justify }
 end
 

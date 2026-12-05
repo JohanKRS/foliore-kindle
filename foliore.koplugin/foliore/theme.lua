@@ -259,8 +259,9 @@ end
 
 --[[--
 A choice among others, as words and not boxes (the windows' choices): the one
-chosen in brass, bold and underlined; the others in the muted ink. Centred in
-(x, y, w, h). face: its type; bold: the chosen one's (none: face).
+chosen in brass and bold, the others in the muted ink. On a screen without
+colour, where the brass is black, the chosen one is underlined as well. Centred
+in (x, y, w, h). face: its type; bold: the chosen one's (none: face).
 ]]
 function Theme.choice(bb, x, y, w, h, label, on, face, bold)
     local p = Theme.palette()
@@ -269,9 +270,19 @@ function Theme.choice(bb, x, y, w, h, label, on, face, bold)
     local tx = x + math.floor((w - tw) / 2)
     local base = y + math.floor(h / 2) + Theme.S(5)
     Theme.text(bb, tx, base, label, f, on and p.brass_ink or p.muted, w - Theme.S(8))
-    if on then
+    if on and not Theme.color() then
         Theme.rect(bb, tx, base + Theme.S(6), tw, math.max(2, Theme.S(2)), p.brass)
     end
+end
+
+--- A switch, its right end at right and its middle at cy: brass and to the right when on.
+function Theme.switch(bb, right, cy, on)
+    local p = Theme.palette()
+    local w, h = Theme.S(44), Theme.S(24)
+    local x, y = right - w, cy - math.floor(h / 2)
+    local r = math.floor(h / 2)
+    Theme.roundRect(bb, x, y, w, h, on and p.brass or p.track, r)
+    Theme.circle(bb, on and x + w - r or x + r, y + r, Theme.S(9), p.bg)
 end
 
 --- A section's name over its choices, in the windows: in Cormorant, as the app's titles.
