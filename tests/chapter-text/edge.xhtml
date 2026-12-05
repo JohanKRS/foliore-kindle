@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="pt">
+<head><title>Edge &amp; cases</title><style>p { color: red; }</style></head>
+<body class="x" data-x="a>b">
+<!-- a comment with <p>tags</p> -->
+<h1 title="quote > inside">Título &mdash; com &eacute;ntidades &#233; &#x1F600; e &amp;amp; &unknown; fim</h1>
+<p>Linha um<br/>linha dois&nbsp;com&#160;espaço duro e soft&shy;hyphen.</p>
+<nav epub:type="toc"><ol><li><a href="#a">Não conta</a><nav>aninhado</nav> ainda não</li></ol></nav>
+<p>Depois do nav <span style="x">span</span><script>var a = "<p>no</p>";</script> fim.</p>
+<pre>
+primeira linha do pre
+  segunda</pre>
+<![CDATA[ cdata text ]]>
+<svg xmlns="http://www.w3.org/2000/svg"><title>svg title</title><text>svg text</text></svg>
+<P>Maiúsculas</P>
+<style>body { }</style>
+<object data="x"><p>fallback do object</p></object>
+<table><tr><td>célula 1</td><td>célula 2</td></tr></table>
+<p>Emoji 😀 e acentos ãõç; aspas “curvas” e ‘simples’ — travessão…</p>
+<button>botão</button><textarea>área</textarea>
+<p>a &lt; b &gt; c &quot;d&quot; &apos;e&apos;</p>
+<div><img src="x.jpg" alt="alt não conta"/></div>
+</body>
+</html>

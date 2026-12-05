@@ -117,6 +117,92 @@ function Store.queue()
     return Store.load().queue
 end
 
+
+--- A book marked unread here: it opens at its start, and the place waiting to be sent goes (its time stays).
+function Store.forgetPlace(id)
+    local s = Store.load()
+    Store.have(id).restart = true
+    for i = #s.queue, 1, -1 do
+        local entry = s.queue[i]
+        if entry.replace == "position:" .. id then
+            if entry.body.seconds then
+                entry.body = { id = id, at = entry.body.at, seconds = entry.body.seconds }
+                entry.replace = nil
+            else
+                table.remove(s.queue, i)
+            end
+        end
+    end
+end
+
+--- Whether a change of this kind (its replace key) waits to be sent.
+function Store.pending(replace)
+    for _, entry in ipairs(Store.load().queue) do
+        if entry.replace == replace then
+            return true
+        end
+    end
+    return false
+end
+
+local HOUR = 3600000
+-- The server takes at most an hour of reading in one report.
+local MOST_SECONDS = 3600
+
+--- Adds the time of b to entry a when both are in the same hour and stay within an hour.
+local function addTime(a, b)
+    local seconds = (a.body.seconds or 0) + (b.seconds or 0)
+    if math.floor(a.body.at / HOUR) ~= math.floor(b.at / HOUR) or seconds > MOST_SECONDS then
+        return false
+    end
+    a.body.seconds = seconds > 0 and seconds or nil
+    return true
+end
+
+--[[--
+A place read and the time read since the last report (POST reading/position:
+id, locator, fraction, at, seconds), to send. A newer place replaces the one
+waiting and takes its time along, when both are in the same hour (the hour the
+time counts for); otherwise that time waits on its own, with its hour.
+]]
+function Store.enqueueReading(body)
+    local s = Store.load()
+    local place, time = "position:" .. body.id, "time:" .. body.id
+    local function find(key)
+        for i = #s.queue, 1, -1 do
+            if s.queue[i].replace == key then
+                return i, s.queue[i]
+            end
+        end
+    end
+    if not body.locator then
+        for _, key in ipairs({ place, time }) do
+            local _, entry = find(key)
+            if entry and addTime(entry, body) then
+                Store.save()
+                return
+            end
+        end
+        local _, older = find(time)
+        if older then
+            older.replace = nil
+        end
+        table.insert(s.queue, { route = "reading/position", body = body, replace = time })
+    else
+        local i, old = find(place)
+        if old then
+            if not old.body.seconds or addTime({ body = body }, old.body) then
+                table.remove(s.queue, i)
+            else
+                old.body = { id = old.body.id, at = old.body.at, seconds = old.body.seconds }
+                old.replace = nil
+            end
+        end
+        table.insert(s.queue, { route = "reading/position", body = body, replace = place })
+    end
+    Store.save()
+end
+
 --- Forgets everything: the device was disconnected.
 function Store.clear()
     local s = Store.load()

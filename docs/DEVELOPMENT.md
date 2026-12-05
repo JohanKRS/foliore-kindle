@@ -38,3 +38,27 @@ quit
   palettes (colour or grey, light or dark), type, drawing helpers.
 - `foliore/ui/`: the screens, each painted whole by itself (`base.lua`), and
   the parts they share (`chrome.lua`, `covers.lua`, `popover.lua`, `search.lua`).
+- `foliore/reader/`: in KOReader's reader (through `main.lua`, the plugin):
+  `reading.lua` sends the place read and the time, and goes to a place read
+  elsewhere; `locator.lua` names a place as the web's reader does.
+
+## The place read, between the Kindle and the web
+
+The web names a place by its chapter's path (`href`), how far into it
+(`progression`), the offset in the chapter's text (`textOffset`, UTF-16 units
+over the body's text nodes but script, style, nav and the like) and the next
+100 units of text (`quote`). KOReader names it by an XPointer into its own
+copy of the text, laid out with other spaces. `locator.lua` reads the
+chapter's file the way a browser does, compares the two texts without their
+spaces, and looks for a few words of the place nearest to where the count
+says; a place from the web becomes the page that holds it.
+
+## Tests
+
+- `luajit tests/queue.lua` (KOReader's luajit, from the repository's root):
+  how places and reading time wait to be sent offline.
+- `tests/chapter-text/run.sh <luajit> [book.epub...]`: the chapter's text read
+  by `locator.lua` is exactly the web reader's, for an edge case file and every
+  chapter of the books given (Node and Playwright compare it with Chromium's).
+- In the desktop build: open a book, turn pages, and the place shows in the
+  web's reader (and back), against a local Foliore.

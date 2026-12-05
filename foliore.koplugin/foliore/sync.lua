@@ -53,18 +53,30 @@ local function sendQueue()
     local queue = Store.queue()
     while #queue > 0 do
         local entry = queue[1]
-        local result = Api.request({ method = "POST", route = entry.route, body = entry.body })
-        if result.error == "network" then
+        local result = Api.request({ method = "POST", route = entry.route, body = entry.body, timeout = { 10, 20 } })
+        if result.error == "network" or (result.status or 0) >= 500 or result.status == 429 then
             return false
         end
         if result.status == 401 then
             return "signed_out"
+        end
+        -- The place kept: this device knows the server's place up to it.
+        if entry.route == "reading/position" and result.status == 200 and result.json and result.json.saved
+            and type(result.json.clock) == "number" then
+            local have = Store.have(entry.body.id)
+            have.clock = math.max(have.clock or 0, result.json.clock)
         end
         -- Sent, or refused for good (a book gone): either way it leaves the queue.
         table.remove(queue, 1)
         Store.save()
     end
     return true
+end
+
+--- Whether the network is there to try now (no waiting on a Wi-Fi that is off).
+local function connected()
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    return not ok or NetworkMgr:isConnected() ~= false
 end
 
 local function fetchAccountDetails()
@@ -241,10 +253,9 @@ function Sync.start(opts)
     return true
 end
 
---- Sends a change made here now when it can, or at the next sync.
-function Sync.send(route, body, replace)
-    Store.enqueue({ route = route, body = body, replace = replace })
-    if Sync.running then
+--- Sends what waits now, when the network is there (on the next tick of the UI).
+function Sync.flush()
+    if Sync.running or not Settings.signedIn() or #Store.queue() == 0 or not connected() then
         return
     end
     UIManager:nextTick(function()
@@ -255,6 +266,49 @@ function Sync.send(route, body, replace)
             end
         end
     end)
+end
+
+--- Sends a change made here now when it can, or at the next sync.
+function Sync.send(route, body, replace)
+    Store.enqueue({ route = route, body = body, replace = replace })
+    Sync.flush()
+end
+
+--[[--
+A light sync, for the reader: sends what waits and fetches the list (the
+places read elsewhere), but no file. done(changed) runs after, when the list
+came; nothing runs without the network.
+]]
+function Sync.check(done)
+    if Sync.running or not Settings.signedIn() or not connected() then
+        return false
+    end
+    Sync.running = true
+    UIManager:nextTick(function()
+        local sent = sendQueue()
+        if sent == "signed_out" then
+            return signedOut()
+        end
+        local list = Api.request({ route = "device/library", etag = Store.get("etag"), timeout = { 10, 30 } })
+        Sync.running = false
+        if list.status == 401 then
+            return signedOut()
+        end
+        local changed = false
+        if list.status == 200 and list.json and list.json.books then
+            Store.setBooks(list.json.books, Api.header(list, "ETag"))
+            Store.set("account", list.json.account)
+            Store.save()
+            changed = true
+        end
+        if list.status == 200 or list.status == 304 then
+            Store.set("synced_at", os.time())
+            if done then
+                done(changed)
+            end
+        end
+    end)
+    return true
 end
 
 return Sync
