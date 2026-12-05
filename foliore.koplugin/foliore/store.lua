@@ -278,7 +278,7 @@ end
 
 --- Forgets everything: the device was disconnected.
 function Store.clear()
-    if not Paths.clearDownloads() then return false end
+    if not Paths.clearHistory() or not Paths.clearDownloads() then return false end
     for _, path in ipairs({ Paths.state(), Paths.state() .. ".bak", Paths.state() .. ".tmp",
         Paths.root() .. "/library.lua", Paths.cache("stats.lua"), Paths.cache("tones.lua"), Paths.cache("avatar.jpg") }) do
         if Paths.exists(path) and not os.remove(path) then return false end

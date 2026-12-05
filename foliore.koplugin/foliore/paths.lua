@@ -115,6 +115,40 @@ function Paths.finishRemoval()
     return os.remove(dir .. "/account-removal.pending") and require("ffi/util").fsyncDirectory(dir)
 end
 
+-- KOReader keeps its recent books outside the Foliore library. Retain other
+-- documents and remove only managed EPUBs, including the last-opened setting.
+function Paths.clearHistory()
+    local history = require("readhistory")
+    local dir = Paths.root() .. "/books"
+    local prefix = (require("ffi/util").realpath(dir) or dir) .. "/"
+    local function managed(file)
+        if type(file) ~= "string" or file:sub(1, #prefix) ~= prefix then return false end
+        return Paths.validId(file:sub(#prefix + 1):match("^(.*)%.epub$"))
+    end
+    local keep, remove = {}, {}
+    for index, item in ipairs(history.hist) do
+        if managed(item.file) then remove[#remove + 1] = index
+        else keep[#keep + 1] = { time = item.time, file = item.file } end
+    end
+    if #remove > 0 then
+        local base = DataStorage:getDataDir()
+        local file = base .. "/history.lua"
+        if not Paths.confined(base, file) or not Paths.confined(base, file .. ".tmp")
+            or not require("foliore/diskstate").writeBytes(file, "return " .. require("dump")(keep) .. "\n") then
+            return false
+        end
+        for i = #remove, 1, -1 do
+            local index = remove[i]
+            history:removeItem(history.hist[index], index, true)
+        end
+    end
+    if #remove > 0 or managed(G_reader_settings:readSetting("lastfile")) then
+        history:ensureLastFile()
+        G_reader_settings:flush()
+    end
+    return true
+end
+
 --- Removes a book's file and KOReader's notes about it (its .sdr folder).
 function Paths.removeBook(id)
     local dir = Paths.root()

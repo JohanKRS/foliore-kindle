@@ -23,6 +23,22 @@ Paths.finishRemoval = function() marker = false; return true end
 local deleted = false
 Paths.removeBook = function() deleted = true end
 Paths.clearDownloads = function() deleted = true; return true end
+local history = {hist={{file="memory/books/book.epub",time=2},{file="other/book.epub",time=1}}}
+history.removeItem = function(self, item, index) assert(item == self.hist[index]); table.remove(self.hist, index) end
+local lastfile = "memory/books/book.epub"
+history.ensureLastFile = function(self) lastfile = self.hist[1].file end
+package.loaded.readhistory = history
+package.loaded["ffi/util"] = { realpath = function(path) return path end }
+package.loaded.datastorage.getDataDir = function() return "memory" end
+G_reader_settings = {readSetting=function() return lastfile end, flush=noop}
+package.loaded.dump = function(keep)
+    assert(#keep == 1 and keep[1].file == "other/book.epub")
+    return "{}"
+end
+Disk.writeBytes = function() return false end
+assert(not Paths.clearHistory() and #history.hist == 2 and lastfile == "memory/books/book.epub")
+Disk.writeBytes = function() return true end
+assert(Paths.clearHistory() and #history.hist == 1 and lastfile == "other/book.epub")
 local saved, writes
 Disk.read = function(path) if path == Paths.state() then return saved end end
 Disk.write = function(_, state) writes = writes + 1; return true end

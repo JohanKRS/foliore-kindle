@@ -82,9 +82,13 @@ end
 -- Rename on the same filesystem. A crash between the two renames leaves a
 -- complete backup. A known-bad primary must never replace a good backup.
 function Disk.write(path, data, backup_primary)
-    local tmp = path .. ".tmp"
     local ok, encoded = pcall(require("foliore/json").encode, data)
     if not ok then return false end
+    return Disk.writeBytes(path, encoded, backup_primary)
+end
+
+function Disk.writeBytes(path, encoded, backup_primary)
+    local tmp = path .. ".tmp"
     local file = io.open(tmp, "wb")
     if not file then return false end
     local ffiUtil = require("ffi/util")
