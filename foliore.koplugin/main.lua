@@ -99,10 +99,11 @@ function Foliore:startChat()
             return true
         end
     end
-    if require("foliore/app").takeTalk(self.reading.id) and Ai.reader() then
+    local talk = require("foliore/app").takeTalk(self.reading.id)
+    if talk and Ai.reader() then
         require("ui/uimanager"):nextTick(function()
             if self.reading then
-                self:showChat()
+                self:showChat(talk.conversation)
             end
         end)
     end
@@ -151,7 +152,7 @@ function Foliore:showSelection()
 end
 
 --- The conversation about the book, over the page.
-function Foliore:showChat()
+function Foliore:showChat(conversation_id)
     if not self.reading or not require("foliore/ai").reader() then
         return
     end
@@ -167,6 +168,7 @@ function Foliore:showChat()
         locator = self.reading.locator,
         book = Store.book(self.reading.id) or { id = self.reading.id },
         state = self.talk,
+        conversation_id = conversation_id,
         onGo = function(passage)
             self:goToPassage(passage)
         end,

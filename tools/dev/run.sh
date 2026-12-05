@@ -21,7 +21,7 @@ ln -sfn "$REPO/foliore.koplugin" "$KO/plugins/foliore.koplugin"
 ln -sfn "$REPO/patches/2-foliore.lua" "$DATA/patches/2-foliore.lua"
 ln -sfn "$REPO/tools/dev/2-zz-dev.lua" "$DATA/patches/2-zz-dev.lua"
 cd "$KO"
-export HOME=$DEV_HOME KO_MULTIUSER=1 EMULATE_READER_W=$W EMULATE_READER_H=$H
+export KO_HOME="$DATA" HOME="$DEV_HOME" KO_MULTIUSER=1 EMULATE_READER_W=$W EMULATE_READER_H=$H
 export KODEV_CMD=${KODEV_CMD:-/tmp/kodev.cmd}
 if [ -z "$DISPLAY" ]; then
     exec xvfb-run -a -s "-screen 0 $((W + 40))x$((H + 40))x24" ./reader.lua

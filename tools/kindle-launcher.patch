@@ -1,0 +1,30 @@
+--- a/koreader.sh
++++ b/koreader.sh
+@@ -75 +75 @@
+-PASSCODE_DISABLED="no"
++STOPPED_SERVICES=""
+@@ -78 +78 @@
+-TOGGLED_SERVICES="stored webreader kfxreader kfxview todo tmd rcm archive scanner otav3 otaupd"
++TOGGLED_SERVICES="stored webreader kfxreader kfxview todo tmd rcm archive scanner"
+@@ -206,2 +206 @@
+-# check if we need to disable the system passcode, because it messes with us in fun and interesting (and, more to the point, intractable) ways...
+-# NOTE: The most egregious one being that it inhibits the outOfScreenSaver event on wakeup until the passcode is validated, which we can't do, since we capture all input...
++# Foliore returns to the native lock screen on sleep when a PIN is set.
+@@ -209,3 +208 @@
+-    logmsg "Disabling system passcode . . ."
+-    rm -f "/var/local/system/userpasswdenabled"
+-    PASSCODE_DISABLED="yes"
++    export FOLIORE_KEEP_PASSCODE=yes
+@@ -297 +294,3 @@
+-            stop "${job}"
++            case "$(status "${job}" 2>/dev/null)" in
++                *" start/running"*) if stop "${job}"; then STOPPED_SERVICES="${STOPPED_SERVICES} ${job}"; fi ;;
++            esac
+@@ -372 +371 @@
+-    for job in ${TOGGLED_SERVICES}; do
++    for job in ${STOPPED_SERVICES}; do
+@@ -422,4 +420,0 @@
+-if [ "${PASSCODE_DISABLED}" = "yes" ]; then
+-    logmsg "Restoring system passcode . . ."
+-    touch "/var/local/system/userpasswdenabled"
+-fi

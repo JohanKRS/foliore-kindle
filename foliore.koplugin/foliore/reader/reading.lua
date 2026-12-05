@@ -34,7 +34,8 @@ Reading.__index = Reading
 function Reading.idOf(file)
     local root = Paths.root() .. "/books/"
     if type(file) == "string" and file:sub(1, #root) == root then
-        return file:sub(#root + 1):match("^([^/]+)%.epub$")
+        local id = file:sub(#root + 1):match("^([^/]+)%.epub$")
+        return Paths.validId(id) and id or nil
     end
 end
 
@@ -85,14 +86,16 @@ function Reading:catchUp(announce)
     local have = Store.have(self.id)
     local position = book.position
     if position and type(position.clock) == "number" and position.clock > (have.clock or 0) then
-        have.clock, have.restart = position.clock, nil
-        Store.save()
         local ok, page = pcall(self.locator.page, self.locator, position.locator)
         if not ok then
             logger.warn("Foliore: the place read elsewhere could not be found", page)
             return
         end
+        if not page then return end
         local from = self:jump(page)
+        if self.ui.document:getCurrentPage() ~= page then return end
+        have.clock, have.restart = position.clock, nil
+        Store.save()
         if from and announce then
             Snackbar.show(self.ui, I18n.t("reader.movedHere"), I18n.t("reader.moveBack"), function()
                 self:jump(from)
@@ -132,6 +135,7 @@ now when send and the network is there, otherwise kept for the next sync.
 ]]
 function Reading:report(send)
     UIManager:unschedule(self.save_later)
+    if not require("foliore/settings").signedIn() then return end
     self:tick()
     local now = os.time()
     local body = { id = self.id, at = now * 1000 }

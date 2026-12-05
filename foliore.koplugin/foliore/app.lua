@@ -21,7 +21,7 @@ local App = {
 }
 
 local function closeAll()
-    for _, key in ipairs({ "aimenu", "organize", "chat", "conversations", "settings", "stats", "book", "series", "library",
+    for _, key in ipairs({ "account", "aimenu", "organize", "chat", "conversations", "settings", "stats", "book", "series", "library",
         "signin" }) do
         local screen = App[key]
         if screen then
@@ -43,9 +43,13 @@ local function closeAll()
 end
 
 Sync.listen(function(event)
-    if event.phase == "signed_out" then
+    if event.phase == "session_locked" then
+        local reader = require("apps/reader/readerui").instance
+        if reader and reader.document then reader:onClose() end
         closeAll()
         App.state = { offset = 0, query = "", book = nil, book_offset = 0 }
+        App.talk = nil
+    elseif event.phase == "signed_out" then
         App.showSignIn()
     end
 end)
@@ -53,9 +57,18 @@ end)
 function App.showSignIn()
     local SignIn = require("foliore/ui/signin")
     App.signin = SignIn:new{
-        onSignedIn = function(answer)
+        onSignedIn = function(answer, server, address)
             Store.set("account", answer.account)
-            Store.save()
+            Store.set("server", server)
+            if not Store.save() then
+                App.signin.error = I18n.error("storage")
+                App.signin:refresh("ui")
+                return
+            end
+            Settings.set("address", address)
+            Settings.set("server", server)
+            Settings.set("device", answer.device)
+            Settings.set("token", answer.token)
             if App.signin then
                 UIManager:close(App.signin)
                 App.signin = nil
@@ -250,23 +263,23 @@ function App.openConversation(conversation)
     end
     local book = Store.book(conversation.bookIds and conversation.bookIds[1])
     if book then
-        App.readAndTalk(book)
+        App.readAndTalk(book, conversation.id)
     end
 end
 
 --- Opens a book in the reader with its conversation open (the plugin takes it once the book is ready).
-function App.readAndTalk(book)
+function App.readAndTalk(book, conversation_id)
     if not book or not Store.readable(book.id) then
         Notification:notify(I18n.t("book.notHere"), Notification.SOURCE_ALWAYS_SHOW)
         return
     end
-    App.talk = book.id
+    App.talk = { book = book.id, conversation = conversation_id }
     App.read(book)
 end
 
 --- Whether the reader, as the book opens, shows its conversation (asked once).
 function App.takeTalk(id)
-    local wanted = App.talk == id
+    local wanted = App.talk and App.talk.book == id and App.talk
     App.talk = nil
     return wanted
 end
@@ -354,6 +367,7 @@ closes. The sign-in, or the library (and the book's page it was left on); a
 quiet sync with it.
 ]]
 function App.showHome()
+    if App.leaving then return end
     if not Settings.signedIn() then
         if not App.signin then
             App.showSignIn()
@@ -368,6 +382,24 @@ function App.showHome()
         end
     end
     Sync.start({ quiet = true })
+end
+
+function App.leave()
+    if App.leaving then return end
+    App.leaving = true
+    local reader = require("apps/reader/readerui").instance
+    if reader and reader.document then reader:onClose() end
+    Sync.cancel()
+    local ok, err = pcall(function()
+        Store.save()
+        if G_reader_settings then
+            G_reader_settings:flush()
+        end
+    end)
+    if not ok then
+        require("logger").warn("Foliore: saving before leaving failed", err)
+    end
+    UIManager:quit()
 end
 
 return App

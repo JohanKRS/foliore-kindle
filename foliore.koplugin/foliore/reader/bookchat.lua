@@ -488,7 +488,9 @@ function BookChat.open(opts)
     if not state.loaded and not state.loading then
         -- The conversation kept on the server, taken up once.
         state.loading = true
-        Ai.call("ai/conversations/find", { kind = "reader", bookIds = { book.id } }, function(result)
+        local route = opts.conversation_id and "ai/conversations/get" or "ai/conversations/find"
+        local query = opts.conversation_id and { id = opts.conversation_id, seen = true } or { kind = "reader", bookIds = { book.id } }
+        Ai.call(route, query, function(result)
             state.loading = false
             local conversation = result.status == 200 and result.json and result.json.conversation
             if type(conversation) == "table" then

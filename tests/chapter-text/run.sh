@@ -15,6 +15,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 cp "$HERE/edge.xhtml" "$WORK/"
 for epub in "$@"; do
+    epub=$(realpath "$epub")
     dir="$WORK/$(basename "$epub" .epub)"
     mkdir -p "$dir"
     (cd "$dir" && unzip -qo "$epub")

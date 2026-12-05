@@ -7,7 +7,6 @@ jobs/result a few seconds apart, so the screen stays free between them.
 ]]
 local Api = require("foliore/api")
 local Store = require("foliore/store")
-local UIManager = require("ui/uimanager")
 local logger = require("logger")
 
 local Ai = {}
@@ -58,7 +57,7 @@ function Ai.background(route, body, done)
         if not alive then
             return
         end
-        local result = Api.request({ method = "POST", route = "jobs/result", body = { id = id }, timeout = { 10, 20 } })
+        local result = Api.request({ method = "POST", route = "jobs/result", body = { id = id }, cancelled = function() return not alive end, timeout = { 10, 20 } })
         if not alive then
             return
         end
@@ -72,22 +71,18 @@ function Ai.background(route, body, done)
         else
             return finish(result)
         end
-        UIManager:scheduleIn(Ai.FOLLOW, function()
-            follow(id)
-        end)
+        Api.defer(function() follow(id) end, Ai.FOLLOW)
     end
-    UIManager:nextTick(function()
+    Api.defer(function()
         if not alive then
             return
         end
         -- A server that can't answer before the work ends (PHP in Apache) keeps this request open until then.
         local result = Api.request({ method = "POST", route = route, body = body, headers = { ["X-Foliore-Background"] = "1" },
-            timeout = { 20, 300 } })
+            cancelled = function() return not alive end, timeout = { 20, 300 } })
         local job = result.json and type(result.json.background) == "table" and result.json.background.id
         if (result.status == 202 or result.status == 200) and type(job) == "string" then
-            UIManager:scheduleIn(result.status == 202 and Ai.FOLLOW or 0, function()
-                follow(job)
-            end)
+            Api.defer(function() follow(job) end, result.status == 202 and Ai.FOLLOW or 0)
         else
             finish(result)
         end
@@ -112,7 +107,7 @@ end
 
 --- A request about the conversations: done(result) on the next tick.
 function Ai.call(route, body, done)
-    UIManager:nextTick(function()
+    Api.defer(function()
         local result = Api.request({ method = body and "POST" or "GET", route = route, body = body, timeout = { 10, 30 } })
         if result.json and result.json.kick then
             Ai.kick(result.json.kick)
