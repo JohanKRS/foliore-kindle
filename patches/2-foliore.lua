@@ -1,0 +1,49 @@
+--[[--
+Foliore instead of KOReader's file browser: KOReader starts on Foliore's
+library, and leaving a book comes back to it. Also keeps the first run quiet
+(no KOReader quick start, no colour notice on a Kindle Colorsoft).
+
+Runs after KOReader's interface is ready (a "2-" patch), before anything is
+shown.
+]]
+local DataStorage = require("datastorage")
+local Device = require("device")
+local lfs = require("libs/libkoreader-lfs")
+local logger = require("logger")
+
+local root
+for _, dir in ipairs({ "plugins/foliore.koplugin", DataStorage:getDataDir() .. "/plugins/foliore.koplugin" }) do
+    if lfs.attributes(dir .. "/foliore/app.lua", "mode") == "file" then
+        root = dir
+        break
+    end
+end
+if not root then
+    logger.warn("Foliore: the plugin is missing; KOReader starts as usual")
+    return
+end
+package.path = root .. "/?.lua;" .. package.path
+
+local function app()
+    return require("foliore/app")
+end
+
+-- Always start on Foliore's library, never on the last book or KOReader's quick start guide.
+G_reader_settings:saveSetting("start_with", "filemanager")
+local QuickStart = require("ui/quickstart")
+QuickStart.isShown = function()
+    return true
+end
+if Device:hasColorScreen() and not G_reader_settings:has("color_rendering") then
+    G_reader_settings:makeTrue("color_rendering")
+end
+
+local FileManager = require("apps/filemanager/filemanager")
+FileManager.showFiles = function()
+    app().showHome()
+end
+
+local ReaderUI = require("apps/reader/readerui")
+ReaderUI.showFileManager = function()
+    app().showHome()
+end

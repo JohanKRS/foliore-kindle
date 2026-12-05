@@ -20,6 +20,14 @@ mockups the design follows are in the project's files (`foliore-web/kindle-app/`
   reader, and the other way round. Reading time counts in the statistics.
 - **AI conversations**, only talking: about the library (✦ in the header) and
   about the book (✦ in the reader). No editing from the Kindle.
+- **Dark, apart.** A dark interface and a dark reading, each its own switch in
+  Settings: dark only in the library and the pages, only in the book, or both.
+  Covers always keep their colours.
+- **Where the reading is, if wanted.** The reader shows, or hides, a line with
+  the chapter, the pages left in it, the page in the book and the percentage;
+  what it shows is chosen in the reading options. The sleep screen can show how
+  much of the book was read: the percentage in the titles' serif, with a thin
+  bar (options shown before it is built).
 - **It is the Kindle's interface while open.** No exit button; the power button
   sleeps and wakes into Foliore. The sleep screen shows the book's cover at full
   height, uncropped, with the sides in the cover's edge color. **Settings › Back
@@ -72,7 +80,7 @@ stats, AI conversations). New:
    foliore-web, with tests).
 2. App skeleton: sign-in screen, first sync of the whole library, library grid,
    book page, opening a book in the reader. Tested in KOReader's desktop build
-   against a local server, with screenshots.
+   against a local server, with screenshots (see DEVELOPMENT.md).
 3. Reader: Foliore bars and options, KOReader's menus hidden, position sync both
    ways, reading time.
 4. Statistics, account box, settings, sleep screen, color.

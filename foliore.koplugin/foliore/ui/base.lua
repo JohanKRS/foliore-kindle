@@ -1,0 +1,201 @@
+--[[--
+What every Foliore screen is: the whole screen, painted by the screen itself,
+with the places that answer a tap noted while it paints, and a part that
+scrolls by the finger (a swipe moves it by the swipe's length).
+
+A screen sets, in setup(), what it needs, and paints in paint(bb). While it
+paints it calls self:tap(x, y, w, h, action) for each place that does
+something, and sets self.scroll = { top, height, content } when part of it
+scrolls (content: the height of what scrolls, top and height: where it shows).
+]]
+local Device = require("device")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local UIManager = require("ui/uimanager")
+local logger = require("logger")
+local Screen = Device.screen
+
+local Base = InputContainer:extend{
+    name = "foliore",
+    covers_fullscreen = true,
+}
+
+function Base:init()
+    self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    self.taps = {}
+    self.offset = self.offset or 0
+    if Device:isTouchDevice() then
+        local range = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+        self.ges_events = {
+            FolioreTap = { GestureRange:new{ ges = "tap", range = range } },
+            FolioreHold = { GestureRange:new{ ges = "hold", range = range } },
+            FolioreSwipe = { GestureRange:new{ ges = "swipe", range = range } },
+            FolioreTouch = { GestureRange:new{ ges = "touch", range = range } },
+            FoliorePan = { GestureRange:new{ ges = "pan", range = range } },
+            FoliorePanRelease = { GestureRange:new{ ges = "pan_release", range = range } },
+            FolioreHoldPan = { GestureRange:new{ ges = "hold_pan", range = range } },
+            FolioreHoldRelease = { GestureRange:new{ ges = "hold_release", range = range } },
+        }
+    end
+    if Device:hasKeys() then
+        local Input = Device.input
+        self.key_events = {
+            FolioreScrollDown = { { Input.group.PgFwd } },
+            FolioreScrollUp = { { Input.group.PgBack } },
+        }
+    end
+    if self.setup then
+        self:setup()
+    end
+end
+
+function Base:paintTo(bb, x, y)
+    self.taps = {}
+    self.bb = bb
+    -- A screen that fails to paint says so in the log; it doesn't take KOReader down with it.
+    local ok, err = xpcall(self.paint, debug.traceback, self, bb)
+    if not ok then
+        logger.err("Foliore: painting", self.name, "failed:", err)
+    end
+end
+
+--- Notes a place that answers a tap (the last noted wins where they overlap).
+function Base:tap(x, y, w, h, action, hold)
+    self.taps[#self.taps + 1] = { x = x, y = y, w = w, h = h, action = action, hold = hold }
+end
+
+local function inScroll(self, y)
+    local s = self.scroll
+    return s and y >= s.top and y < s.top + s.height
+end
+
+local function find(taps, pos, key)
+    for i = #taps, 1, -1 do
+        local t = taps[i]
+        if t[key] and pos.x >= t.x and pos.x < t.x + t.w and pos.y >= t.y and pos.y < t.y + t.h then
+            return t
+        end
+    end
+end
+
+function Base:onFolioreTap(_, ges)
+    local t = find(self.taps, ges.pos, "action")
+    if t then
+        t.action(ges)
+    end
+    return true
+end
+
+function Base:onFolioreHold(_, ges)
+    local t = find(self.taps, ges.pos, "hold")
+    if t then
+        t.hold(ges)
+        return true
+    end
+    self.pan_from = inScroll(self, ges.pos.y) and ges.pos.y or nil
+    return true
+end
+
+--- Repaints the screen: mode is KOReader's refresh ("ui" by default).
+function Base:refresh(mode, region)
+    UIManager:setDirty(self, mode or "ui", region)
+end
+
+--- Moves what scrolls by dy pixels (down the content when positive).
+function Base:scrollBy(dy)
+    local s = self.scroll
+    if not s then
+        return
+    end
+    local max = math.max(0, s.content - s.height)
+    local offset = math.max(0, math.min(max, self.offset + dy))
+    if offset ~= self.offset then
+        self.offset = offset
+        self:onScrolled()
+        self:refresh("ui", Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
+    end
+end
+
+function Base:onScrolled() end
+
+function Base:onFolioreSwipe(_, ges)
+    if not inScroll(self, ges.pos.y) then
+        return true
+    end
+    self.pan_from = nil
+    local direction = ges.direction
+    if direction == "north" or direction == "northeast" or direction == "northwest" then
+        self:scrollBy(ges.distance)
+    elseif direction == "south" or direction == "southeast" or direction == "southwest" then
+        if self.offset == 0 and self.onPullDown then
+            -- Pulled down at the top: the screen's refresh (the library syncs).
+            self:onPullDown()
+        else
+            self:scrollBy(-ges.distance)
+        end
+    elseif self.onSideSwipe then
+        self:onSideSwipe(direction)
+    end
+    return true
+end
+
+function Base:onFolioreTouch(_, ges)
+    self.pan_from = inScroll(self, ges.pos.y) and ges.pos.y or nil
+    return false
+end
+
+function Base:onFoliorePan(_, ges)
+    if self.pan_from then
+        self.pan_to = ges.pos.y
+    end
+    return true
+end
+
+function Base:onFoliorePanRelease(_, ges)
+    if ges.from_mousewheel and ges.relative and ges.relative.y then
+        self:scrollBy(-ges.relative.y * 2)
+        return true
+    end
+    if self.pan_from then
+        self:scrollBy(self.pan_from - ges.pos.y)
+        self.pan_from = nil
+    end
+    return true
+end
+
+function Base:onFolioreHoldPan()
+    return true
+end
+
+function Base:onFolioreHoldRelease(_, ges)
+    if self.pan_from then
+        self:scrollBy(self.pan_from - ges.pos.y)
+        self.pan_from = nil
+    end
+    return true
+end
+
+function Base:onFolioreScrollDown()
+    if self.scroll then
+        self:scrollBy(math.floor(self.scroll.height * 0.85))
+    end
+    return true
+end
+
+function Base:onFolioreScrollUp()
+    if self.scroll then
+        self:scrollBy(-math.floor(self.scroll.height * 0.85))
+    end
+    return true
+end
+
+function Base:show(mode)
+    UIManager:show(self, mode or "flashui")
+end
+
+function Base:close()
+    UIManager:close(self, "ui")
+end
+
+return Base
