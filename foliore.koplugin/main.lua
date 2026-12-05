@@ -121,16 +121,59 @@ function Foliore:showControls()
             self.ui:onHome()
         end,
         onOptions = function()
-            self:showOptions()
+            if self.closing ~= "options" then
+                self:showOptions()
+            end
         end,
-        onSearch = function() end,
-        onContents = function() end,
-        onBookmarks = function() end,
+        onSearch = function()
+            if self.closing == "foliore/reader/find" then
+                return
+            end
+            self.find_state = self.find_state or {}
+            self:showPanel("foliore/reader/find", { state = self.find_state, onGo = function()
+                self.marked_page = self.ui.document:getCurrentPage()
+            end })
+        end,
+        onContents = function()
+            if self.closing == "foliore/reader/contents" then
+                return
+            end
+            self:showPanel("foliore/reader/contents", {})
+        end,
+        onBookmarks = function()
+            if self.closing == "foliore/reader/marks" then
+                return
+            end
+            self:showPanel("foliore/reader/marks", { id = self.reading.id, locator = self.reading.locator })
+        end,
         onClose = function()
             self.controls = nil
         end,
     }
     self.controls:show()
+end
+
+--- A window over the page (the contents, the bookmarks, the search), above the bars.
+function Foliore:showPanel(module, props)
+    if self.panel then
+        self.panel:close()
+    end
+    props.ui = self.ui
+    props.onClose = function()
+        self.panel = nil
+    end
+    props.onOutside = function(ges)
+        self:passOn(ges, module)
+    end
+    local ok, panel = pcall(function()
+        return require(module):new(props)
+    end)
+    if not ok then
+        logger.warn("Foliore: the window could not open", module, panel)
+        return
+    end
+    self.panel = panel
+    panel:show()
 end
 
 function Foliore:showOptions()
@@ -140,6 +183,9 @@ function Foliore:showOptions()
     local Options = require("foliore/reader/options")
     self.options = Options:new{
         ui = self.ui,
+        onOutside = function(ges)
+            self:passOn(ges, "options")
+        end,
         onClose = function()
             self.options = nil
             if self.controls then
@@ -155,7 +201,28 @@ function Foliore:showOptions()
     self.options:show()
 end
 
+--[[--
+A tap on the bars that closed a window over the page goes on to the bars (to
+turn the page, go back, open another window), unless it was on the button that
+opened that window, which then only closes it.
+]]
+function Foliore:passOn(ges, kind)
+    local controls = self.controls
+    if not controls or not controls:onBars(ges.pos) then
+        return
+    end
+    self.closing = kind
+    local ok, err = pcall(controls.onTapControls, controls, nil, ges)
+    self.closing = nil
+    if not ok then
+        logger.warn("Foliore: the tap on the bars failed", err)
+    end
+end
+
 function Foliore:closeControls()
+    if self.panel then
+        self.panel:close()
+    end
     if self.options then
         self.options:close()
     end
@@ -164,8 +231,15 @@ function Foliore:closeControls()
     end
 end
 
-function Foliore:onPageUpdate()
+function Foliore:onPageUpdate(page)
     self:each("moved")
+    -- The words a search went to stay marked until the page turns.
+    if self.marked_page and page ~= self.marked_page then
+        self.marked_page = nil
+        pcall(function()
+            self.ui.document:clearSelection()
+        end)
+    end
 end
 
 function Foliore:onPosUpdate()

@@ -149,6 +149,11 @@ function Controls:refreshTop()
     UIManager:setDirty(self, "ui", self.top)
 end
 
+--- Whether a point is on one of the bars.
+function Controls:onBars(pos)
+    return pos.y < self.top.h or pos.y >= self.bottom.y
+end
+
 function Controls:onTapControls(_, ges)
     local pos = ges.pos
     local w = self.dimen.w

@@ -129,6 +129,9 @@ function Options:onTapOptions(_, ges)
     local pos = ges.pos
     if not pos:intersectWith(self.box) then
         self:close()
+        if self.onOutside then
+            self.onOutside(ges)
+        end
         return true
     end
     for _, t in ipairs(self.targets or {}) do
