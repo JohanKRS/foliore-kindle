@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+The first version: Foliore on a jailbroken Kindle (firmware 5.16.3 and later), built on KOReader v2026.07.2, which it brings along in its own folder, apart from any KOReader already on the Kindle. Needs Foliore Web 0.28 or later. See the [install guide](https://github.com/JohanKRS/foliore-kindle/blob/main/docs/INSTALL.md).
+
+- **Foliore in the Kindle's library.** Foliore shows among the Kindle's books with its own cover, and a tap opens it. While it is open it is the Kindle's interface: the power button puts it to sleep and wakes it, and Settings › Back to the Kindle returns to the Kindle's home without a restart.
+- **Signing in with a code.** The server's address and the six-digit code from Foliore's Settings › Devices, or the user name and password typed once. The Kindle keeps only a token of its own.
+- **The whole library, offline.** The first sync brings every book, with its details and cover as edited in Foliore, the covers showing as they arrive. Later syncs bring only what changed, and books sent to the Trash leave the Kindle.
+- **The library and the book's page as in Foliore.** The grid with search, Organize and series, the book's page with its large cover, the rating, Read and Abandoned, and the account's window with sync, Wi-Fi and the front light.
+- **Reading as in Foliore.** Foliore's typography, bars and reading options (font, size, spacing, margins, justified text, light or dark), with no hyphenation; the contents, the bookmarks and searching the book; a thin line with where the reading is, as chosen.
+- **The place read, both ways.** A book left on the Kindle opens at the same place in the web's reader, and the other way round, and the reading time counts in the statistics, also when read offline.
+- **Statistics and settings.** The web's statistics, kept for when there is no network; the sleep screen with the cover of the book being read (and how much was read, if chosen); a light or dark interface, apart from the reading's.
+- **Conversations with the AI**, when the account has a key: about the library (✦ in the header) and about the book (✦ in the reader, or Ask the AI on a passage selected), only up to where the book was read unless the whole book is opened to it. The Kindle only talks: what the AI proposes to change is left to apply on the web.
+- **In the Kindle's language**, in the web's eight: English, Portuguese (Brazil), Spanish, French, German, Italian, Japanese and Chinese (Simplified).
+- **Colour on a Kindle Colorsoft**, in the web's colours; black and grey on other Kindles.

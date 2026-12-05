@@ -16,8 +16,15 @@ Kindle's own home without a restart.
 
 ## Requirements
 
-- A jailbroken Kindle (see [kindlemodding.org](https://kindlemodding.org/)).
-- A Foliore server (foliore-web) with the device sign-in this app uses.
+- A jailbroken Kindle on firmware 5.16.3 or later that runs scriptlets (see
+  [kindlemodding.org](https://kindlemodding.org/)).
+- A Foliore server (Foliore Web 0.28 or later, with Settings › Devices).
+
+## Installing
+
+Download the zip from the [Releases](https://github.com/JohanKRS/foliore-kindle/releases),
+copy its two folders to the Kindle over USB, and tap Foliore in the Kindle's library.
+The [install guide](docs/INSTALL.md) has the steps, how to update and how to remove it.
 
 ## Use it at your own risk
 
