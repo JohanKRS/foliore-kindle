@@ -395,6 +395,32 @@ function Theme.icon(name, size, hex)
     return bb
 end
 
+local shape_cache = {}
+
+--[[--
+A drawing given as SVG (a shape the screens draw with curves, as the web
+does), w by h pixels: a blitbuffer with its alpha, kept for the next paints.
+key: names the drawing (with its colours and size) in the cache.
+]]
+function Theme.svg(key, svg, w, h)
+    local name = key .. "-" .. w .. "x" .. h
+    if shape_cache[name] then
+        return shape_cache[name]
+    end
+    local dir = Paths.cache("shapes")
+    if lfs.attributes(dir, "mode") ~= "directory" then
+        util.makePath(dir)
+    end
+    local file = dir .. "/" .. name:gsub("[^%w%-]", "_") .. ".svg"
+    util.writeToFile(svg, file)
+    local ok, bb = pcall(RenderImage.renderSVGImageFile, RenderImage, file, w, h)
+    if not ok or not bb then
+        return nil
+    end
+    shape_cache[name] = bb
+    return bb
+end
+
 --- Paints an icon centred in the square at (x, y) of side size.
 function Theme.paintIcon(bb, name, x, y, size, hex)
     local icon = Theme.icon(name, size, hex)
