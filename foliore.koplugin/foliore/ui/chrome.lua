@@ -19,7 +19,7 @@ local Chrome = {}
 Chrome.HEADER = 64
 Chrome.BAR = 70
 
---- The library's header. opts: search (the text searched), onSearch, onAI, onOrganize.
+--- The library's header. opts: search (the text searched), onSearch, onAI, onOrganize, organize_open.
 function Chrome.header(screen, bb, opts)
     local p = Theme.palette()
     local w = bb:getWidth()
@@ -47,7 +47,8 @@ function Chrome.header(screen, bb, opts)
     local ax = w - S(36) - icon - S(52)
     Chrome.ai(screen, bb, ax, icon, opts)
     local ox = w - S(36) - icon
-    Theme.paintIcon(bb, "tune", ox, S(19), icon, p.hex.ink)
+    -- While its window is open the button only changes its colour, as on the web.
+    Theme.paintIcon(bb, "tune", ox, S(19), icon, opts.organize_open and p.hex.brass or p.hex.ink)
     screen:tap(ox - S(10), 0, icon + S(26), S(Chrome.HEADER), opts.onOrganize)
 
     Theme.rule(bb, S(Chrome.HEADER))
@@ -58,15 +59,16 @@ function Chrome.searchBox(w)
     return S(160), S(10), w - 2 * S(160), S(44)
 end
 
---- A page's header: ← Back on the left, ✦ on the right.
+--- A page's header: ← Back on the left (or ← and the page's name, opts.label), ✦ on the right.
 function Chrome.backHeader(screen, bb, opts)
     local p = Theme.palette()
     local w = bb:getWidth()
     Theme.rect(bb, 0, 0, w, S(Chrome.HEADER), p.bg)
     local icon = S(26)
     Theme.paintIcon(bb, "back", S(40), S(19), icon, p.hex.ink)
-    local face = Theme.face(Theme.SANS, 17)
-    local tw = Theme.text(bb, S(40) + icon + S(12), S(38), I18n.t("book.back"), face, p.ink)
+    local face = Theme.face(opts.label and Theme.SANS_BOLD or Theme.SANS, 17)
+    local tw = Theme.text(bb, S(40) + icon + S(12), S(38), opts.label or I18n.t("book.back"), face, p.ink,
+        w - S(40) - icon - S(12) - S(100))
     screen:tap(0, 0, S(40) + icon + S(12) + tw + S(20), S(Chrome.HEADER), opts.onBack)
     Chrome.ai(screen, bb, w - S(40) - icon, icon, opts)
     Theme.rule(bb, S(Chrome.HEADER))

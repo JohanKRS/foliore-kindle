@@ -23,6 +23,8 @@ jobs:
         run: luajit tests/queue.lua
       - name: What the AI sees of a book
         run: luajit tests/booktools.lua
+      - name: The library's filters, orders and stacks
+        run: luajit tests/organize.lua
 
   package:
     name: Release zip

@@ -1,8 +1,9 @@
 --[[--
 The reading options (Tт), in a small window under the button, as the mockup
 draws it: the text's size, the type, the space between lines, the margins,
-light or dark, and justified. Each choice is set in the book at once and kept
-for every book (reader/typography.lua). A tap outside closes it.
+light or dark, what the reading line shows and whose progress it counts, and
+justified. Each choice is set in the book at once and kept for every book
+(reader/typography.lua). A tap outside closes it.
 ]]
 local Device = require("device")
 local Geom = require("ui/geometry")
@@ -36,6 +37,9 @@ local ROWS = {
 ROWS[#ROWS + 1] = { label = "reader.line", many = true, choices = {
     { "line_chapter", "reader.lineChapter" }, { "line_pages", "reader.linePages" }, { "line_percent", "reader.linePercent" },
     { "line_bar", "reader.lineBar" } } }
+-- Whose progress the line counts: the book's or the chapter's (a tap on the line swaps them too).
+ROWS[#ROWS + 1] = { key = "line_scope", label = "reader.lineScope", choices = {
+    { "book", "reader.scopeBook" }, { "chapter", "reader.scopeChapter" } } }
 
 --- Options:new{ ui (the ReaderUI), onClose }.
 function Options:init()
@@ -43,7 +47,7 @@ function Options:init()
     self.dimen = Geom:new{ x = 0, y = 0, w = w, h = h }
     local box_w = math.min(S(440), w - S(16))
     -- Under the top bar, as far from its line as the bottom bar's words are from theirs.
-    self.box = Geom:new{ x = w - S(8) - box_w, y = S(60) + S(12), w = box_w, h = S(521) }
+    self.box = Geom:new{ x = w - S(8) - box_w, y = S(60) + S(12), w = box_w, h = S(75) * #ROWS + S(146) }
     if Device:isTouchDevice() then
         self.ges_events = {
             TapOptions = { GestureRange:new{ ges = "tap", range = self.dimen } },
@@ -123,7 +127,7 @@ function Options:paint(bb)
     end
 
     -- Justified, or set left.
-    local jy = y + S(490)
+    local jy = y + S(75) * #ROWS + S(115)
     Theme.text(bb, left, jy + S(6), I18n.t("reader.justify"), Theme.face(Theme.SANS, 15), p.ink)
     local tw, th = S(44), S(24)
     local tx, ty = right - tw, jy - math.floor(th / 2)
