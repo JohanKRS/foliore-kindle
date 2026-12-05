@@ -161,6 +161,7 @@ function Foliore:showPanel(module, props)
     props.ui = self.ui
     props.onClose = function()
         self.panel = nil
+        self:pressed(module, false)
     end
     props.onOutside = function(ges)
         self:passOn(ges, module)
@@ -173,7 +174,25 @@ function Foliore:showPanel(module, props)
         return
     end
     self.panel = panel
+    self:pressed(module, true)
     panel:show()
+end
+
+--- Shows on the bars which window is open, by its button.
+function Foliore:pressed(kind, on)
+    local controls = self.controls
+    if not controls then
+        return
+    end
+    if on then
+        controls.open = kind
+    elseif controls.open == kind then
+        controls.open = nil
+    else
+        return
+    end
+    controls:refreshTop()
+    controls:refreshBottom()
 end
 
 function Foliore:showOptions()
@@ -188,16 +207,10 @@ function Foliore:showOptions()
         end,
         onClose = function()
             self.options = nil
-            if self.controls then
-                self.controls.options_open = false
-                self.controls:refreshTop()
-            end
+            self:pressed("options", false)
         end,
     }
-    if self.controls then
-        self.controls.options_open = true
-        self.controls:refreshTop()
-    end
+    self:pressed("options", true)
     self.options:show()
 end
 

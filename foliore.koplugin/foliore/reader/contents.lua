@@ -11,6 +11,8 @@ local S = Theme.S
 
 local Contents = Panel:extend{
     name = "foliore_contents",
+    anchor = "bottom-left",
+    fit = true,
 }
 
 --- Contents:new{ ui (the ReaderUI), onGo, onClose }.

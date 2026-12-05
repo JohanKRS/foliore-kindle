@@ -32,12 +32,18 @@ local ROWS = {
         { false, "reader.themeLight" }, { true, "reader.themeDark" } } },
 }
 
+-- What the reading line shows (reader/footer.lua): each on or off; all off, no line.
+ROWS[#ROWS + 1] = { label = "reader.line", many = true, choices = {
+    { "line_chapter", "reader.lineChapter" }, { "line_pages", "reader.linePages" }, { "line_percent", "reader.linePercent" },
+    { "line_bar", "reader.lineBar" } } }
+
 --- Options:new{ ui (the ReaderUI), onClose }.
 function Options:init()
     local w, h = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = w, h = h }
     local box_w = math.min(S(440), w - S(16))
-    self.box = Geom:new{ x = w - S(8) - box_w, y = S(62), w = box_w, h = S(446) }
+    -- Under the top bar, as far from its line as the bottom bar's words are from theirs.
+    self.box = Geom:new{ x = w - S(8) - box_w, y = S(60) + S(12), w = box_w, h = S(521) }
     if Device:isTouchDevice() then
         self.ges_events = {
             TapOptions = { GestureRange:new{ ges = "tap", range = self.dimen } },
@@ -105,13 +111,19 @@ function Options:paint(bb)
         for j, choice in ipairs(row.choices) do
             local x = left + (j - 1) * (cw + gap)
             local w = j == n and right - x or cw
-            chip(bb, p, x, ry + S(47), w, chip_h, I18n.t(choice[2]), prefs[row.key] == choice[1], face, bold)
-            self.targets[#self.targets + 1] = { x = x, y = ry + S(47), w = w, h = chip_h, key = row.key, value = choice[1] }
+            if row.many then
+                local on = prefs[choice[1]]
+                chip(bb, p, x, ry + S(47), w, chip_h, I18n.t(choice[2]), on, face, bold)
+                self.targets[#self.targets + 1] = { x = x, y = ry + S(47), w = w, h = chip_h, key = choice[1], value = not on }
+            else
+                chip(bb, p, x, ry + S(47), w, chip_h, I18n.t(choice[2]), prefs[row.key] == choice[1], face, bold)
+                self.targets[#self.targets + 1] = { x = x, y = ry + S(47), w = w, h = chip_h, key = row.key, value = choice[1] }
+            end
         end
     end
 
     -- Justified, or set left.
-    local jy = y + S(415)
+    local jy = y + S(490)
     Theme.text(bb, left, jy + S(6), I18n.t("reader.justify"), Theme.face(Theme.SANS, 15), p.ink)
     local tw, th = S(44), S(24)
     local tx, ty = right - tw, jy - math.floor(th / 2)

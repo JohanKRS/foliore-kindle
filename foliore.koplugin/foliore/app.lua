@@ -21,7 +21,7 @@ local App = {
 }
 
 local function closeAll()
-    for _, key in ipairs({ "book", "library", "signin" }) do
+    for _, key in ipairs({ "settings", "stats", "book", "library", "signin" }) do
         local screen = App[key]
         if screen then
             if key == "library" then
@@ -70,6 +70,7 @@ function App.showLibrary()
         query = App.state.query,
         onOpen = function(book) App.openBook(book) end,
         onRead = function(book) App.read(book) end,
+        onAccount = function() App.showAccount() end,
     }
     App.library:show("full")
     return App.library
@@ -89,6 +90,7 @@ function App.openBook(book)
         offset = offset,
         onBack = function() App.closeBook() end,
         onRead = function(b) App.read(b) end,
+        onAccount = function() App.showAccount() end,
     }
     App.state.book_offset = 0
     App.book:show("ui")
@@ -118,6 +120,78 @@ function App.read(book)
     ReaderUI:showReader(Paths.book(book.id), nil, true)
     closeAll()
     require("foliore/ui/covers").forget()
+end
+
+--- The account's window, over its tab.
+function App.showAccount()
+    if App.account then
+        return
+    end
+    local Account = require("foliore/ui/account")
+    App.account = Account:new{
+        onSync = function() Sync.start() end,
+        onStats = function() App.showStats() end,
+        onSettings = function() App.showSettings() end,
+        onClose = function() App.account = nil end,
+    }
+    App.account:show()
+end
+
+--- Closes the pages over the library (statistics, settings, a book's page): the library as it was left.
+function App.backToLibrary()
+    for _, key in ipairs({ "settings", "stats" }) do
+        if App[key] then
+            UIManager:close(App[key], "ui")
+            App[key] = nil
+        end
+    end
+    if App.book then
+        App.closeBook()
+    end
+    App.showLibrary()
+end
+
+--- The library showing what a search finds (a series, from the statistics).
+function App.searchLibrary(query)
+    App.backToLibrary()
+    if App.library then
+        App.library:setQuery(query)
+    end
+end
+
+function App.showStats()
+    if App.stats then
+        -- Already open: under a book's page opened from it, the page goes.
+        if App.book then
+            App.closeBook()
+        end
+        return
+    end
+    local Stats = require("foliore/ui/stats")
+    App.stats = Stats:new{
+        onOpen = function(book) App.openBook(book) end,
+        onSeries = function(name) App.searchLibrary(name) end,
+        onLibrary = function() App.backToLibrary() end,
+        onRead = function(book) App.read(book) end,
+        onAccount = function() App.showAccount() end,
+    }
+    App.stats:show("ui")
+end
+
+function App.showSettings()
+    if App.settings then
+        return
+    end
+    local Settings_ = require("foliore/ui/settings")
+    App.settings = Settings_:new{
+        onBack = function()
+            if App.settings then
+                UIManager:close(App.settings, "ui")
+                App.settings = nil
+            end
+        end,
+    }
+    App.settings:show("ui")
 end
 
 --[[--

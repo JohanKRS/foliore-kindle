@@ -23,6 +23,11 @@ Typography.DEFAULTS = {
     margins = "medium",
     justify = true,
     dark = false,
+    -- The reading line at the foot of the page (reader/footer.lua): what it shows.
+    line_chapter = true,
+    line_pages = false,
+    line_percent = true,
+    line_bar = false,
 }
 Typography.MIN_SIZE = 12
 Typography.MAX_SIZE = 40
@@ -113,13 +118,16 @@ end
 
 --[[--
 The CSS over the book's: the type and the line height everywhere (keeping
-code in a monospace type), justified or set left, no widow or orphan lines.
+code in a monospace type), justified or set left, no widow or orphan lines,
+and the page's margins Foliore's alone (as the web does, the book's own on
+its body are let go).
 ]]
 function Typography.css(prefs)
     local align = prefs.justify and "justify" or "left"
     return table.concat({
         "* { font-family: inherit !important; }",
         "listing, plaintext, xmp, samp, tt, kbd, pre, code { font-family: monospace !important; }",
+        "body { margin: 0 !important; padding: 0 !important; }",
         "body { line-height: " .. SPACING[prefs.spacing] .. " !important; }",
         "body * { line-height: inherit !important; }",
         "sub, sup { line-height: 0 !important; }",
@@ -175,6 +183,8 @@ function Typography.apply(ui, what)
         ui.styletweak:updateCssText(true)
     elseif what == "dark" then
         Typography.night(ui, prefs.dark)
+    elseif what:match("^line") then
+        require("ui/uimanager"):setDirty(ui, "ui")
     end
 end
 

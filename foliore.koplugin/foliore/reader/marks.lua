@@ -62,6 +62,9 @@ end
 
 local Marks = Panel:extend{
     name = "foliore_bookmarks",
+    anchor = "bottom-right",
+    max_h = 560,
+    fit = true,
 }
 
 --- Marks:new{ ui (the ReaderUI), id (the book's), locator (reader/locator.lua), onClose }.

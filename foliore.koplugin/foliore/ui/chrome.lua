@@ -115,7 +115,7 @@ function Chrome.avatar(bb, x, y, size)
 end
 
 --[[--
-The bottom bar. opts: active ("library" or "book"), book (the one in the
+The bottom bar. opts: active ("library", "book" or "account"), book (the one in the
 middle), label (its word: Continue or Read), onLibrary, onBook, onAccount.
 ]]
 function Chrome.bottomBar(screen, bb, opts)
@@ -177,7 +177,10 @@ function Chrome.bottomBar(screen, bb, opts)
     Chrome.avatar(bb, cx - math.floor(size / 2), top + S(13), size)
     local account = Store.get("account")
     label = account and account.username or ""
-    Theme.text(bb, cx - math.floor(math.min(Theme.textWidth(label, face), third - S(20)) / 2), label_y, label, face, p.ink, third - S(20))
+    active = opts.active == "account"
+    lf = active and bold or face
+    Theme.text(bb, cx - math.floor(math.min(Theme.textWidth(label, lf), third - S(20)) / 2), label_y, label, lf,
+        active and p.brass_ink or p.ink, third - S(20))
     screen:tap(w - third, top, third, h - top, opts.onAccount)
 end
 

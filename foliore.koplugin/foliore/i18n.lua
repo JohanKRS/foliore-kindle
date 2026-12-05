@@ -12,6 +12,36 @@ local STRINGS = {
         ["nav.library"] = "Library",
         ["nav.continue"] = "Continue",
         ["nav.read"] = "Read",
+        ["account.sync"] = "Sync now",
+        ["account.wifi"] = "Wi-Fi",
+        ["account.light"] = "Light",
+        ["account.warmth"] = "Warm light",
+        ["account.stats"] = "Statistics",
+        ["account.settings"] = "Settings",
+        ["settings.title"] = "Settings",
+        ["settings.account"] = "Account",
+        ["settings.server"] = "Server",
+        ["settings.user"] = "User",
+        ["settings.library"] = "Library on the Kindle",
+        ["settings.books"] = "Books",
+        ["settings.synced"] = "Synced",
+        ["settings.never"] = "Never",
+        ["settings.justNow"] = "Just now",
+        ["settings.minuteAgo"] = "1 minute ago",
+        ["settings.minutesAgo"] = "%{n} minutes ago",
+        ["settings.hourAgo"] = "1 hour ago",
+        ["settings.hoursAgo"] = "%{n} hours ago",
+        ["settings.dayAgo"] = "Yesterday",
+        ["settings.daysAgo"] = "%{n} days ago",
+        ["settings.sleep"] = "Sleep screen",
+        ["settings.sleepCover"] = "Book cover",
+        ["settings.sleepProgress"] = "Cover and progress",
+        ["settings.theme"] = "App theme",
+        ["settings.themeLight"] = "Light",
+        ["settings.themeDark"] = "Dark",
+        ["settings.about"] = "About",
+        ["settings.version"] = "Version",
+        ["settings.leave"] = "Back to the Kindle",
         ["book.back"] = "Back",
         ["book.finished"] = "Read",
         ["book.abandoned"] = "Abandoned",
@@ -37,6 +67,11 @@ local STRINGS = {
         ["reader.themeLight"] = "Light",
         ["reader.themeDark"] = "Dark",
         ["reader.justify"] = "Justify text",
+        ["reader.line"] = "Position",
+        ["reader.lineChapter"] = "Chapter",
+        ["reader.linePages"] = "Pages",
+        ["reader.linePercent"] = "%",
+        ["reader.lineBar"] = "Bar",
         ["reader.contents"] = "Contents",
         ["reader.noContents"] = "This book has no contents.",
         ["reader.bookmarks"] = "Bookmarks",
@@ -76,12 +111,100 @@ local STRINGS = {
         ["sync.offline"] = "Offline. The library is as it was at the last sync.",
         ["library.empty"] = "No books yet.",
         ["library.noMatch"] = "No book matches.",
+        ["stats.title"] = "Statistics",
+        ["stats.figure.books.one"] = "book",
+        ["stats.figure.books.other"] = "books",
+        ["stats.figure.read.one"] = "read",
+        ["stats.figure.read.other"] = "read",
+        ["stats.figure.reading.one"] = "reading",
+        ["stats.figure.reading.other"] = "reading",
+        ["stats.figure.abandoned.one"] = "abandoned",
+        ["stats.figure.abandoned.other"] = "abandoned",
+        ["stats.figure.authors.one"] = "author",
+        ["stats.figure.authors.other"] = "authors",
+        ["stats.figure.series.one"] = "series",
+        ["stats.figure.series.other"] = "series",
+        ["stats.figure.hours.one"] = "hour reading",
+        ["stats.figure.hours.other"] = "hours reading",
+        ["stats.readingNow"] = "Reading now",
+        ["stats.abandoned"] = "Abandoned",
+        ["stats.abandonedOn"] = "Abandoned on %{date}",
+        ["stats.abandonedCount.one"] = "%{count} abandoned",
+        ["stats.abandonedCount.other"] = "%{count} abandoned",
+        ["stats.percent"] = "%{percent}%",
+        ["stats.perMonth"] = "a month",
+        ["stats.busiestMonth"] = "busiest month",
+        ["stats.days.one"] = "%{count} day",
+        ["stats.days.other"] = "%{count} days",
+        ["stats.perBook"] = "per book, on average",
+        ["stats.readIn"] = "Read in %{year}",
+        ["stats.booksRead.one"] = "book read",
+        ["stats.booksRead.other"] = "books read",
+        ["stats.finishedOn"] = "Finished on %{date}",
+        ["stats.readFor"] = "%{time} of reading",
+        ["stats.rhythm"] = "Reading rhythm",
+        ["stats.currentStreak"] = "Current streak",
+        ["stats.longestStreak"] = "Longest streak",
+        ["stats.lastWeek"] = "Last 7 days",
+        ["stats.thisYear"] = "In %{year}",
+        ["stats.less"] = "Less",
+        ["stats.more"] = "More",
+        ["stats.hours"] = "Time of day",
+        ["stats.weekdays"] = "Day of the week",
+        ["stats.ratings"] = "Ratings",
+        ["stats.rated.one"] = "%{count} book rated",
+        ["stats.rated.other"] = "%{count} books rated",
+        ["stats.favourites"] = "Five stars",
+        ["stats.authors"] = "Authors",
+        ["stats.bookCount.one"] = "%{count} book",
+        ["stats.bookCount.other"] = "%{count} books",
+        ["stats.readCount.one"] = "%{count} read",
+        ["stats.readCount.other"] = "%{count} read",
+        ["stats.series"] = "Series",
+        ["stats.ofRead"] = "%{read} of %{count} read",
+        ["stats.showAll"] = "Show all %{count}",
+        ["stats.showFewer"] = "Show fewer",
+        ["stats.other"] = "Other",
+        ["stats.languages"] = "Languages",
+        ["stats.genres"] = "Genres",
+        ["stats.published"] = "Year of publication",
+        ["stats.emptyTitle"] = "Nothing to count yet",
     },
     ["pt-BR"] = {
         ["search.placeholder"] = "Buscar título, autor ou série",
         ["nav.library"] = "Biblioteca",
         ["nav.continue"] = "Continuar",
         ["nav.read"] = "Ler",
+        ["account.sync"] = "Sincronizar agora",
+        ["account.wifi"] = "Wi-Fi",
+        ["account.light"] = "Luz",
+        ["account.warmth"] = "Luz quente",
+        ["account.stats"] = "Estatísticas",
+        ["account.settings"] = "Configurações",
+        ["settings.title"] = "Configurações",
+        ["settings.account"] = "Conta",
+        ["settings.server"] = "Servidor",
+        ["settings.user"] = "Usuário",
+        ["settings.library"] = "Biblioteca no Kindle",
+        ["settings.books"] = "Livros",
+        ["settings.synced"] = "Sincronizado",
+        ["settings.never"] = "Nunca",
+        ["settings.justNow"] = "Agora mesmo",
+        ["settings.minuteAgo"] = "há 1 minuto",
+        ["settings.minutesAgo"] = "há %{n} minutos",
+        ["settings.hourAgo"] = "há 1 hora",
+        ["settings.hoursAgo"] = "há %{n} horas",
+        ["settings.dayAgo"] = "Ontem",
+        ["settings.daysAgo"] = "há %{n} dias",
+        ["settings.sleep"] = "Tela de descanso",
+        ["settings.sleepCover"] = "Capa do livro",
+        ["settings.sleepProgress"] = "Capa e progresso",
+        ["settings.theme"] = "Tema do app",
+        ["settings.themeLight"] = "Claro",
+        ["settings.themeDark"] = "Escuro",
+        ["settings.about"] = "Sobre",
+        ["settings.version"] = "Versão",
+        ["settings.leave"] = "Voltar ao Kindle",
         ["book.back"] = "Voltar",
         ["book.finished"] = "Lido",
         ["book.abandoned"] = "Abandonado",
@@ -107,6 +230,11 @@ local STRINGS = {
         ["reader.themeLight"] = "Claro",
         ["reader.themeDark"] = "Escuro",
         ["reader.justify"] = "Justificar texto",
+        ["reader.line"] = "Posição",
+        ["reader.lineChapter"] = "Capítulo",
+        ["reader.linePages"] = "Páginas",
+        ["reader.linePercent"] = "%",
+        ["reader.lineBar"] = "Barra",
         ["reader.contents"] = "Sumário",
         ["reader.noContents"] = "Este livro não tem sumário.",
         ["reader.bookmarks"] = "Marcadores",
@@ -146,6 +274,64 @@ local STRINGS = {
         ["sync.offline"] = "Sem conexão. A biblioteca está como na última sincronização.",
         ["library.empty"] = "Nenhum livro ainda.",
         ["library.noMatch"] = "Nenhum livro encontrado.",
+        ["stats.title"] = "Estatísticas",
+        ["stats.figure.books.one"] = "livro",
+        ["stats.figure.books.other"] = "livros",
+        ["stats.figure.read.one"] = "lido",
+        ["stats.figure.read.other"] = "lidos",
+        ["stats.figure.reading.one"] = "lendo",
+        ["stats.figure.reading.other"] = "lendo",
+        ["stats.figure.abandoned.one"] = "abandonado",
+        ["stats.figure.abandoned.other"] = "abandonados",
+        ["stats.figure.authors.one"] = "autor",
+        ["stats.figure.authors.other"] = "autores",
+        ["stats.figure.series.one"] = "série",
+        ["stats.figure.series.other"] = "séries",
+        ["stats.figure.hours.one"] = "hora de leitura",
+        ["stats.figure.hours.other"] = "horas de leitura",
+        ["stats.readingNow"] = "Lendo agora",
+        ["stats.abandoned"] = "Abandonados",
+        ["stats.abandonedOn"] = "Abandonado em %{date}",
+        ["stats.abandonedCount.one"] = "%{count} abandonado",
+        ["stats.abandonedCount.other"] = "%{count} abandonados",
+        ["stats.percent"] = "%{percent}%",
+        ["stats.perMonth"] = "por mês",
+        ["stats.busiestMonth"] = "mês com mais livros",
+        ["stats.days.one"] = "%{count} dia",
+        ["stats.days.other"] = "%{count} dias",
+        ["stats.perBook"] = "por livro, em média",
+        ["stats.readIn"] = "Lidos em %{year}",
+        ["stats.booksRead.one"] = "livro lido",
+        ["stats.booksRead.other"] = "livros lidos",
+        ["stats.finishedOn"] = "Terminado em %{date}",
+        ["stats.readFor"] = "%{time} de leitura",
+        ["stats.rhythm"] = "Ritmo de leitura",
+        ["stats.currentStreak"] = "Sequência atual",
+        ["stats.longestStreak"] = "Maior sequência",
+        ["stats.lastWeek"] = "Últimos 7 dias",
+        ["stats.thisYear"] = "Em %{year}",
+        ["stats.less"] = "Menos",
+        ["stats.more"] = "Mais",
+        ["stats.hours"] = "Horário",
+        ["stats.weekdays"] = "Dia da semana",
+        ["stats.ratings"] = "Notas",
+        ["stats.rated.one"] = "%{count} livro com nota",
+        ["stats.rated.other"] = "%{count} livros com nota",
+        ["stats.favourites"] = "Cinco estrelas",
+        ["stats.authors"] = "Autores",
+        ["stats.bookCount.one"] = "%{count} livro",
+        ["stats.bookCount.other"] = "%{count} livros",
+        ["stats.readCount.one"] = "%{count} lido",
+        ["stats.readCount.other"] = "%{count} lidos",
+        ["stats.series"] = "Séries",
+        ["stats.ofRead"] = "%{read} de %{count} lidos",
+        ["stats.showAll"] = "Mostrar todas (%{count})",
+        ["stats.showFewer"] = "Mostrar menos",
+        ["stats.other"] = "Outros",
+        ["stats.languages"] = "Idiomas",
+        ["stats.genres"] = "Gêneros",
+        ["stats.published"] = "Ano de publicação",
+        ["stats.emptyTitle"] = "Ainda não há o que contar",
     },
 }
 
@@ -177,9 +363,31 @@ function I18n.language()
     return "en"
 end
 
---- The text for key, with %{name} filled from vars.
+--- Which form a count takes in a language: "one" or "other" (CLDR's rules, as Intl.PluralRules).
+local function plural(lang, n)
+    if lang == "ja" or lang == "zh-CN" then
+        return "other"
+    end
+    if lang == "pt-BR" or lang == "fr" then
+        return math.floor(n) <= 1 and n >= 0 and "one" or "other"
+    end
+    return n == 1 and "one" or "other"
+end
+
+--[[--
+The text for key, with %{name} filled from vars. With vars.count, the form
+for that count (key.one, key.other) where the key has forms.
+]]
 function I18n.t(key, vars)
-    local strings = STRINGS[I18n.language()] or STRINGS.en
+    local lang = I18n.language()
+    local strings = STRINGS[lang] or STRINGS.en
+    if vars and type(vars.count) == "number" then
+        local form = key .. "." .. plural(lang, vars.count)
+        local other = key .. ".other"
+        if strings[form] or STRINGS.en[form] or strings[other] then
+            key = (strings[form] or STRINGS.en[form]) and form or other
+        end
+    end
     local text = strings[key] or STRINGS.en[key] or key
     if vars then
         text = text:gsub("%%{(%w+)}", function(name)
@@ -188,6 +396,48 @@ function I18n.t(key, vars)
         end)
     end
     return text
+end
+
+--- Months, days, hours and number signs in the interface's language.
+function I18n.formats()
+    return require("foliore/dates").format(I18n.language())
+end
+
+--- A number as the language writes it: 1234.5 → "1.234,5" in Portuguese (digits: decimals kept, at most).
+function I18n.number(value, digits)
+    local f = I18n.formats()
+    local scale = 10 ^ (digits or 0)
+    local rounded = math.floor(value * scale + 0.5) / scale
+    local whole = math.floor(math.abs(rounded))
+    local text = tostring(whole)
+    if f.group ~= "" and (whole >= 10000 or (whole >= 1000 and f.group4)) then
+        text = text:reverse():gsub("(%d%d%d)", "%1" .. f.group:reverse()):reverse()
+        if text:sub(1, #f.group) == f.group then
+            text = text:sub(#f.group + 1)
+        end
+    end
+    local fraction = math.abs(rounded) - whole
+    if digits and digits > 0 and fraction > 1e-9 then
+        local decimals = string.format("%." .. digits .. "f", fraction):sub(3):gsub("0+$", "")
+        text = text .. f.decimal .. decimals
+    end
+    return (rounded < 0 and "-" or "") .. text
+end
+
+--- A time spent: 3725 seconds → "1 h 2 min"; under a minute, "1 min".
+function I18n.duration(seconds)
+    local f = I18n.formats()
+    local minutes = math.max(1, math.floor(seconds / 60 + 0.5))
+    local hours = math.floor(minutes / 60)
+    local rest = minutes % 60
+    if hours == 0 then
+        return string.format(f.minute, rest)
+    end
+    local text = string.format(f.hour, hours):gsub("%d+", I18n.number(hours), 1)
+    if rest == 0 then
+        return text
+    end
+    return text .. " " .. string.format(f.minute, rest)
 end
 
 --- The text for a server's error code.

@@ -1,0 +1,195 @@
+--[[--
+Settings (mockup 11): the account and its server, the library kept on the
+Kindle and its last sync, the sleep screen (the cover, or the cover and how
+much was read), the app's light or dark (the reading has its own, in Tт),
+the version; and "Back to the Kindle", which leaves Foliore for the Kindle's
+home without restarting it.
+]]
+local Chrome = require("foliore/ui/chrome")
+local Base = require("foliore/ui/base")
+local I18n = require("foliore/i18n")
+local Paths = require("foliore/paths")
+local Settings = require("foliore/settings")
+local Store = require("foliore/store")
+local Theme = require("foliore/theme")
+local UIManager = require("ui/uimanager")
+local Version = require("foliore/version")
+local lfs = require("libs/libkoreader-lfs")
+local logger = require("logger")
+
+local S = Theme.S
+
+local SECTION = 38
+local ROW = 42
+local CHIPS = 58
+
+local SettingsScreen = Base:extend{
+    name = "foliore_settings",
+}
+
+--- How long ago a time was, in words ("3 minutes ago").
+local function ago(time)
+    if not time then
+        return I18n.t("settings.never")
+    end
+    local seconds = math.max(0, os.time() - time)
+    if seconds < 60 then
+        return I18n.t("settings.justNow")
+    elseif seconds < 3600 then
+        local n = math.floor(seconds / 60)
+        return I18n.t(n == 1 and "settings.minuteAgo" or "settings.minutesAgo", { n = n })
+    elseif seconds < 86400 then
+        local n = math.floor(seconds / 3600)
+        return I18n.t(n == 1 and "settings.hourAgo" or "settings.hoursAgo", { n = n })
+    end
+    local n = math.floor(seconds / 86400)
+    return I18n.t(n == 1 and "settings.dayAgo" or "settings.daysAgo", { n = n })
+end
+
+--- The books kept on the Kindle: how many, and the room they take.
+local function kept()
+    local count, bytes = 0, 0
+    for _, book in ipairs(Store.books()) do
+        local size = lfs.attributes(Paths.book(book.id), "size")
+        if size then
+            count = count + 1
+            bytes = bytes + size
+        end
+    end
+    local mb = bytes / (1024 * 1024)
+    local room = mb >= 1024 and string.format("%.1f GB", mb / 1024) or string.format("%d MB", math.floor(mb + 0.5))
+    if I18n.language() == "pt-BR" then
+        room = room:gsub("%.", ",")
+    end
+    return count .. " · " .. room
+end
+
+--- The server's address, without its scheme.
+local function server()
+    return (Settings.get("server") or ""):gsub("^https?://", ""):gsub("/+$", "")
+end
+
+--- SettingsScreen:new{ onBack }.
+function SettingsScreen:setup()
+    self.kept = kept()
+end
+
+local function chip(bb, p, x, y, w, h, label, on)
+    local face = Theme.face(Theme.SANS, 15)
+    local bold = Theme.face(Theme.SANS_BOLD, 15)
+    if on then
+        Theme.roundRect(bb, x, y, w, h, p.on_bg, S(6))
+        Theme.border(bb, x, y, w, h, math.max(1, S(1.5)), p.on_border, S(6))
+    else
+        Theme.roundRect(bb, x, y, w, h, p.bg, S(6))
+        Theme.border(bb, x, y, w, h, math.max(1, S(1)), p.field, S(6))
+    end
+    local f = on and bold or face
+    local tw = math.min(Theme.textWidth(label, f), w - S(12))
+    Theme.text(bb, x + math.floor((w - tw) / 2), y + math.floor(h / 2) + S(5), label, f, on and p.on_ink or p.ink, w - S(12))
+end
+
+function SettingsScreen:paint(bb)
+    local p = Theme.palette()
+    local w, h = bb:getWidth(), bb:getHeight()
+    Theme.rect(bb, 0, 0, w, h, p.bg)
+
+    -- ← Settings
+    local icon = S(26)
+    Theme.paintIcon(bb, "back", S(36), S(19), icon, p.hex.ink)
+    Theme.text(bb, S(36) + icon + S(14), S(43), I18n.t("settings.title"), Theme.face(Theme.SERIF, 30), p.ink)
+    self:tap(0, 0, S(240), S(Chrome.HEADER), self.onBack)
+    Theme.rect(bb, 0, S(Chrome.HEADER) - math.max(1, S(1)), w, math.max(1, S(1)), p.rule)
+
+    local left, right = S(32), w - S(32)
+    local label_face = Theme.face(Theme.SANS, 13.5)
+    local face = Theme.face(Theme.SANS, 16)
+    local y = S(Chrome.HEADER) + S(8)
+
+    local function section(text)
+        Theme.text(bb, left, y + S(26), text, label_face, p.muted)
+        y = y + S(SECTION)
+    end
+    local function row(label, value)
+        Theme.text(bb, left, y + S(27), label, face, p.ink)
+        local vw = Theme.textWidth(value, face)
+        local room = right - left - Theme.textWidth(label, face) - S(24)
+        Theme.text(bb, right - math.min(vw, room), y + S(27), value, face, p.ink, room)
+        Theme.rect(bb, left, y + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
+        y = y + S(ROW)
+    end
+    local function chips(choices, current, choose)
+        local gap = S(10)
+        local cw = math.floor((right - left - gap * (#choices - 1)) / #choices)
+        for i, choice in ipairs(choices) do
+            local x = left + (i - 1) * (cw + gap)
+            local cwi = i == #choices and right - x or cw
+            chip(bb, p, x, y + S(4), cwi, S(42), choice[2], current == choice[1])
+            self:tap(x, y, cwi, S(50), function()
+                choose(choice[1])
+            end)
+        end
+        y = y + S(CHIPS)
+    end
+
+    local account = Store.get("account")
+    section(I18n.t("settings.account"))
+    row(I18n.t("settings.server"), server())
+    row(I18n.t("settings.user"), account and account.username or "")
+
+    section(I18n.t("settings.library"))
+    row(I18n.t("settings.books"), self.kept)
+    row(I18n.t("settings.synced"), ago(Store.get("synced_at")))
+
+    section(I18n.t("settings.sleep"))
+    chips({ { false, I18n.t("settings.sleepCover") }, { true, I18n.t("settings.sleepProgress") } },
+        Settings.get("sleep_progress") == true, function(value)
+            Settings.set("sleep_progress", value)
+            self:refresh()
+        end)
+
+    section(I18n.t("settings.theme"))
+    chips({ { false, I18n.t("settings.themeLight") }, { true, I18n.t("settings.themeDark") } },
+        Theme.dark(), function(value)
+            if value ~= Theme.dark() then
+                Settings.set("dark_ui", value)
+                -- Every screen of the app under this one turns too.
+                UIManager:setDirty("all", "full")
+            end
+        end)
+
+    section(I18n.t("settings.about"))
+    row(I18n.t("settings.version"), Version)
+
+    -- Back to the Kindle
+    local bh = S(50)
+    local by = h - S(28) - bh
+    Theme.roundRect(bb, left, by, right - left, bh, p.bg, S(8))
+    Theme.border(bb, left, by, right - left, bh, math.max(1, S(1.5)), p.ink, S(8))
+    local bface = Theme.face(Theme.SANS_BOLD, 16)
+    local label = I18n.t("settings.leave")
+    local lw = Theme.textWidth(label, bface)
+    local isz = S(24)
+    local lx = left + math.floor((right - left - lw - isz - S(10)) / 2)
+    Theme.paintIcon(bb, "exit", lx, by + math.floor((bh - isz) / 2), isz, p.hex.ink)
+    Theme.text(bb, lx + isz + S(10), by + math.floor(bh / 2) + S(6), label, bface, p.ink)
+    self:tap(left, by, right - left, bh, function()
+        self:leave()
+    end)
+end
+
+--- Leaves Foliore (and KOReader) for the Kindle's home, everything kept.
+function SettingsScreen:leave()
+    local ok, err = pcall(function()
+        Store.save()
+        if G_reader_settings then
+            G_reader_settings:flush()
+        end
+    end)
+    if not ok then
+        logger.warn("Foliore: saving before leaving failed", err)
+    end
+    UIManager:quit()
+end
+
+return SettingsScreen

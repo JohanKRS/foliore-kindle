@@ -1,7 +1,12 @@
 --[[--
-A window over the page, between the reader's bars, for the contents, the
-bookmarks and the search: a row on top (its title, or the search's field)
-and a list that scrolls by the finger. A tap outside closes it.
+A small window over the page, by the button that opens it (as the Tт
+options), for the contents, the bookmarks and the search: a row on top (its
+title, or the search's field) and a list that scrolls by the finger. A tap
+outside closes it.
+
+A panel says where it opens (anchor: "top-right", "bottom-left" or
+"bottom-right"), the most it is tall (max_h, in the mockups' pixels), and
+whether it fits what it lists (fit, at least min_h), its top row head_h tall.
 
 A tap outside goes on to onOutside(ges), when given, once the panel is closed.
 
@@ -23,12 +28,46 @@ local Panel = Base:extend{
     covers_fullscreen = false,
 }
 
-function Panel:setup()
+Panel.anchor = "bottom-right"
+Panel.max_h = 600
+Panel.min_h = 150
+Panel.head_h = 52
+
+-- The reader's bars (reader/controls.lua): the window opens between them, as far
+-- from their lines as the bottom bar's words are from its own (never a thicker line).
+local TOP_BAR, BOTTOM_BAR, GAP = 60, 89, 12
+
+--- Where the window is: by its button, as tall as it may be (or as its list, when it fits it).
+function Panel:place()
     local w, h = Screen:getWidth(), Screen:getHeight()
-    local top, bottom = S(68), h - S(97)
-    self.box = Geom:new{ x = S(8), y = top, w = w - S(16), h = bottom - top }
+    local cw = math.min(S(440), w - S(16))
+    local top, bottom = S(TOP_BAR) + S(GAP), h - S(BOTTOM_BAR) - S(GAP)
+    local most = math.min(S(self.max_h), bottom - top)
+    local ch = most
+    if self.fit and self.list then
+        local content = 0
+        for _, row in ipairs(self:rows() or {}) do
+            content = content + row.height
+        end
+        if content == 0 then
+            content = S(96)
+        end
+        ch = math.max(math.min(S(self.min_h), most), math.min(most, S(self.head_h) + content + S(12)))
+    end
+    local x = self.anchor:match("left$") and S(8) or w - S(8) - cw
+    local y = self.anchor:match("^top") and top or bottom - ch
+    self.box = Geom:new{ x = x, y = y, w = cw, h = ch }
+end
+
+function Panel:setup()
+    self:place()
     if self.prepare then
         self:prepare()
+    end
+    if self.fit then
+        local offset = self.offset
+        self:place()
+        self.offset = offset
     end
 end
 
@@ -102,7 +141,16 @@ function Panel:reveal(index)
 end
 
 function Panel:refresh()
-    UIManager:setDirty(self, "ui", self.box)
+    local before = self.box
+    if self.fit then
+        self:place()
+    end
+    if before.h ~= self.box.h or before.y ~= self.box.y then
+        -- Smaller or taller: the page under it shows again where it was.
+        UIManager:setDirty("all", "ui", before:combine(self.box))
+    else
+        UIManager:setDirty(self, "ui", self.box)
+    end
 end
 
 function Panel:show()
