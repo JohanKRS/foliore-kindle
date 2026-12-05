@@ -80,6 +80,8 @@ local function connected()
 end
 
 local function fetchAccountDetails()
+    -- Whether the account has an AI key: the ✦ shows only then.
+    require("foliore/ai").refresh()
     local state = Api.request({ route = "state" })
     if state.json and state.json.language then
         Settings.set("language", state.json.language)

@@ -116,7 +116,7 @@ function Book:paint(bb)
     if book and self.L then
         self:paintBook(bb, book, top - self.offset, p, f)
     end
-    Chrome.backHeader(self, bb, { onBack = self.onBack, onAI = self.onAI or function() end })
+    Chrome.backHeader(self, bb, { onBack = self.onBack, onAI = self.onAI, ai_open = self.ai_open })
     Chrome.bottomBar(self, bb, {
         active = "book",
         book = book,

@@ -61,6 +61,153 @@ function Foliore:onReaderReady()
     if not started then
         logger.warn("Foliore: the reader's bars could not start", err)
     end
+    local asked, failure = pcall(self.startChat, self)
+    if not asked then
+        logger.warn("Foliore: the conversation about the book could not start", failure)
+    end
+end
+
+--[[--
+"Ask the AI" on a passage selected (in KOReader's menu for a selection, with
+the AI's key for the reader), and the conversation opened at once when the
+book was opened to have it (from the ✦'s menu or Conversations).
+]]
+function Foliore:startChat()
+    local Ai = require("foliore/ai")
+    local I18n = require("foliore/i18n")
+    if self.ui.highlight then
+        self.ui.highlight:addToHighlightDialog("00_foliore_ask", function(highlight)
+            return {
+                text = I18n.t("chat.ask"),
+                show_in_highlight_dialog_func = function()
+                    return self.reading ~= nil and Ai.reader()
+                end,
+                callback = function()
+                    local selected = highlight.selected_text
+                    highlight:onClose()
+                    if selected then
+                        self:askAbout(selected)
+                    end
+                end,
+            }
+        end)
+    end
+    if require("foliore/app").takeTalk(self.reading.id) and Ai.reader() then
+        require("ui/uimanager"):nextTick(function()
+            if self.reading then
+                self:showChat()
+            end
+        end)
+    end
+end
+
+--- The conversation about the book, over the page.
+function Foliore:showChat()
+    if not self.reading or not require("foliore/ai").reader() then
+        return
+    end
+    self:closeControls()
+    if self.chat then
+        self.chat:changed()
+        return
+    end
+    local Store = require("foliore/store")
+    self.talk = self.talk or {}
+    local ok, chat = pcall(require("foliore/reader/bookchat").open, {
+        ui = self.ui,
+        locator = self.reading.locator,
+        book = Store.book(self.reading.id) or { id = self.reading.id },
+        state = self.talk,
+        onGo = function(passage)
+            self:goToPassage(passage)
+        end,
+        onClose = function()
+            self.chat = nil
+        end,
+    })
+    if ok then
+        self.chat = chat
+    else
+        logger.warn("Foliore: the conversation about the book could not open", chat)
+    end
+end
+
+--- "Ask the AI" on a passage: it goes above the box, and the conversation opens.
+function Foliore:askAbout(selected)
+    self.talk = self.talk or {}
+    local ok, quote = pcall(require("foliore/reader/bookchat").quote, self.talk, self.ui, self.reading.locator, selected)
+    if not ok then
+        logger.warn("Foliore: the passage could not be asked about", quote)
+        return
+    end
+    if quote then
+        self.talk.quote = quote
+    end
+    if self.chat then
+        self.chat:setHint(require("foliore/i18n").t("chat.passagePlaceholder"))
+        self.chat:changed(true)
+        self.chat.input:onShowKeyboard()
+        return
+    end
+    self:showChat()
+end
+
+--[[--
+A passage the AI pointed to: the conversation closes, the book goes there and
+the passage is marked until the page turns.
+]]
+function Foliore:goToPassage(passage)
+    if self.chat then
+        self.chat:close()
+    end
+    local locator = self.reading and self.reading.locator
+    local href = locator and locator.sections[(passage.section or -1) + 1]
+    if not href then
+        return
+    end
+    local Locator = require("foliore/reader/locator")
+    local page = locator:page({ href = href, textOffset = passage.offset, quote = Locator.cut(passage.quote, 100) })
+    if not page then
+        return
+    end
+    local Event = require("ui/event")
+    self.ui.link:addCurrentLocationToStack()
+    self.ui:handleEvent(Event:new("GotoPage", page))
+    local marked = pcall(self.mark, self, passage.quote)
+    if marked then
+        self.marked_page = self.ui.document:getCurrentPage()
+    end
+    require("ui/uimanager"):setDirty(self.ui.dialog, "ui")
+end
+
+--- Marks a passage from the page shown: its first words, through its last ones.
+function Foliore:mark(quote)
+    local document = self.ui.document
+    local words = {}
+    for word in quote:gmatch("%S+") do
+        words[#words + 1] = word
+    end
+    if #words == 0 then
+        return
+    end
+    local function find(list)
+        local hits = document:findText(table.concat(list, " "), 0, 0, true, nil, false, 5)
+        return type(hits) == "table" and hits or {}
+    end
+    local first = find({ unpack(words, 1, math.min(6, #words)) })[1]
+    if not first then
+        error("the passage is not on the page")
+    end
+    local stop = first["end"]
+    if #words > 6 then
+        for _, hit in ipairs(find({ unpack(words, math.max(7, #words - 5), #words) })) do
+            if document:compareXPointers(first.start, hit.start) == 1 then
+                stop = hit["end"]
+                break
+            end
+        end
+    end
+    document:getTextFromXPointers(first.start, stop, true)
 end
 
 --- The reading line, the bars a tap opens, and the reading's light or dark.
@@ -145,6 +292,9 @@ function Foliore:showControls()
                 return
             end
             self:showPanel("foliore/reader/marks", { id = self.reading.id, locator = self.reading.locator })
+        end,
+        onChat = function()
+            self:showChat()
         end,
         onClose = function()
             self.controls = nil
@@ -261,6 +411,14 @@ end
 
 function Foliore:onCloseDocument()
     self:each("close")
+    if self.talk and self.talk.cancel then
+        self.talk.cancel()
+    end
+    if self.chat then
+        self.chat.onClose = nil
+        pcall(self.chat.close, self.chat)
+    end
+    self.chat, self.talk = nil, nil
     if self.reading then
         pcall(function()
             self:closeControls()

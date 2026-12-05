@@ -69,7 +69,7 @@ One request. options:
   method ("GET"), route, query, body (a table, sent as JSON), server and token
   (the signed-in ones by default), etag (sent as If-None-Match), file (a path:
   the answer's body is written there, through a temporary file, when it is 200),
-  timeout ({ block, total } seconds).
+  timeout ({ block, total } seconds), headers (more headers).
 Returns a table: status (nil when the server could not be reached), json (the
 decoded body), headers, error (the server's error code, or "network").
 ]]
@@ -89,6 +89,9 @@ function Api.request(options)
     end
     if options.etag then
         headers["If-None-Match"] = options.etag
+    end
+    for name, value in pairs(options.headers or {}) do
+        headers[name] = value
     end
     local source
     local method = options.method or "GET"

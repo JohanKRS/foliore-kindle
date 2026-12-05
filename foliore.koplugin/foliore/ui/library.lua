@@ -298,6 +298,7 @@ function Library:paint(bb)
         onSearch = function() self:search() end,
         onClear = function() self:setQuery("") end,
         onAI = self.onAI,
+        ai_open = self.ai_open,
         onOrganize = self.onOrganize,
     })
     if self.sync_progress then

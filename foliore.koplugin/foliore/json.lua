@@ -38,4 +38,9 @@ function Json.object()
     return rapidjson.object()
 end
 
+--- A JSON array, even when empty: list as it is.
+function Json.array(list)
+    return rapidjson.array(list or {})
+end
+
 return Json

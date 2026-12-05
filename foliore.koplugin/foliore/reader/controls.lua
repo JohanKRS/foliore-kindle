@@ -1,6 +1,7 @@
 --[[--
 The reader's bars, over the book, as the web's reader has them: on top, back
-to the library, the book's title, search and the reading options (Tт); at
+to the library, the book's title, the conversation about the book (✦, with
+the AI's key), search and the reading options (Tт); at
 the foot, the chapter and "Page 1 of 3 · 1%", then the contents, the page
 before, the chapter's progress (a slider), the page after and the bookmarks.
 A tap in the middle of the page opens them; a tap on the page closes them.
@@ -29,7 +30,8 @@ local Controls = InputContainer:extend{
 
 --[[--
 Controls:new{ ui (the ReaderUI), locator, title (the book's), onBack,
-onSearch, onOptions, onContents, onBookmarks }.
+onSearch, onOptions, onContents, onBookmarks, onChat (the ✦: only with the
+AI's key for the reader) }.
 ]]
 function Controls:init()
     local w, h = Screen:getWidth(), Screen:getHeight()
@@ -84,6 +86,9 @@ function Controls:paint(bb)
     end
     button("text", p.hex.ink, self.onOptions, self.open == "options")
     button("search", p.hex.ink, self.onSearch, self.open == "foliore/reader/find")
+    if self.onChat and require("foliore/ai").reader() then
+        button("auto-awesome", p.hex.brass, self.onChat, false)
+    end
     local title_face = Theme.face(Theme.SANS_BOLD, 18)
     Theme.text(bb, S(65), S(36), self.title or "", title_face, p.ink, right - S(12) - S(65))
 

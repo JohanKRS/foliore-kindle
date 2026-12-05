@@ -21,7 +21,7 @@ local App = {
 }
 
 local function closeAll()
-    for _, key in ipairs({ "settings", "stats", "book", "library", "signin" }) do
+    for _, key in ipairs({ "aimenu", "chat", "conversations", "settings", "stats", "book", "library", "signin" }) do
         local screen = App[key]
         if screen then
             if key == "library" then
@@ -29,8 +29,14 @@ local function closeAll()
             elseif key == "book" then
                 App.state.book_offset = screen.offset
             end
-            UIManager:close(screen)
             App[key] = nil
+            if screen.close and (key == "chat" or key == "conversations" or key == "aimenu") then
+                -- Its own close also puts the keyboard away.
+                screen.onClose = nil
+                screen:close()
+            else
+                UIManager:close(screen)
+            end
         end
     end
 end
@@ -71,6 +77,7 @@ function App.showLibrary()
         onOpen = function(book) App.openBook(book) end,
         onRead = function(book) App.read(book) end,
         onAccount = function() App.showAccount() end,
+        onAI = function(anchor) App.showAiMenu(anchor, App.library) end,
     }
     App.library:show("full")
     return App.library
@@ -91,6 +98,7 @@ function App.openBook(book)
         onBack = function() App.closeBook() end,
         onRead = function(b) App.read(b) end,
         onAccount = function() App.showAccount() end,
+        onAI = function(anchor) App.showAiMenu(anchor, App.book, book) end,
     }
     App.state.book_offset = 0
     App.book:show("ui")
@@ -107,6 +115,93 @@ function App.closeBook()
     end
     App.state.book = nil
     App.state.book_offset = 0
+end
+
+--[[--
+The ✦'s menu, under the ✦ of the screen it opens on (the library, or a book's
+page, which can also open the conversation about its book).
+]]
+function App.showAiMenu(anchor, screen, book)
+    if App.aimenu then
+        return
+    end
+    local AiMenu = require("foliore/ui/aimenu")
+    if screen then
+        screen.ai_open = true
+        screen:refresh("ui")
+    end
+    App.aimenu = AiMenu:new{
+        anchor = anchor,
+        book = book,
+        onLibrary = function() App.showLibraryChat() end,
+        onBook = function() App.readAndTalk(book) end,
+        onConversation = function(conversation) App.openConversation(conversation) end,
+        onAll = function() App.showConversations() end,
+        onClose = function()
+            App.aimenu = nil
+            if screen then
+                screen.ai_open = nil
+                screen:refresh("ui")
+            end
+        end,
+    }
+    App.aimenu:show()
+end
+
+--- The conversation about the library: the one named, or the newest.
+function App.showLibraryChat(id)
+    if App.chat then
+        App.chat.onClose = nil
+        App.chat:close()
+        App.chat = nil
+    end
+    App.chat = require("foliore/ui/librarychat").open{
+        id = id,
+        onOpen = function(book) App.openBook(book) end,
+        onClose = function() App.chat = nil end,
+    }
+end
+
+--- All the conversations, newest first.
+function App.showConversations()
+    if App.conversations then
+        return
+    end
+    local Conversations = require("foliore/ui/conversations")
+    App.conversations = Conversations:new{
+        onOpen = function(conversation) App.openConversation(conversation) end,
+        onClose = function() App.conversations = nil end,
+    }
+    App.conversations:show()
+end
+
+--- A conversation where it was had: the library's over the screens, a book's in the reader.
+function App.openConversation(conversation)
+    if conversation.kind == "library" then
+        App.showLibraryChat(conversation.id)
+        return
+    end
+    local book = Store.book(conversation.bookIds and conversation.bookIds[1])
+    if book then
+        App.readAndTalk(book)
+    end
+end
+
+--- Opens a book in the reader with its conversation open (the plugin takes it once the book is ready).
+function App.readAndTalk(book)
+    if not book or not Store.readable(book.id) then
+        Notification:notify(I18n.t("book.notHere"), Notification.SOURCE_ALWAYS_SHOW)
+        return
+    end
+    App.talk = book.id
+    App.read(book)
+end
+
+--- Whether the reader, as the book opens, shows its conversation (asked once).
+function App.takeTalk(id)
+    local wanted = App.talk == id
+    App.talk = nil
+    return wanted
 end
 
 --- Opens a book in the reader; Foliore's screens close, to give it the memory.
