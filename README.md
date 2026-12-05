@@ -9,8 +9,8 @@ your books.
 It is built on [KOReader](https://github.com/koreader/koreader), which it bundles in a
 fixed version, with the Foliore look on top: the library grid, the book page, the
 reader, statistics and settings. While it is open it is the Kindle's interface; the
-power button only puts it to sleep, and **Settings › Back to Kindle** returns to the
-Kindle's own home without a restart.
+reader returns to Amazon on sleep if a PIN is enabled. **Back to Kindle** is
+available before sign-in and in Settings.
 
 > Status: in development. See [docs/PLAN.md](docs/PLAN.md).
 
@@ -22,8 +22,9 @@ Kindle's own home without a restart.
 
 ## Installing
 
-Download the zip from the [Releases](https://github.com/JohanKRS/foliore-kindle/releases),
-copy its two folders to the Kindle over USB, and tap Foliore in the Kindle's library.
+Use a published [release](https://github.com/JohanKRS/foliore-kindle/releases)
+or, for a development version, the artifact from a successful CI run. Copy
+`foliore/` and the single `Foliore.sh` scriptlet as described in the guide.
 The [install guide](docs/INSTALL.md) has the steps, how to update and how to remove it.
 
 ## Use it at your own risk

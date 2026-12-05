@@ -115,7 +115,7 @@ end
 function Library:setup()
     self.query = self.query or ""
     self.options = self.options or Organize.options()
-    self.offset = 0
+    self.offset = self.offset or 0
     self.status = nil
     self.sync_progress = nil
     self.unlisten = Sync.listen(function(event)
@@ -399,6 +399,7 @@ function Library:paint(bb)
     local top = S(Chrome.HEADER) + 1
     local bottom = h - S(Chrome.BAR)
     self.scroll = { top = top, height = bottom - top, content = self.content }
+    self.offset = math.max(0, math.min(self.offset, self.content - self.scroll.height))
     Theme.rect(bb, 0, top, w, bottom - top, p.bg)
 
     if self.status then
@@ -475,7 +476,7 @@ function Library:paint(bb)
 end
 
 function Library:onPullDown()
-    Sync.start()
+    if Sync.running then Sync.cancel() else Sync.start() end
 end
 
 function Library:toTop()
@@ -569,7 +570,10 @@ function Library:onSync(event)
         self.status = event.done < event.total and I18n.t("sync.dictionaries", { done = event.done + 1, total = event.total }) or nil
     elseif phase == "done" then
         self.sync_progress = nil
-        if self.first then
+        if (event.failures or 0) > 0 then
+            self.first = false
+            self.status = I18n.t(event.error == "space" and "sync.space" or "sync.partial", { count = event.failures })
+        elseif self.first then
             self.first = false
             self.status = I18n.t("sync.done")
             UIManager:scheduleIn(4, function()
@@ -584,7 +588,8 @@ function Library:onSync(event)
         if event.changed then
             Covers.forget()
         end
-    elseif phase == "offline" or phase == "error" then
+    elseif phase == "offline" or phase == "error" or phase == "cancelled" then
+        if phase == "error" then Notification:notify(I18n.error(event.error), Notification.SOURCE_ALWAYS_SHOW) end
         if phase == "offline" then
             Notification:notify(I18n.t("sync.offline"), Notification.SOURCE_ALWAYS_SHOW)
         end

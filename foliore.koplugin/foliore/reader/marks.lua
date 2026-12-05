@@ -12,7 +12,6 @@ local Panel = require("foliore/reader/panel")
 local Store = require("foliore/store")
 local Sync = require("foliore/sync")
 local Theme = require("foliore/theme")
-local UIManager = require("ui/uimanager")
 local logger = require("logger")
 
 local S = Theme.S
@@ -41,7 +40,7 @@ local function list(id)
         end
     end
     for _, entry in ipairs(Store.queue()) do
-        if entry.route == ADD and entry.body.id == id then
+        if entry.route == ADD and not entry.undo and entry.body.id == id then
             out[#out + 1] = { title = entry.body.title, locator = entry.body.locator, pending = entry }
         end
     end
@@ -78,11 +77,11 @@ function Marks:fetch(after)
     if not online() then
         return
     end
-    UIManager:nextTick(function()
+    Api.defer(function()
         if self.closed then
             return
         end
-        Sync.sendQueued()
+        if not Sync.sendQueued() and #Store.queue() > 0 then return end
         local result = Api.request({ route = "reading", query = { id = self.id }, timeout = { 8, 15 } })
         if result.status == 200 and result.json and type(result.json.bookmarks) == "table" then
             Store.have(self.id).bookmarks = result.json.bookmarks
@@ -175,7 +174,7 @@ function Marks:remove(bookmark)
         local queue = Store.queue()
         for i = #queue, 1, -1 do
             if queue[i] == bookmark.pending then
-                table.remove(queue, i)
+                if queue[i].sealed then queue[i].undo = true else table.remove(queue, i) end
             end
         end
         Store.save()

@@ -46,6 +46,10 @@ tar -xzf "$TARGZ" -C "$STAGE/foliore" koreader
 KO=$STAGE/foliore/koreader
 [ "$(cat "$KO/git-rev")" = "$KOREADER_VERSION" ] || { echo "unexpected KOReader $(cat "$KO/git-rev")" >&2; exit 1; }
 
+# Keep the native PIN and restore only the services this private launcher stopped.
+patch --fuzz=0 -d "$KO" -p1 < tools/kindle-launcher.patch
+sh -n "$KO/koreader.sh"
+
 # Foliore: the plugin (its version written in) and the patch.
 cp -R foliore.koplugin "$KO/plugins/foliore.koplugin"
 cp LICENSE "$KO/plugins/foliore.koplugin/LICENSE"

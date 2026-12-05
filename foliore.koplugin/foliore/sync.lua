@@ -17,12 +17,12 @@ local Dictionaries = require("foliore/dictionaries")
 local Paths = require("foliore/paths")
 local Settings = require("foliore/settings")
 local Store = require("foliore/store")
-local UIManager = require("ui/uimanager")
 local logger = require("logger")
 
 local Sync = {
     running = false,
     listeners = {},
+    generation = 0,
     progress = nil,
 }
 
@@ -43,41 +43,140 @@ local function emit(event)
     end
 end
 
---- The device was disconnected in Settings: its copy of the library goes.
-local function signedOut()
-    Store.clear()
-    -- The server's dictionaries go with the books.
-    local ok, err = pcall(Dictionaries.forget)
-    if not ok then
-        logger.warn("Foliore: the dictionaries could not be deleted", err)
+local removal_required = false
+
+function Sync.needsRemoval()
+    return removal_required or Paths.removalPending()
+end
+
+local function beginRemoval()
+    removal_required = true
+    Settings.lock()
+    return Paths.beginRemoval()
+end
+
+local function finishRemoval()
+    require("foliore/ui/covers").forget()
+    require("foliore/ui/chrome").forgetAvatar()
+    if not (Store.clear() and Dictionaries.forget() and Settings.signOut(true) and Paths.finishRemoval()) then
+        return false
     end
-    Settings.signOut()
+    removal_required = false
+    return true
+end
+
+-- Used for a confirmed account change or to resume an interrupted removal.
+function Sync.clearAccount()
+    return beginRemoval() and finishRemoval()
+end
+
+function Sync.cancel()
+    Sync.generation = Sync.generation + 1
+    Api.cancel()
+    Dictionaries.cancel()
     Sync.running = false
-    emit({ phase = "signed_out" })
+    emit({ phase = "cancelled" })
+end
+
+local function signedOut(result)
+    if not Settings.signedIn() then return end
+    local revoked = result.error == "device_revoked" and result.details and result.details.code == "device_revoked"
+    Settings.lock()
+    local marked = revoked and beginRemoval()
+    Sync.cancel()
+    -- Closing the reader can write its last sidecar. Close it before removal.
+    emit({ phase = "session_locked" })
+    local ok
+    if revoked then ok = marked and finishRemoval()
+    else ok = Settings.signOut() end
+    Sync.running = false
+    emit({ phase = "signed_out", error = not ok and "storage" or nil })
+end
+
+Api.onUnauthorized = signedOut
+
+-- A proxy's HTML login screen can also return 200. Only a Foliore receipt
+-- acknowledges a queued change. A removed book is terminal as well.
+local function acknowledged(entry, result)
+    if result.status == 404 and result.error == "book_not_found" and result.details
+        and result.details.code == "book_not_found" then return true end
+    local reply = result.json
+    if result.status ~= 200 or result.error or type(reply) ~= "table" then return false end
+    if entry.route == "reading/position" then
+        return type(reply.saved) == "boolean" and (reply.clock == nil or type(reply.clock) == "number")
+    end
+    if entry.route == "reading/bookmark" or entry.route == "reading/bookmark-delete" then
+        if not Store.isArray(reply.bookmarks) then return false end
+        for _, mark in ipairs(reply.bookmarks) do
+            if type(mark) ~= "table" or type(mark.id) ~= "string" or type(mark.locator) ~= "table" then return false end
+        end
+        return true
+    end
+    local map
+    if entry.route == "books/rating" then map = reply.ratings
+    elseif entry.route == "reading/status" or entry.route == "reading/finished" then map = reply.reading end
+    if type(map) ~= "table" or (getmetatable(map) or {}).__jsontype == "array" then return false end
+    for _, id in ipairs(entry.body.ids) do
+        if entry.route == "books/rating" then
+            if map[id] ~= entry.body.rating then return false end
+        elseif entry.body.status ~= "unread" and entry.body.finished ~= false and type(map[id]) ~= "table" then
+            return false
+        end
+    end
+    return true
 end
 
 --- Sends the changes made here; stops at the first one the network refuses.
+local sending = false
 local function sendQueue()
+    if sending then return false end
+    sending = true
     local queue = Store.queue()
-    while #queue > 0 do
+    while #queue > 0 and Settings.signedIn() do
         local entry = queue[1]
+        if not entry.sealed then
+            if entry.route == "reading/position" and entry.body.seconds then
+                local random = io.open("/dev/urandom", "rb")
+                local bytes = random and random:read(16)
+                if random then random:close() end
+                if not bytes or #bytes ~= 16 then sending = false; return false end
+                entry.body.reportId = bytes:gsub(".", function(c) return string.format("%02x", c:byte()) end)
+            end
+            entry.sealed = true
+        end
+        -- The exact report must survive a lost acknowledgment or a restart.
+        if not Store.save() then sending = false; return false end
         local result = Api.request({ method = "POST", route = entry.route, body = entry.body, timeout = { 10, 20 } })
-        if result.error == "network" or (result.status or 0) >= 500 or result.status == 429 then
+        if result.status == 401 then
+            sending = false
+            signedOut(result)
             return false
         end
-        if result.status == 401 then
-            return "signed_out"
+        if not acknowledged(entry, result) then
+            sending = false
+            return false
         end
-        -- The place kept: this device knows the server's place up to it.
-        if entry.route == "reading/position" and result.status == 200 and result.json and result.json.saved
+        if entry.route == "reading/position" and result.json and result.json.saved
             and type(result.json.clock) == "number" then
             local have = Store.have(entry.body.id)
             have.clock = math.max(have.clock or 0, result.json.clock)
+        elseif (entry.route == "reading/bookmark" or entry.route == "reading/bookmark-delete") and result.status == 200 then
+            local bookmarks = result.json and result.json.bookmarks
+            Store.have(entry.body.id).bookmarks = bookmarks
+            if entry.undo then
+                for _, mark in ipairs(bookmarks) do
+                    local loc, wanted = mark.locator, entry.body.locator
+                    if loc and loc.href == wanted.href and loc.textOffset == wanted.textOffset then
+                        queue[#queue + 1] = { route = "reading/bookmark-delete", body = { id = entry.body.id, bookmark = mark.id } }
+                        break
+                    end
+                end
+            end
         end
-        -- Sent, or refused for good (a book gone): either way it leaves the queue.
-        table.remove(queue, 1)
-        Store.save()
+        if queue[1] == entry then table.remove(queue, 1) end
+        if not Store.save() then sending = false; return false end
     end
+    sending = false
     return true
 end
 
@@ -95,7 +194,7 @@ local function fetchAccountDetails()
         Settings.set("language", state.json.language)
     end
     local account = Store.get("account")
-    if account and account.avatar and account.avatar ~= Settings.get("avatar_version") then
+    if account and type(account.avatar) == "string" and account.avatar ~= Settings.get("avatar_version") then
         local path = Paths.cache("avatar.jpg")
         local url = account.avatar:match("api=([^&]+)")
         local query = {}
@@ -104,7 +203,8 @@ local function fetchAccountDetails()
                 query[key] = value
             end
         end
-        if url and Api.request({ route = url, query = query, file = path }).status == 200 then
+        local result = url == "profile/avatar" and Api.request({ route = url, query = query, file = path })
+        if result and result.status == 200 and not result.error then
             Settings.set("avatar_version", account.avatar)
         end
     elseif account and not account.avatar then
@@ -115,23 +215,30 @@ end
 
 --- The server's dictionaries: what is to be downloaded after the books (nil when nothing is).
 local function checkDictionaries()
-    local ok, jobs = pcall(Dictionaries.check)
+    local ok, jobs, err = pcall(Dictionaries.check)
     if not ok then
         logger.warn("Foliore: the dictionaries could not be checked", jobs)
-        return nil
+        return nil, "dictionary"
     end
-    return jobs
+    return jobs, err
 end
 
 --- Downloads the dictionaries checkDictionaries() gave, after the books, with the Kindle free meanwhile.
-local function downloadDictionaries(jobs)
-    Dictionaries.download(jobs, function(progress)
-        emit({ phase = "dictionaries", done = progress.done, total = progress.total, id = progress.id })
-    end, nil, function(reason)
-        if reason == "signed_out" then
-            signedOut()
+local function downloadDictionaries(jobs, failures, changed)
+    local function finish(missed, cause)
+        Sync.running = false
+        emit({ phase = "done", failures = failures + missed, error = cause, changed = changed })
+    end
+    if not Dictionaries.download(jobs, function(p)
+        emit({ phase = "dictionaries", done = p.done, total = p.total, id = p.id })
+    end, finish, function(reason)
+        Sync.running = false
+        if type(reason) == "table" and reason.status == 401 then
+            signedOut(reason)
+        else
+            emit({ phase = "offline" })
         end
-    end)
+    end) then finish(0) end
 end
 
 --- What has to be fetched, in order: covers first, then each book's EPUB and large cover.
@@ -152,6 +259,17 @@ local function plan()
     return covers, files
 end
 
+local function acceptList(result)
+    local list = result.json
+    local owner = Store.get("account")
+    if type(list) ~= "table" or type(list.account) ~= "table" or type(list.account.id) ~= "string"
+        or not owner or list.account.id ~= owner.id or not Store.setBooks(list.books, Api.header(result, "ETag")) then
+        return false
+    end
+    Store.set("account", list.account)
+    return true
+end
+
 local function fetch(task)
     if task.kind == "file" then
         local have = Store.have(task.id)
@@ -162,8 +280,10 @@ local function fetch(task)
             -- The version this device has, when its file is still here: 304 if it is current.
             etag = have.file and Paths.exists(Paths.book(task.id)) and ('"' .. have.file .. '"') or nil,
         })
-        if result.status == 200 or result.status == 304 then
-            have.file = task.version
+        if not result.error and (result.status == 200 or result.status == 304) then
+            -- A file can change again between the catalog and this response.
+            local etag = Api.header(result, "ETag")
+            have.file = etag and etag:match('^"([^"]+)"$') or (result.status == 304 and have.file) or task.version
         end
         return result
     end
@@ -173,7 +293,7 @@ local function fetch(task)
         query.size = "full"
     end
     local result = Api.request({ route = "books/cover", query = query, file = Paths.cover(task.id, full) })
-    if result.status == 200 then
+    if result.status == 200 and not result.error then
         Store.have(task.id)[task.kind] = task.version
     end
     return result
@@ -185,18 +305,25 @@ server can't be reached (a sync in the background).
 ]]
 function Sync.start(opts)
     opts = opts or {}
-    if Sync.running or not Settings.signedIn() then
+    if Sync.running or Sync.needsRemoval() or not Settings.signedIn() then return false end
+    if not Store.healthy() then
+        emit({ phase = "error", error = "storage" })
         return false
     end
     Sync.running = true
+    local generation = Sync.generation
     emit({ phase = "list" })
 
-    UIManager:nextTick(function()
+    Api.defer(function()
         local sent = sendQueue()
-        if sent == "signed_out" then
-            return signedOut()
+        if Sync.generation ~= generation or not Settings.signedIn() then return end
+        if not sent then
+            Sync.running = false
+            emit({ phase = "error" })
+            return
         end
         local list = Api.request({ route = "device/library", etag = Store.get("etag") })
+        if Sync.generation ~= generation then return end
         if list.error == "network" then
             Sync.running = false
             if not opts.quiet then
@@ -205,26 +332,26 @@ function Sync.start(opts)
             return
         end
         if list.status == 401 then
-            return signedOut()
+            return signedOut(list)
         end
-        if list.status == 200 and list.json and list.json.books then
-            Store.setBooks(list.json.books, Api.header(list, "ETag"))
-            Store.set("account", list.json.account)
-        elseif list.status ~= 304 then
+        if list.status ~= 304 and not (list.status == 200 and acceptList(list)) then
             Sync.running = false
             emit({ phase = "error", error = list.error })
             return
         end
         Store.set("synced_at", os.time())
         fetchAccountDetails()
-        local dictionaries = checkDictionaries()
+        if Sync.generation ~= generation then return end
+        local dictionaries, dictionary_error = checkDictionaries()
+        if Sync.generation ~= generation then return end
 
         -- Books that left the library (deleted, or moved to the Trash) leave the device.
         local s = Store.load()
+        local failures = dictionary_error and 1 or 0
         for id in pairs(s.have) do
             if not Store.book(id) then
-                Paths.removeBook(id)
-                s.have[id] = nil
+                if Paths.removeBook(id) then s.have[id] = nil
+                else failures = failures + 1 end
             end
         end
         Store.save()
@@ -245,30 +372,34 @@ function Sync.start(opts)
         end
         local done_covers, done_books = 0, 0
         local index = 0
-        local failures = 0
-
         local function step()
             index = index + 1
             local task = tasks[index]
+            if generation ~= Sync.generation then return end
             if not task then
-                Store.save()
-                Sync.running = false
-                emit({ phase = "done", failures = failures, changed = #tasks > 0 })
-                downloadDictionaries(dictionaries)
+                if not Store.save() then failures = failures + 1 end
+                downloadDictionaries(dictionaries, failures, #tasks > 0)
                 return
             end
             local result = fetch(task)
+            if generation ~= Sync.generation then return end
             if result.status == 401 then
-                return signedOut()
+                return signedOut(result)
             end
-            if result.error == "network" then
+            if result.error == "network" or result.error == "cancelled" then
                 -- The Wi-Fi went away: what came is kept, the rest comes next time.
                 Store.save()
                 Sync.running = false
                 emit({ phase = "offline" })
                 return
             end
-            if result.status ~= 200 and result.status ~= 304 then
+            if result.error == "space" then
+                Store.save()
+                Sync.running = false
+                emit({ phase = "done", failures = failures + #tasks - index + 1, error = "space", changed = true })
+                return
+            end
+            if result.error or result.status ~= 200 and result.status ~= 304 then
                 failures = failures + 1
             end
             if task.kind == "cover" then
@@ -276,12 +407,11 @@ function Sync.start(opts)
                 emit({ phase = "covers", done = done_covers, total = total_covers, id = task.id })
             elseif task.kind == "file" then
                 done_books = done_books + 1
-                Store.save()
                 emit({ phase = "books", done = done_books, total = total_books, id = task.id })
             end
-            UIManager:scheduleIn(0.05, step)
+            Api.defer(step, 0.05)
         end
-        UIManager:scheduleIn(0.05, step)
+        Api.defer(step, 0.05)
     end)
     return true
 end
@@ -291,12 +421,9 @@ function Sync.flush()
     if Sync.running or not Settings.signedIn() or #Store.queue() == 0 or not connected() then
         return
     end
-    UIManager:nextTick(function()
+    Api.defer(function()
         if not Sync.running then
-            local sent = sendQueue()
-            if sent == "signed_out" then
-                signedOut()
-            end
+            sendQueue()
         end
     end)
 end
@@ -309,12 +436,7 @@ function Sync.sendQueued()
     if Sync.running or not Settings.signedIn() or not connected() then
         return false
     end
-    local sent = sendQueue()
-    if sent == "signed_out" then
-        signedOut()
-        return false
-    end
-    return sent
+    return sendQueue()
 end
 
 --- Sends a change made here now when it can, or at the next sync.
@@ -333,24 +455,27 @@ function Sync.check(done)
         return false
     end
     Sync.running = true
-    UIManager:nextTick(function()
+    local generation = Sync.generation
+    Api.defer(function()
         local sent = sendQueue()
-        if sent == "signed_out" then
-            return signedOut()
+        if Sync.generation ~= generation or not Settings.signedIn() then return end
+        if not sent then
+            Sync.running = false
+            emit({ phase = "error" })
+            return
         end
         local list = Api.request({ route = "device/library", etag = Store.get("etag"), timeout = { 10, 30 } })
+        if generation ~= Sync.generation then return end
         Sync.running = false
         if list.status == 401 then
-            return signedOut()
+            return signedOut(list)
         end
         local changed = false
-        if list.status == 200 and list.json and list.json.books then
-            Store.setBooks(list.json.books, Api.header(list, "ETag"))
-            Store.set("account", list.json.account)
+        if list.status == 200 and acceptList(list) then
             Store.save()
             changed = true
         end
-        if list.status == 200 or list.status == 304 then
+        if changed or list.status == 304 then
             Store.set("synced_at", os.time())
             if done then
                 done(changed)

@@ -8,6 +8,8 @@ local Base = require("foliore/ui/base")
 local I18n = require("foliore/i18n")
 local InputDialog = require("ui/widget/inputdialog")
 local Settings = require("foliore/settings")
+local Store = require("foliore/store")
+local Sync = require("foliore/sync")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
 local _ = require("gettext")
@@ -24,6 +26,10 @@ function SignIn:setup()
     self.username = ""
     self.password = ""
     self.mode = "code"
+end
+
+function SignIn:onCloseWidget()
+    self.closed = true
 end
 
 --- A field: its label above, its box, and what was typed (or the hint, quieter).
@@ -70,6 +76,13 @@ function SignIn:paint(bb)
     local w, h = bb:getWidth(), bb:getHeight()
     Theme.rect(bb, 0, 0, w, h, p.bg)
 
+    local leave = I18n.t("settings.leave")
+    local back_face = Theme.face(Theme.SANS, 15)
+    local left = S(24)
+    Theme.text(bb, left, S(36), leave, back_face, p.ink)
+    self:tap(0, 0, left * 2 + Theme.textWidth(leave, back_face), S(60), function()
+        require("foliore/app").leave()
+    end)
     local name = Theme.face(Theme.SERIF, 64)
     local nw = Theme.textWidth("Foliore", name)
     Theme.text(bb, math.floor((w - nw) / 2), S(196), "Foliore", name, p.ink)
@@ -182,7 +195,7 @@ function SignIn:typed(which, value)
         value = value:gsub("^%s+", ""):gsub("%s+$", "")
     end
     self[which] = value
-    self.error = nil
+    self.error = which == "address" and value ~= "" and not Api.normalize(value) and I18n.error("invalid_address") or nil
     self:refresh("ui")
     -- The code is the last thing typed: with the address there, it connects at once.
     if which == "code" and self:ready() then
@@ -191,13 +204,19 @@ function SignIn:typed(which, value)
 end
 
 function SignIn:connect()
-    if not self:ready() then
+    if self.closed or not self:ready() then
+        return
+    end
+    if Sync.needsRemoval() and not Sync.clearAccount() then
+        self.error = I18n.error("storage")
+        self:refresh("ui")
         return
     end
     self.busy = true
     self.error = nil
     self:refresh("ui")
-    UIManager:scheduleIn(0.1, function()
+    Api.defer(function()
+        if self.closed then return end
         local server = Api.normalize(self.address)
         local body = { name = Api.deviceName() }
         if self.mode == "code" then
@@ -209,16 +228,36 @@ function SignIn:connect()
         local result = Api.request({ method = "POST", route = "auth/device", server = server, token = false, body = body })
         self.busy = false
         self.password = ""
-        if result.status == 200 and result.json and type(result.json.token) == "string" then
-            Settings.set("address", self.address)
-            Settings.set("server", server)
-            Settings.set("token", result.json.token)
-            Settings.set("device", result.json.device)
-            self.onSignedIn(result.json)
+        if self.closed then return end
+        local answer = result.json
+        if result.status == 200 and type(answer) == "table" and type(answer.token) == "string" and answer.token ~= ""
+            and type(answer.account) == "table" and type(answer.account.id) == "string" then
+            local function accept()
+                if self.closed then return end
+                self.onSignedIn(answer, server, self.address)
+            end
+            local owner = Store.get("account")
+            local previous = Store.get("server") or Api.normalize(Settings.get("server"))
+            if (owner or #Store.queue() > 0 or #Store.books() > 0) and
+                (not owner or owner.id ~= answer.account.id or previous ~= server) then
+                UIManager:show(require("ui/widget/confirmbox"):new{
+                    text = I18n.t("signin.switchAccount"),
+                    ok_text = _("Continue"),
+                    ok_callback = function()
+                        if Sync.clearAccount() then accept()
+                        else self.error = I18n.error("storage"); self:refresh("ui") end
+                    end,
+                })
+            elseif Store.healthy() then
+                accept()
+            else
+                self.error = I18n.error("storage")
+                self:refresh("ui")
+            end
             return
         end
-        if result.error == "network" then
-            self.error = I18n.error("network")
+        if result.error == "network" or result.error == "proxy" or result.error == "invalid_address" then
+            self.error = I18n.error(result.error)
         elseif not result.json or (result.status == 404 and not (result.details and result.details.code)) then
             self.error = I18n.error("not_foliore")
         else
@@ -228,7 +267,7 @@ function SignIn:connect()
             self.code = ""
         end
         self:refresh("ui")
-    end)
+    end, 0.1)
 end
 
 return SignIn

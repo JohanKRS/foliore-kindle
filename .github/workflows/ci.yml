@@ -16,15 +16,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install LuaJIT
         # The Ubuntu archive sometimes answers 503 for a while: retry each download with a growing delay.
-        run: sudo apt-get -o Acquire::Retries=6 update && sudo apt-get -o Acquire::Retries=6 install -y luajit
-      - name: Every Lua file loads
-        run: luajit tests/syntax.lua $(git ls-files '*.lua')
-      - name: Places and reading time waiting to be sent
-        run: luajit tests/queue.lua
-      - name: What the AI sees of a book
-        run: luajit tests/booktools.lua
-      - name: The library's filters, orders and stacks
-        run: luajit tests/organize.lua
+        run: sudo apt-get -o Acquire::Retries=6 update && sudo apt-get -o Acquire::Retries=6 install -y luajit lua-socket
+      - name: Run the Kindle test suites
+        run: tools/test.sh
 
   package:
     name: Release zip

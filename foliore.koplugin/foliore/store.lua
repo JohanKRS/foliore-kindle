@@ -1,40 +1,103 @@
 --[[--
 The library as this device knows it: the last list from the server, which of
 each book's files it has (by version), and the changes made here that wait to
-be sent (places read, ratings). Kept in one Lua file, written whole.
+be sent (places read, ratings). Kept as JSON, with the previous complete copy beside it.
 ]]
 local Paths = require("foliore/paths")
-local dump = require("dump")
+local Disk = require("foliore/diskstate")
+local Json = require("foliore/json")
 local logger = require("logger")
-local util = require("util")
+
 
 local Store = {}
 
 local state
+local primary_good, unreadable
 
 local function blank()
     return { books = {}, have = {}, queue = {}, etag = nil, account = nil, synced_at = nil }
 end
 
-function Store.load()
-    if state then
-        return state
+local function array(items)
+    if type(items) ~= "table" then return false end
+    local mt = getmetatable(items)
+    if mt and mt.__jsontype == "object" then return false end
+    local count = 0
+    for key in pairs(items) do
+        if type(key) ~= "number" or key < 1 or key ~= math.floor(key) then return false end
+        count = count + 1
     end
+    return count == #items
+end
+
+Store.isArray = array
+
+function Store.validBooks(books)
+    if not array(books) then return false end
+    local ids = {}
+    for _, book in ipairs(books) do
+        if type(book) ~= "table" or not Paths.validId(book.id) or ids[book.id:lower()] then return false end
+        ids[book.id:lower()] = true
+    end
+    return true
+end
+
+local function validChange(entry)
+    if type(entry) ~= "table" or type(entry.body) ~= "table" then return false end
+    local body, route = entry.body, entry.route
+    if route == "books/rating" or route == "reading/status" or route == "reading/finished" then
+        if not array(body.ids) or #body.ids == 0 then return false end
+        for _, id in ipairs(body.ids) do if not Paths.validId(id) then return false end end
+        return true
+    end
+    if not Paths.validId(body.id) then return false end
+    if route == "reading/position" then
+        return type(body.at) == "number" and (body.seconds == nil or type(body.seconds) == "number")
+            and (body.locator == nil or type(body.locator) == "table")
+    end
+    if route == "reading/bookmark" then return type(body.locator) == "table" end
+    return route == "reading/bookmark-delete" and type(body.bookmark) == "string"
+end
+
+local function valid(s)
+    if type(s) ~= "table" or not Store.validBooks(s.books) or type(s.have) ~= "table" or not array(s.queue) then
+        return false
+    end
+    for id, have in pairs(s.have) do
+        if not Paths.validId(id) or type(have) ~= "table" then return false end
+    end
+    for _, entry in ipairs(s.queue) do
+        if not validChange(entry) then return false end
+    end
+    return s.account == nil or type(s.account) == "table" and type(s.account.id) == "string"
+end
+
+function Store.load()
+    if state then return state end
     local path = Paths.state()
-    local ok, loaded = pcall(dofile, path)
-    if ok and type(loaded) == "table" then
-        state = loaded
-        state.books = state.books or {}
-        state.have = state.have or {}
-        state.queue = state.queue or {}
-    else
-        if Paths.exists(path) then
-            logger.warn("Foliore: the library's state could not be read; starting over", loaded)
-        end
+    local legacy = Paths.root() .. "/library.lua"
+    local function load(file, decode)
+        if not Paths.confined(Paths.root(), file) then return nil end
+        local data = Disk.read(file, decode)
+        return valid(data) and data or nil
+    end
+    local function snapshot(bytes) return Json.decode(bytes, true) end
+    state = load(path, snapshot)
+    primary_good = state ~= nil
+    if not state then state = load(path .. ".bak", snapshot) end
+    if not state then state = load(legacy, Disk.legacy) end
+    if not state then
+        unreadable = Paths.exists(path) or Paths.exists(path .. ".bak") or Paths.exists(legacy)
+        if unreadable then logger.warn("Foliore: could not recover the offline library") end
         state = blank()
     end
     Store.index()
     return state
+end
+
+function Store.healthy()
+    Store.load()
+    return not unreadable
 end
 
 --- Rebuilds the lookup of books by id.
@@ -47,18 +110,25 @@ function Store.index()
 end
 
 function Store.save()
-    if not state then
-        return
-    end
+    if not state then return true end
+    if unreadable then return false end
+    local path = Paths.state()
+    if not Paths.confined(Paths.root(), path) or not Paths.confined(Paths.root(), path .. ".tmp")
+        or not Paths.confined(Paths.root(), path .. ".bak") then return false end
     local by_id = state.by_id
     state.by_id = nil
-    local text = "return " .. dump(state, nil, true) .. "\n"
+    state.books, state.queue = Json.array(state.books), Json.array(state.queue)
+    local ok = Disk.write(Paths.state(), state, primary_good)
     state.by_id = by_id
-    -- Written beside it first, so that a battery running out mid-write leaves the last one whole.
-    local path = Paths.state()
-    if util.writeToFile(text, path .. ".tmp", true) then
-        os.rename(path .. ".tmp", path)
+    if ok then
+        primary_good = true
+        -- A legacy library is already represented by the durable JSON snapshot.
+        os.remove(Paths.root() .. "/library.lua")
+    else
+        primary_good = Paths.exists(Paths.state()) and primary_good
+        logger.warn("Foliore: could not save the offline library")
     end
+    return ok
 end
 
 function Store.books()
@@ -71,6 +141,7 @@ end
 
 --- What this device has of a book: { file = version, cover = version, coverFull = version }.
 function Store.have(id)
+    assert(Paths.validId(id), "invalid book id")
     local s = Store.load()
     s.have[id] = s.have[id] or {}
     return s.have[id]
@@ -79,15 +150,17 @@ end
 --- A book is readable here when its EPUB is on the device.
 function Store.readable(id)
     local have = Store.load().have[id]
-    return have ~= nil and have.file ~= nil and Paths.exists(Paths.book(id))
+    return have ~= nil and have.file ~= nil and Paths.confined(Paths.root(), Paths.book(id)) and Paths.exists(Paths.book(id))
 end
 
 --- The server's list, as it came (the books in its order).
 function Store.setBooks(books, etag)
+    if not Store.validBooks(books) then return false end
     local s = Store.load()
     s.books = books
     s.etag = etag
     Store.index()
+    return true
 end
 
 function Store.get(key)
@@ -104,7 +177,7 @@ function Store.enqueue(entry)
     -- A newer place, rating or status of the same book replaces the one waiting.
     if entry.replace then
         for i = #s.queue, 1, -1 do
-            if s.queue[i].replace == entry.replace then
+            if not s.queue[i].sealed and s.queue[i].replace == entry.replace then
                 table.remove(s.queue, i)
             end
         end
@@ -124,7 +197,7 @@ function Store.forgetPlace(id)
     Store.have(id).restart = true
     for i = #s.queue, 1, -1 do
         local entry = s.queue[i]
-        if entry.replace == "position:" .. id then
+        if not entry.sealed and entry.replace == "position:" .. id then
             if entry.body.seconds then
                 entry.body = { id = id, at = entry.body.at, seconds = entry.body.seconds }
                 entry.replace = nil
@@ -170,7 +243,7 @@ function Store.enqueueReading(body)
     local place, time = "position:" .. body.id, "time:" .. body.id
     local function find(key)
         for i = #s.queue, 1, -1 do
-            if s.queue[i].replace == key then
+            if not s.queue[i].sealed and s.queue[i].replace == key then
                 return i, s.queue[i]
             end
         end
@@ -205,16 +278,14 @@ end
 
 --- Forgets everything: the device was disconnected.
 function Store.clear()
-    local s = Store.load()
-    for id in pairs(s.have) do
-        Paths.removeBook(id)
+    if not Paths.clearHistory() or not Paths.clearDownloads() then return false end
+    for _, path in ipairs({ Paths.state(), Paths.state() .. ".bak", Paths.state() .. ".tmp",
+        Paths.root() .. "/library.lua", Paths.cache("stats.lua"), Paths.cache("tones.lua"), Paths.cache("avatar.jpg") }) do
+        if Paths.exists(path) and not os.remove(path) then return false end
     end
-    for _, book in ipairs(s.books) do
-        Paths.removeBook(book.id)
-    end
-    state = blank()
+    state, primary_good, unreadable = blank(), false, false
     Store.index()
-    Store.save()
+    return Store.save()
 end
 
 return Store

@@ -28,6 +28,11 @@ local function app()
     return require("foliore/app")
 end
 
+-- Amazon must own input when it asks for the PIN on wake.
+if Device:isKindle() and os.getenv("FOLIORE_KEEP_PASSCODE") == "yes" then
+    Device.intoScreenSaver = function() app().leave(true) end
+end
+
 -- Always start on Foliore's library, never on the last book or KOReader's quick start guide.
 G_reader_settings:saveSetting("start_with", "filemanager")
 local QuickStart = require("ui/quickstart")

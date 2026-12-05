@@ -15,7 +15,6 @@ local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
 local Version = require("foliore/version")
 local lfs = require("libs/libkoreader-lfs")
-local logger = require("logger")
 
 local S = Theme.S
 
@@ -195,16 +194,7 @@ end
 
 --- Leaves Foliore (and KOReader) for the Kindle's home, everything kept.
 function SettingsScreen:leave()
-    local ok, err = pcall(function()
-        Store.save()
-        if G_reader_settings then
-            G_reader_settings:flush()
-        end
-    end)
-    if not ok then
-        logger.warn("Foliore: saving before leaving failed", err)
-    end
-    UIManager:quit()
+    require("foliore/app").leave()
 end
 
 return SettingsScreen

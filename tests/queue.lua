@@ -1,9 +1,13 @@
 -- luajit tests/queue.lua: how places and reading time wait to be sent (Store.enqueueReading).
 package.path = "foliore.koplugin/?.lua;" .. package.path
-package.loaded["foliore/paths"] = { state = function() return os.tmpname() end, exists = function() return false end }
-package.loaded["dump"] = function() return "{}" end
+package.loaded["foliore/paths"] = {
+    root = function() return "memory" end, state = function() return "memory/library.json" end,
+    validId = function(id) return type(id) == "string" end, confined = function() return true end,
+    exists = function() return false end,
+}
+package.loaded["foliore/diskstate"] = { read = function() end, write = function() return true end }
+package.loaded["foliore/json"] = { array = function(list) return list end }
 package.loaded["logger"] = { warn = print }
-package.loaded["util"] = { writeToFile = function() return true end }
 local Store = require("foliore/store")
 local HOUR = 3600000
 local base = 100 * HOUR
