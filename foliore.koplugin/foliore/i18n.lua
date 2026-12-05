@@ -1,0 +1,145 @@
+--[[--
+The app's words, in the language the account chose in Foliore (the server
+says which); before signing in, in the Kindle's language.
+]]
+local Settings = require("foliore/settings")
+
+local I18n = {}
+
+local STRINGS = {
+    en = {
+        ["search.placeholder"] = "Search title, author or series",
+        ["nav.library"] = "Library",
+        ["nav.continue"] = "Continue",
+        ["nav.read"] = "Read",
+        ["book.back"] = "Back",
+        ["book.finished"] = "Read",
+        ["book.abandoned"] = "Abandoned",
+        ["book.notHere"] = "This book is still on its way to this device.",
+        ["book.markRead"] = "Mark as read",
+        ["book.markUnread"] = "Mark as unread",
+        ["book.markAbandoned"] = "Mark as abandoned",
+        ["book.unknownAuthor"] = "Unknown author",
+        ["series"] = "%{name} #%{index}",
+        ["signin.address"] = "Address",
+        ["signin.addressHint"] = "books.example.com",
+        ["signin.code"] = "Code",
+        ["signin.codeWhere"] = "On the web, in Settings › Devices.",
+        ["signin.connect"] = "Connect",
+        ["signin.connecting"] = "Connecting…",
+        ["signin.withPassword"] = "Sign in with user name and password",
+        ["signin.withCode"] = "Sign in with a code",
+        ["signin.username"] = "User name",
+        ["signin.password"] = "Password",
+        ["signin.type"] = "Type",
+        ["error.wrong_device_code"] = "This code isn't valid. Make a new one on the web, in Settings › Devices.",
+        ["error.wrong_password"] = "Wrong user name or password.",
+        ["error.too_many_attempts"] = "Too many attempts. Wait a little and try again.",
+        ["error.sign_in_on_web_first"] = "Sign in on the web first.",
+        ["error.network"] = "The server can't be reached. Check the address and the Wi-Fi.",
+        ["error.not_foliore"] = "There is no Foliore at this address.",
+        ["error.device_sign_in_required"] = "Type the code, or your user name and password.",
+        ["error.unknown"] = "Something went wrong. Try again.",
+        ["sync.first"] = "Bringing your library",
+        ["sync.covers"] = "%{done} of %{total} covers",
+        ["sync.books"] = "%{done} of %{total} books",
+        ["sync.done"] = "Your library is here.",
+        ["sync.offline"] = "Offline. The library is as it was at the last sync.",
+        ["library.empty"] = "No books yet.",
+        ["library.noMatch"] = "No book matches.",
+    },
+    ["pt-BR"] = {
+        ["search.placeholder"] = "Buscar título, autor ou série",
+        ["nav.library"] = "Biblioteca",
+        ["nav.continue"] = "Continuar",
+        ["nav.read"] = "Ler",
+        ["book.back"] = "Voltar",
+        ["book.finished"] = "Lido",
+        ["book.abandoned"] = "Abandonado",
+        ["book.notHere"] = "Este livro ainda está chegando a este aparelho.",
+        ["book.markRead"] = "Marcar como lido",
+        ["book.markUnread"] = "Marcar como não lido",
+        ["book.markAbandoned"] = "Marcar como abandonado",
+        ["book.unknownAuthor"] = "Autor desconhecido",
+        ["series"] = "%{name} nº %{index}",
+        ["signin.address"] = "Endereço",
+        ["signin.addressHint"] = "livros.exemplo.com",
+        ["signin.code"] = "Código",
+        ["signin.codeWhere"] = "No site, em Configurações › Aparelhos.",
+        ["signin.connect"] = "Conectar",
+        ["signin.connecting"] = "Conectando…",
+        ["signin.withPassword"] = "Entrar com usuário e senha",
+        ["signin.withCode"] = "Entrar com um código",
+        ["signin.username"] = "Usuário",
+        ["signin.password"] = "Senha",
+        ["signin.type"] = "Digitar",
+        ["error.wrong_device_code"] = "Esse código não vale. Gere outro no site, em Configurações › Aparelhos.",
+        ["error.wrong_password"] = "Usuário ou senha errados.",
+        ["error.too_many_attempts"] = "Muitas tentativas. Espere um pouco e tente de novo.",
+        ["error.sign_in_on_web_first"] = "Entre primeiro pelo site.",
+        ["error.network"] = "Não deu para chegar ao servidor. Confira o endereço e o Wi-Fi.",
+        ["error.not_foliore"] = "Não há um Foliore nesse endereço.",
+        ["error.device_sign_in_required"] = "Digite o código, ou o usuário e a senha.",
+        ["error.unknown"] = "Algo deu errado. Tente de novo.",
+        ["sync.first"] = "Trazendo sua biblioteca",
+        ["sync.covers"] = "%{done} de %{total} capas",
+        ["sync.books"] = "%{done} de %{total} livros",
+        ["sync.done"] = "Sua biblioteca chegou.",
+        ["sync.offline"] = "Sem conexão. A biblioteca está como na última sincronização.",
+        ["library.empty"] = "Nenhum livro ainda.",
+        ["library.noMatch"] = "Nenhum livro encontrado.",
+    },
+}
+
+--- The Kindle's own language (its locale file), for the screens before signing in.
+local function kindleLanguage()
+    local file = io.open("/var/local/system/locale", "r")
+    if not file then
+        return nil
+    end
+    local text = file:read("*a") or ""
+    file:close()
+    return text:match("LANG=([%a_%-]+)")
+end
+
+--- The language in use: the account's in Foliore, or the Kindle's.
+function I18n.language()
+    local chosen = Settings.get("language")
+    if chosen and STRINGS[chosen] then
+        return chosen
+    end
+    local device = kindleLanguage() or (G_reader_settings and G_reader_settings:readSetting("language")) or os.getenv("LANGUAGE") or ""
+    device = device:gsub("_", "-")
+    if STRINGS[device] then
+        return device
+    end
+    if device:match("^pt") then
+        return "pt-BR"
+    end
+    return "en"
+end
+
+--- The text for key, with %{name} filled from vars.
+function I18n.t(key, vars)
+    local strings = STRINGS[I18n.language()] or STRINGS.en
+    local text = strings[key] or STRINGS.en[key] or key
+    if vars then
+        text = text:gsub("%%{(%w+)}", function(name)
+            local value = vars[name]
+            return value ~= nil and tostring(value) or ""
+        end)
+    end
+    return text
+end
+
+--- The text for a server's error code.
+function I18n.error(code)
+    local key = "error." .. tostring(code or "unknown")
+    local text = I18n.t(key)
+    if text == key then
+        return I18n.t("error.unknown")
+    end
+    return text
+end
+
+return I18n
