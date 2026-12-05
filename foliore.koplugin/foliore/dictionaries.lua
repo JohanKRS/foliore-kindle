@@ -221,7 +221,7 @@ After the list of books: the server's list of dictionaries. Those it no longer
 has leave the Kindle; gives back what is to be downloaded ({ entry, files }),
 or nil when the server has no dictionaries to give (before Foliore Web 0.28).
 ]]
-function Dictionaries.check()
+function Dictionaries.check(no_save)
     local result = Api.request({ route = "device/dictionaries", timeout = { 10, 30 } })
     if result.status == 404 then return nil end
     if result.status ~= 200 or not result.json then return nil, result.error or "dictionary" end
@@ -234,7 +234,9 @@ function Dictionaries.check()
         end
     end
     Store.set("dictionaries", { list = list, definitions = definitions })
-    Store.save()
+    if not no_save then
+        Store.save()
+    end
 
     local wanted = {}
     for _, entry in ipairs(list) do

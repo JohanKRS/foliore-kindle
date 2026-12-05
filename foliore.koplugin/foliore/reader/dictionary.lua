@@ -267,13 +267,12 @@ function Lookup:layout()
             logger.warn("Foliore: the definitions could not be drawn", err)
         end
         if self.html.page_count == 1 then
-            -- It fits: the window is as tall as the definitions.
+            -- It fits: the window is as tall as the definitions (no second MuPDF layout needed,
+            -- as HtmlBoxWidget renders lazily to self.dimen on first paint).
             local used = self.html:getSinglePageHeight() or most_body
             body_h = math.min(most_body, used + S(6))
             if body_h < most_body then
-                self.html:free()
-                self.html = HtmlBoxWidget:new{ dimen = Geom:new{ x = 0, y = 0, w = inner, h = body_h } }
-                pcall(self.html.setContent, self.html, body(group), style, S(16.5), false, false, from)
+                self.html.dimen.h = body_h
             end
         else
             body_h = most_body

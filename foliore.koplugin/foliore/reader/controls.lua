@@ -42,13 +42,22 @@ function Controls:init()
     self.bottom = Geom:new{ x = 0, y = h - S(BOTTOM), w = w, h = S(BOTTOM) }
     -- The slider's ends (the knob's centre at either end) and its row.
     self.track = { x0 = S(122), x1 = w - S(116), y = h - S(34) }
+    self.slider_region = Geom:new{
+        x = self.track.x0 - S(14),
+        y = self.track.y - S(14),
+        w = self.track.x1 - self.track.x0 + S(28),
+        h = S(28),
+    }
     if Device:isTouchDevice() then
         self.ges_events = {
             TapControls = { GestureRange:new{ ges = "tap", range = self.dimen } },
             PanControls = { GestureRange:new{ ges = "pan", range = self.dimen } },
             PanReleaseControls = { GestureRange:new{ ges = "pan_release", range = self.dimen } },
-            SwipeControls = { GestureRange:new{ ges = "swipe", range = self.dimen } },
+            -- A finger that rests on the knob before sliding holds, then pans.
             HoldControls = { GestureRange:new{ ges = "hold", range = self.dimen } },
+            HoldPanControls = { GestureRange:new{ ges = "hold_pan", range = self.dimen } },
+            HoldReleaseControls = { GestureRange:new{ ges = "hold_release", range = self.dimen } },
+            SwipeControls = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         }
     end
 end
@@ -63,7 +72,7 @@ end
 function Controls:paint(bb)
     local p = Theme.palette()
     local w, h = self.dimen.w, self.dimen.h
-    local where = Footer.where(self.ui, self.locator)
+    local where = (self.dragging and self.where) or Footer.where(self.ui, self.locator)
     self.where = where
     local line = math.max(1, S(1.5))
 
@@ -136,17 +145,29 @@ function Controls:onSlider(pos)
     return pos.y >= t.y - S(26) and pos.y <= t.y + S(26) and pos.x >= t.x0 - S(20) and pos.x <= t.x1 + S(20)
 end
 
+--- Moves the knob along the slider while dragging, refreshing only the track.
+function Controls:drag(x)
+    local progression = self:progressionAt(x)
+    local t = self.track
+    local knob = t.x0 + math.floor((t.x1 - t.x0) * progression + 0.5)
+    self.dragging = progression
+    if not self.drag_knob or math.abs(knob - self.drag_knob) >= S(4) then
+        self.drag_knob = knob
+        UIManager:setDirty(self, "ui", self.slider_region)
+    end
+end
+
 --- Goes to the part of the chapter given (0 to 1).
 function Controls:seek(progression)
     local where = self.where or Footer.where(self.ui, self.locator)
     local first, last = where.first or 1, where.last or 1
     local page = first + math.floor((last - first) * progression + 0.5)
-    self.dragging = nil
+    self.dragging, self.drag_knob = nil, nil
     if page ~= where.page then
         self.ui.link:addCurrentLocationToStack()
         self.ui:handleEvent(Event:new("GotoPage", page))
     else
-        self:refreshBottom()
+        UIManager:setDirty(self, "ui", self.slider_region)
     end
 end
 
@@ -200,9 +221,8 @@ function Controls:onTapControls(_, ges)
 end
 
 function Controls:onPanControls(_, ges)
-    if self:onSlider(ges.start_pos) then
-        self.dragging = self:progressionAt(ges.pos.x)
-        self:refreshBottom()
+    if self.dragging or self:onSlider(ges.start_pos or ges.pos) then
+        self:drag(ges.pos.x)
     end
     return true
 end
@@ -234,8 +254,19 @@ function Controls:onSwipeControls(_, ges)
     return true
 end
 
-function Controls:onHoldControls()
+function Controls:onHoldControls(_, ges)
+    if ges and ges.pos and self:onSlider(ges.pos) then
+        self:drag(ges.pos.x)
+    end
     return true
+end
+
+function Controls:onHoldPanControls(_, ges)
+    return self:onPanControls(_, ges)
+end
+
+function Controls:onHoldReleaseControls(_, ges)
+    return self:onPanReleaseControls(_, ges)
 end
 
 --- The book moved (a page, the type): the bars say where it is now.
@@ -244,8 +275,7 @@ function Controls:update()
 end
 
 function Controls:show()
-    UIManager:show(self, "ui")
-    UIManager:setDirty(self, "ui", self.top)
+    UIManager:show(self, "ui", self.top)
     UIManager:setDirty(self, "ui", self.bottom)
     return self
 end

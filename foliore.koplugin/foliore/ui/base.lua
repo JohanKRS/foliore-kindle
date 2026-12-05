@@ -104,8 +104,9 @@ function Base:isTap(ges)
         local dx, dy = pos.x - down.x, pos.y - down.y
         if math.abs(dy) >= S(SLOP) and math.abs(dy) >= math.abs(dx) then
             -- As a swipe moves it (but no pull at the top: a slid tap shouldn't sync).
-            self:scrollBy(self:fingerStep(-dy, true))
-            self.scrolled_at = ges.time
+            if self:scrollBy(self:fingerStep(-dy, true)) then
+                self.scrolled_at = ges.time
+            end
             return false
         elseif math.abs(dx) >= S(SLOP) then
             return false
@@ -144,21 +145,30 @@ function Base:refresh(mode, region)
     UIManager:setDirty(self, mode or "ui", region)
 end
 
---- Moves what scrolls by dy pixels (down the content when positive).
+--- Moves what scrolls by dy pixels (down the content when positive). Returns whether it moved.
 function Base:scrollBy(dy)
     local s = self.scroll
     if not s then
-        return
+        return false
     end
     local max = math.max(0, s.content - s.height)
     local offset = math.max(0, math.min(max, self.offset + dy))
     if offset ~= self.offset then
+        local dir = offset > self.offset and 1 or -1
         self.offset = offset
-        self:onScrolled()
+        self:onScrolled(dir)
         self.scrolls = (self.scrolls or 0) + 1
-        local mode = self.scrolls % Refresh.FLASH_EVERY == 0 and Refresh.FLASH or Refresh.SCROLL
+        -- UIManager already promotes every FULL_REFRESH_COUNT "partial" refresh to a flash;
+        -- only flash manually here when Refresh.SCROLL is not auto-promoted, avoiding back-to-back flashes.
+        local mode = Refresh.SCROLL
+        local auto_flash = mode == "partial" and (UIManager.FULL_REFRESH_COUNT or 0) > 0
+        if not auto_flash and self.scrolls % Refresh.FLASH_EVERY == 0 then
+            mode = Refresh.FLASH
+        end
         self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
+        return true
     end
+    return false
 end
 
 function Base:onScrolled() end
@@ -189,20 +199,23 @@ function Base:onFolioreSwipe(_, ges)
         return true
     end
     self.pan_from = nil
-    self.scrolled_at = ges.time
     local travel = ges.end_pos and (ges.pos.y - ges.end_pos.y) or ges.distance or 0
     local direction = ges.direction
+    local moved = false
     if direction == "north" or direction == "northeast" or direction == "northwest" then
-        self:scrollBy(self:fingerStep(math.abs(travel), true))
+        moved = self:scrollBy(self:fingerStep(math.abs(travel), true))
     elseif direction == "south" or direction == "southeast" or direction == "southwest" then
         if self.offset == 0 and self.onPullDown then
             -- Pulled down at the top: the screen's refresh (the library syncs).
             self:onPullDown()
         else
-            self:scrollBy(self:fingerStep(-math.abs(travel), true))
+            moved = self:scrollBy(self:fingerStep(-math.abs(travel), true))
         end
     elseif self.onSideSwipe then
         self:onSideSwipe(direction)
+    end
+    if moved then
+        self.scrolled_at = ges.time
     end
     return true
 end
@@ -227,8 +240,9 @@ function Base:onFoliorePanRelease(_, ges)
     end
     self.touch = nil
     if self.pan_from then
-        self:scrollBy(self:fingerStep(self.pan_from - ges.pos.y, false))
-        self.scrolled_at = ges.time
+        if self:scrollBy(self:fingerStep(self.pan_from - ges.pos.y, false)) then
+            self.scrolled_at = ges.time
+        end
         self.pan_from = nil
     end
     return true
@@ -241,8 +255,9 @@ end
 function Base:onFolioreHoldRelease(_, ges)
     self.touch = nil
     if self.pan_from then
-        self:scrollBy(self:fingerStep(self.pan_from - ges.pos.y, false))
-        self.scrolled_at = ges.time
+        if self:scrollBy(self:fingerStep(self.pan_from - ges.pos.y, false)) then
+            self.scrolled_at = ges.time
+        end
         self.pan_from = nil
     end
     return true
@@ -263,10 +278,15 @@ function Base:onFolioreScrollUp()
 end
 
 function Base:show(mode)
-    UIManager:show(self, mode or Refresh.SCREEN)
+    mode = mode or Refresh.SCREEN
+    if mode == Refresh.SCREEN or mode == "full" or mode == "flashui" then
+        UIManager.refresh_count = 0
+    end
+    UIManager:show(self, mode)
 end
 
 function Base:close()
+    UIManager.refresh_count = 0
     UIManager:close(self, Refresh.SCREEN)
 end
 

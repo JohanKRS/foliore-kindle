@@ -156,7 +156,7 @@ function Reading:report(send)
     if not body.locator and not body.seconds then
         return
     end
-    self:remember(body)
+    self:remember(body, true)
     Store.enqueueReading(body)
     if send then
         Sync.flush()
@@ -164,7 +164,7 @@ function Reading:report(send)
 end
 
 --- What the server will make of the report, on the device's copy at once (the library shows it).
-function Reading:remember(body)
+function Reading:remember(body, no_save)
     local book = Store.book(self.id)
     if not book then
         return
@@ -186,7 +186,9 @@ function Reading:remember(body)
         reading.abandonedAt = nil
     end
     book.reading = reading
-    Store.save()
+    if not no_save then
+        Store.save()
+    end
 end
 
 --- Asks the server for a newer place (the device woke, the Wi-Fi came back).

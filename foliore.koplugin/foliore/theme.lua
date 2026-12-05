@@ -7,6 +7,7 @@ Sizes are written in the mockups' units, a screen 632 wide (the Colorsoft's
 proportions on any Kindle. On a colour screen (Kindle Colorsoft) the brass and
 moss of the web are used; on other Kindles, black and greys.
 ]]
+local bit = require("bit")
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Font = require("ui/font")
@@ -18,14 +19,17 @@ local lfs = require("libs/libkoreader-lfs")
 local util = require("util")
 local Screen = Device.screen
 
+local band, floor, min, max, sqrt = bit.band, math.floor, math.min, math.max, math.sqrt
+
 local Theme = {}
 
 local BASE_WIDTH = 632
+local BASE_INV = 1 / BASE_WIDTH
 
 --- A length from the mockups, in this screen's pixels.
 function Theme.S(px)
-    local width = math.min(Screen:getWidth(), Screen:getHeight())
-    return math.floor(px * width / BASE_WIDTH + 0.5)
+    local width = min(Screen:getWidth(), Screen:getHeight())
+    return floor(px * width * BASE_INV + 0.5)
 end
 local S = Theme.S
 
@@ -80,13 +84,14 @@ spark is the ✦ on a pill in the ink's colour (the web's gold on its dark pill)
 function Theme.palette()
     local dark = reading and readingDark() or (not reading and Theme.dark())
     local inverted = reading and Screen.night_mode
-    local base = (Theme.color() and "color" or "gray") .. (dark and "-dark" or "")
-    local key = base .. (inverted and "-inverted" or "")
-    if palettes[key] then
-        return palettes[key]
+    local color = Theme.color()
+    local key = (color and 4 or 0) + (dark and 2 or 0) + (inverted and 1 or 0)
+    local cached = palettes[key]
+    if cached then
+        return cached
     end
     local hex
-    if base == "color" then
+    if color and not dark then
         hex = {
             bg = "#ffffff", ink = "#24231f", muted = "#6e6860", line = "#d8cfc1", soft = "#ddd3c4",
             brass = "#a87335", brass_ink = "#684216", moss = "#405a4a", abandoned = "#a8583d", spark = "#e7c467",
@@ -94,7 +99,7 @@ function Theme.palette()
             tint = "#f3e6cf", track = "#cccccc", on_bg = "#f3e6cf", on_border = "#a87335", on_ink = "#684216",
             faint = "#e3e3e3", heat0 = "#eee7dc", heat1 = "#e6cfa6", heat2 = "#d2a865", heat3 = "#b9843f", heat4 = "#8f5b1f",
         }
-    elseif base == "color-dark" then
+    elseif color and dark then
         hex = {
             bg = "#000000", ink = "#f0e7d8", muted = "#c1b7a7", line = "#3a352e", soft = "#2a2620",
             brass = "#d39b57", brass_ink = "#e2ab68", moss = "#89a18e", abandoned = "#e09a80", spark = "#a87335",
@@ -102,7 +107,7 @@ function Theme.palette()
             tint = "#3a2a16", track = "#4a4339", on_bg = "#3a2a16", on_border = "#d39b57", on_ink = "#e2ab68",
             faint = "#2a2620", heat0 = "#1d1a15", heat1 = "#3d2e1a", heat2 = "#6b4c26", heat3 = "#a5733a", heat4 = "#d39b57",
         }
-    elseif base == "gray" then
+    elseif not dark then
         hex = {
             bg = "#ffffff", ink = "#000000", muted = "#555555", line = "#bbbbbb", soft = "#cccccc",
             brass = "#000000", brass_ink = "#000000", moss = "#444444", abandoned = "#555555", spark = "#ffffff",
@@ -126,7 +131,7 @@ function Theme.palette()
     end
     local palette = { hex = hex, dark = dark }
     for role, value in pairs(hex) do
-        if base:match("^gray") then
+        if not color then
             palette[role] = gray(tonumber(value:sub(2, 3), 16))
         else
             palette[role] = rgb(value)
@@ -170,6 +175,7 @@ sizes drawn) and a weight, each face a step heavier.
 ]]
 Theme.TEXT_SIZES = { { "normal", 1 }, { "large", 1.15 }, { "larger", 1.3 }, { "largest", 1.5 } }
 Theme.TEXT_WEIGHTS = { "normal", "medium", "strong" }
+local TEXT_SCALE = { normal = 1, large = 1.15, larger = 1.3, largest = 1.5 }
 local WEIGHTED = {
     normal = { title = Theme.SERIF_BOLD, serif = Theme.SERIF, body = Theme.SANS, bold = Theme.SANS_BOLD },
     medium = { title = Theme.SERIF_BOLDER, serif = Theme.SERIF_BOLD, body = Theme.SANS_MEDIUM, bold = Theme.SANS_BOLD },
@@ -177,13 +183,7 @@ local WEIGHTED = {
 }
 
 function Theme.textScale()
-    local chosen = Settings.get("text_size")
-    for _, size in ipairs(Theme.TEXT_SIZES) do
-        if size[1] == chosen then
-            return size[2]
-        end
-    end
-    return 1
+    return TEXT_SCALE[Settings.get("text_size")] or 1
 end
 
 function Theme.textWeight()
@@ -256,22 +256,51 @@ local function liningGlyphs(file)
     return lining_glyphs[file]
 end
 
+local lining_faces = setmetatable({}, { __mode = "k" })
+
 --[[--
 A face whose glyphs are px tall in the mockups' units. lining: its figures
 lining (as tall as capitals) rather than old-style, where the font has them.
 ]]
 function Theme.face(name, px, lining)
     -- Font:getFace scales by Screen:scaleBySize (the screen's shorter side over 600).
-    local size = px * 600 / BASE_WIDTH
+    local size = px * 600 * BASE_INV
     local face = Font:getFace(name, size) or Font:getFace(Theme.SANS, size)
     local digits = lining and FONT_FILES[name] and liningGlyphs(FONT_FILES[name])
     if digits then
-        return setmetatable({ lining = digits }, { __index = face })
+        local wrapped = lining_faces[face]
+        if not wrapped then
+            wrapped = setmetatable({ lining = digits }, { __index = face })
+            lining_faces[face] = wrapped
+        end
+        return wrapped
     end
     return face
 end
 
 local lining_cache = setmetatable({}, { __mode = "k" })
+local glyph_cache = setmetatable({}, { __mode = "k" })
+local glyph_cache_bold = setmetatable({}, { __mode = "k" })
+local kern_cache = setmetatable({}, { __mode = "k" })
+local ascent_cache = setmetatable({}, { __mode = "k" })
+
+local function regularGlyph(face, code, bold)
+    local ftsize = face.ftsize
+    local store = (bold and not face.is_real_bold) and glyph_cache_bold or glyph_cache
+    local cache = store[ftsize]
+    if not cache then
+        cache = setmetatable({}, { __mode = "v" })
+        store[ftsize] = cache
+    end
+    local glyph = cache[code]
+    if not glyph then
+        glyph = RenderText:getGlyph(face, code, bold)
+        if glyph then
+            cache[code] = glyph
+        end
+    end
+    return glyph
+end
 
 --- A glyph of a face: its lining figure for a digit, where the face has them.
 local function glyphOf(face, code, bold)
@@ -286,12 +315,34 @@ local function glyphOf(face, code, bold)
         local glyph = cache[code]
         if not glyph then
             local ok, rendered = pcall(ftsize.renderGlyphByIndex, ftsize, digits[code - 48])
-            glyph = ok and rendered or RenderText:getGlyph(face, code, bold)
+            glyph = ok and rendered or regularGlyph(face, code, bold)
             cache[code] = glyph
         end
         return glyph, true
     end
-    return RenderText:getGlyph(face, code, bold), false
+    return regularGlyph(face, code, bold), false
+end
+
+local function kernOf(ftsize, prev, code)
+    if prev < 0x300 and code < 0x300 then
+        local cache = kern_cache[ftsize]
+        if not cache then
+            cache = {}
+            kern_cache[ftsize] = cache
+        end
+        local row = cache[prev]
+        if not row then
+            row = {}
+            cache[prev] = row
+        end
+        local k = row[code]
+        if k == nil then
+            k = ftsize:getKerning(prev, code)
+            row[code] = k
+        end
+        return k
+    end
+    return ftsize:getKerning(prev, code)
 end
 
 --[[--
@@ -394,50 +445,76 @@ function Theme.circleMask(bb, x, y, size, color)
     end
 end
 
-local codepoints
+--- Decodes the next UTF-8 codepoint starting at byte i (1-based) in text of length n.
+local function nextCodepoint(text, i, n)
+    local c = text:byte(i)
+    if c < 0x80 then
+        return c, i + 1
+    elseif c < 0xE0 and i + 1 <= n then
+        return band(c, 0x1F) * 64 + band(text:byte(i + 1), 0x3F), i + 2
+    elseif c < 0xF0 and i + 2 <= n then
+        return band(c, 0x0F) * 4096 + band(text:byte(i + 1), 0x3F) * 64 + band(text:byte(i + 2), 0x3F), i + 3
+    elseif i + 3 <= n then
+        return band(c, 0x07) * 262144 + band(text:byte(i + 1), 0x3F) * 4096
+            + band(text:byte(i + 2), 0x3F) * 64 + band(text:byte(i + 3), 0x3F), i + 4
+    end
+    return c, i + 1
+end
 
 --- The width of text in a face.
 function Theme.textWidth(text, face, bold)
-    if rawget(face, "lining") and text:find("%d") then
-        local width, prev = 0, 0
-        for _, code in ipairs(codepoints(text)) do
-            local glyph, figure = glyphOf(face, code, bold)
+    if not text or text == "" then
+        return 0
+    end
+    local ftsize = face.ftsize
+    local width, prev = 0, 0
+    local i, n = 1, #text
+    while i <= n do
+        local code
+        code, i = nextCodepoint(text, i, n)
+        local glyph, figure = glyphOf(face, code, bold)
+        if glyph then
             if prev ~= 0 and not figure then
-                width = width + face.ftsize:getKerning(prev, code)
+                width = width + kernOf(ftsize, prev, code)
             end
             width = width + glyph.ax
             prev = figure and 0 or code
         end
-        return width
     end
-    return RenderText:sizeUtf8Text(0, math.huge, face, text, true, bold).x
+    return width
 end
+
+local ELLIPSIS_CODE = 0x2026
 
 --- Text cut to max_width with an ellipsis.
 function Theme.fit(text, face, max_width, bold)
-    if Theme.textWidth(text, face, bold) <= max_width then
-        return text
+    if not text or text == "" then
+        return ""
     end
-    return RenderText:truncateTextByWidth(text, face, max_width, true, bold)
-end
-
-function codepoints(text)
-    local codes = {}
-    for char in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        local c, n = char:byte(1), #char
-        local code
-        if n == 1 then
-            code = c
-        elseif n == 2 then
-            code = (c % 32) * 64 + (char:byte(2) % 64)
-        elseif n == 3 then
-            code = (c % 16) * 4096 + (char:byte(2) % 64) * 64 + (char:byte(3) % 64)
-        else
-            code = (c % 8) * 262144 + (char:byte(2) % 64) * 4096 + (char:byte(3) % 64) * 64 + (char:byte(4) % 64)
+    local ftsize = face.ftsize
+    local eg = glyphOf(face, ELLIPSIS_CODE, bold)
+    local limit = max_width - (eg and eg.ax or 0)
+    local pen_x, prev = 0, 0
+    local fit_end = 0
+    local i, n = 1, #text
+    while i <= n do
+        local code, next_i = nextCodepoint(text, i, n)
+        local glyph, figure = glyphOf(face, code, bold)
+        if glyph then
+            if prev ~= 0 and not figure then
+                pen_x = pen_x + kernOf(ftsize, prev, code)
+            end
+            pen_x = pen_x + glyph.ax
+            if pen_x <= limit then
+                fit_end = next_i - 1
+            elseif pen_x > max_width then
+                return text:sub(1, fit_end) .. "…"
+            end
+            prev = figure and 0 or code
         end
-        codes[#codes + 1] = code
+        i = next_i
     end
-    return codes
+    return text
 end
 
 --[[--
@@ -458,32 +535,46 @@ function Theme.text(bb, x, y, text, face, color, max_width, bold)
     if not rgb_color and not Blitbuffer.isColor8(color) then
         color = color:getColor8()
     end
+    local ftsize = face.ftsize
     local pen_x, prev = 0, 0
-    for _, code in ipairs(codepoints(text)) do
+    local i, n = 1, #text
+    while i <= n do
+        local code
+        code, i = nextCodepoint(text, i, n)
         local glyph, figure = glyphOf(face, code, bold)
-        if prev ~= 0 and not figure then
-            pen_x = pen_x + face.ftsize:getKerning(prev, code)
+        if glyph then
+            if prev ~= 0 and not figure then
+                pen_x = pen_x + kernOf(ftsize, prev, code)
+            end
+            local gbb = glyph.bb
+            if rgb_color then
+                bb:colorblitFromRGB32(gbb, x + pen_x + glyph.l, baseline - glyph.t, 0, 0, gbb:getWidth(), gbb:getHeight(), color)
+            else
+                bb:colorblitFrom(gbb, x + pen_x + glyph.l, baseline - glyph.t, 0, 0, gbb:getWidth(), gbb:getHeight(), color)
+            end
+            pen_x = pen_x + glyph.ax
+            prev = figure and 0 or code
         end
-        if rgb_color then
-            bb:colorblitFromRGB32(glyph.bb, x + pen_x + glyph.l, baseline - glyph.t, 0, 0, glyph.bb:getWidth(), glyph.bb:getHeight(), color)
-        else
-            bb:colorblitFrom(glyph.bb, x + pen_x + glyph.l, baseline - glyph.t, 0, 0, glyph.bb:getWidth(), glyph.bb:getHeight(), color)
-        end
-        pen_x = pen_x + glyph.ax
-        prev = figure and 0 or code
     end
     return pen_x
 end
 
 --- From the top of a face's line box to its baseline, in pixels.
 function Theme.ascent(face)
-    local _, ascender = face.ftsize:getHeightAndAscender()
-    return math.floor(ascender + 0.5)
+    local ftsize = face.ftsize
+    local cached = ascent_cache[ftsize]
+    if cached then
+        return cached
+    end
+    local _, ascender = ftsize:getHeightAndAscender()
+    cached = floor(ascender + 0.5)
+    ascent_cache[ftsize] = cached
+    return cached
 end
 
 --- The height of a line of a face (its line box).
 function Theme.lineHeight(face, factor)
-    return math.floor(face.size * (factor or 1.3) + 0.5)
+    return floor(face.size * (factor or 1.3) + 0.5)
 end
 
 --[[--
@@ -492,14 +583,22 @@ last line of one short word takes the word before it along, so no paragraph
 ends on a word alone. max_lines cuts the rest with an ellipsis.
 ]]
 function Theme.wrap(text, face, width, max_lines, bold)
-    local lines = {}
     local words = {}
     for word in text:gmatch("%S+") do
         words[#words + 1] = word
     end
+    local count = #words
+    if count == 0 then
+        return {}
+    end
+    if count == 1 then
+        return words
+    end
+    local lines = {}
     local space = Theme.textWidth(" ", face, bold)
     local line, line_width = nil, 0
-    for _, word in ipairs(words) do
+    for idx = 1, count do
+        local word = words[idx]
         local w = Theme.textWidth(word, face, bold)
         if not line then
             line, line_width = word, w
@@ -507,6 +606,14 @@ function Theme.wrap(text, face, width, max_lines, bold)
             line, line_width = line .. " " .. word, line_width + space + w
         else
             lines[#lines + 1] = line
+            if max_lines and #lines == max_lines then
+                local rest = line .. " " .. table.concat(words, " ", idx)
+                lines[max_lines] = Theme.fit(rest, face, width, bold)
+                if lines[max_lines] == rest then
+                    lines[max_lines] = rest .. "…"
+                end
+                return lines
+            end
             line, line_width = word, w
         end
     end
@@ -520,16 +627,6 @@ function Theme.wrap(text, face, width, max_lines, bold)
         if before and before:find(" ") and Theme.textWidth(moved .. " " .. lines[n], face, bold) <= width then
             lines[n - 1] = before
             lines[n] = moved .. " " .. lines[n]
-        end
-    end
-    if max_lines and #lines > max_lines then
-        local rest = table.concat(lines, " ", max_lines)
-        for i = #lines, max_lines + 1, -1 do
-            lines[i] = nil
-        end
-        lines[max_lines] = Theme.fit(rest, face, width, bold)
-        if lines[max_lines] == rest then
-            lines[max_lines] = rest .. "…"
         end
     end
     return lines
@@ -641,18 +738,23 @@ local shape_cache = {}
 --[[--
 A drawing given as SVG (a shape the screens draw with curves, as the web
 does), w by h pixels: a blitbuffer with its alpha, kept for the next paints.
-key: names the drawing (with its colours and size) in the cache.
+key: names the drawing (with its colours and size) in the cache. svg: the SVG
+string, or a function that returns it (called only on a cache miss).
 ]]
 function Theme.svg(key, svg, w, h)
     local name = key .. "-" .. w .. "x" .. h
-    if shape_cache[name] then
-        return shape_cache[name]
+    local cached = shape_cache[name]
+    if cached then
+        return cached
     end
     local dir = Paths.cache("shapes")
     if lfs.attributes(dir, "mode") ~= "directory" then
         util.makePath(dir)
     end
     local file = dir .. "/" .. name:gsub("[^%w%-]", "_") .. ".svg"
+    if type(svg) == "function" then
+        svg = svg()
+    end
     util.writeToFile(svg, file)
     local ok, bb = pcall(RenderImage.renderSVGImageFile, RenderImage, file, w, h)
     if not ok or not bb then

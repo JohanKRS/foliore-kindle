@@ -141,6 +141,7 @@ function Stats:compute()
     if not self.year or not years[self.year] then
         self.year = list[#list]
     end
+    self.current_book = require("foliore/ui/library").current()
     self:layout()
 end
 
@@ -185,12 +186,13 @@ end
 --- A book's cover filling the box (cut to its middle, as object-fit: cover), with round corners.
 local function coverBox(bb, book, x, y, w, h, radius)
     local p = Theme.palette()
-    local ratio = Covers.ratio(book.id, false)
+    local tw, th, ratio = Covers.dimensions(book.id, false)
     local iw, ih = w, math.floor(w * ratio + 0.5)
     if ih < h then
         iw, ih = math.floor(h / ratio + 0.5), h
     end
-    local full = w > S(120)
+    -- Only decode the full-resolution cover when the thumbnail is smaller than the target box.
+    local full = w > S(120) and not (tw and th and tw >= iw and th >= ih)
     local image = (full and Covers.get(book.id, iw, ih, true)) or Covers.get(book.id, iw, ih, false)
     if image then
         bb:blitFrom(image, x, y, math.floor((image:getWidth() - w) / 2), math.floor((image:getHeight() - h) / 2), w, h)
@@ -621,7 +623,7 @@ function Stats:rhythm()
     local weekday = os.date("*t", math.floor(today / 1000)).wday - 1
     local back = (weekday - first + 7) % 7
     local start = StatsModel.shiftDay(today, -(back + (weeks - 1) * 7))
-    local cells = {}
+    local cells, month_labels = {}, {}
     for w = 0, weeks - 1 do
         for d = 0, 6 do
             local at = StatsModel.shiftDay(start, w * 7 + d)
@@ -636,17 +638,11 @@ function Stats:rhythm()
                     level = 1
                 end
                 cells[#cells + 1] = { w = w, d = d, level = level, at = at }
-            end
-        end
-    end
-    local month_labels = {}
-    for w = 0, weeks - 2 do
-        for d = 0, 6 do
-            local at = StatsModel.shiftDay(start, w * 7 + d)
-            if at <= today then
-                local t = os.date("*t", math.floor(at / 1000))
-                if t.day == 1 then
-                    month_labels[#month_labels + 1] = { w = w, text = formats.months_short[t.month] }
+                if w <= weeks - 2 then
+                    local t = os.date("*t", math.floor(at / 1000))
+                    if t.day == 1 then
+                        month_labels[#month_labels + 1] = { w = w, text = formats.months_short[t.month] }
+                    end
                 end
             end
         end
@@ -1006,7 +1002,7 @@ function Stats:paint(bb)
     Theme.text(bb, S(PAD), S(45), I18n.t("stats.title"), Theme.face(Theme.SERIF, 36, true), p.ink)
     Theme.rule(bb, S(Chrome.HEADER))
 
-    local current = require("foliore/ui/library").current()
+    local current = self.current_book
     Chrome.bottomBar(self, bb, {
         active = "account",
         book = current,

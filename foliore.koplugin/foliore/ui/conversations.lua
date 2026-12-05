@@ -38,22 +38,18 @@ function Conversations:setup()
 end
 
 --- When a conversation was last had (the server's seconds): the hour today, "Yesterday", or the day.
-local function when(seconds)
+local function when(seconds, today, yesterday, formats)
     if type(seconds) ~= "number" then
         return ""
     end
-    local t = math.floor(seconds)
-    local today = os.date("*t")
-    local day = os.date("*t", t)
+    local day = os.date("*t", math.floor(seconds))
     if day.year == today.year and day.yday == today.yday then
         return string.format("%02d:%02d", day.hour, day.min)
     end
-    local yesterday = os.date("*t", os.time() - 86400)
     if day.year == yesterday.year and day.yday == yesterday.yday then
         return I18n.t("chat.yesterday")
     end
-    local f = I18n.formats()
-    return day.day .. " " .. (f.months_short[day.month] or "")
+    return day.day .. " " .. (formats.months_short[day.month] or "")
 end
 
 function Conversations:paint(bb)
@@ -69,6 +65,10 @@ function Conversations:paint(bb)
     local title = Theme.reading("bold", 16)
     local small = Theme.reading("body", 13)
     local x0, x1 = S(PAD), w - S(PAD)
+    local now = os.time()
+    local today = os.date("*t", now)
+    local yesterday = os.date("*t", now - 86400)
+    local formats = I18n.formats()
     local view = bb:viewport(0, top, w, height)
     for i, conversation in ipairs(self.list) do
         local y = S(8) + (i - 1) * row - self.offset
@@ -84,7 +84,7 @@ function Conversations:paint(bb)
                 end
             end
             local tx = x0 + S(48) + S(18)
-            local date = when(conversation.updatedAt)
+            local date = when(conversation.updatedAt, today, yesterday, formats)
             local dw = Theme.textWidth(date, small)
             Theme.text(view, x1 - dw, mid - S(14 * k), date, small, p.muted)
             Theme.text(view, tx, mid - S(14 * k), AiMenu.label(conversation), small, p.muted, x1 - dw - S(16) - tx)

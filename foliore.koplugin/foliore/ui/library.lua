@@ -132,24 +132,30 @@ function Library:setup()
     end
 end
 
---- The rows of the grid, each with where the list stands to show it at the top.
-function Library:rows()
-    local rows, seen = {}, {}
-    for _, card in ipairs(self.cards) do
-        if not seen[card.y] then
-            seen[card.y] = true
-            rows[#rows + 1] = {
-                at = #rows == 0 and 0 or card.y - S(17),
-                bottom = card.y + card.slot + S(7) + card.text_h,
-            }
+--- Index of the first row whose bottom >= y (or #rows + 1).
+local function firstRowAt(rows, y)
+    local lo, hi = 1, #rows
+    while lo <= hi do
+        local mid = math.floor((lo + hi) / 2)
+        if rows[mid].bottom < y then
+            lo = mid + 1
+        else
+            hi = mid - 1
         end
     end
-    return rows
+    return lo
+end
+
+--- The rows of the grid, each with where the list stands to show it at the top.
+function Library:rows()
+    return self.row_list or {}
 end
 
 --- Where a page down from offset goes: the first row that did not fit whole comes to the top.
 local function pageDown(rows, offset, height)
-    for _, row in ipairs(rows) do
+    local start = firstRowAt(rows, offset + height)
+    for i = start, #rows do
+        local row = rows[i]
         if row.bottom > offset + height and row.at > offset then
             return row.at
         end
@@ -167,7 +173,9 @@ function Library:pageStep(dir)
     if dir > 0 then
         target = pageDown(rows, self.offset, height)
     else
-        for _, row in ipairs(rows) do
+        local start = math.max(1, firstRowAt(rows, math.max(0, self.offset - height)) - 1)
+        for i = start, #rows do
+            local row = rows[i]
             if row.at >= self.offset then
                 break
             end
@@ -224,11 +232,23 @@ function Library:barOffset(y)
     if want >= t.max - S(8) then
         return t.max
     end
-    local best = 0
-    for _, row in ipairs(self:rows()) do
-        if math.abs(row.at - want) < math.abs(best - want) then
-            best = row.at
+    local rows = self:rows()
+    local n = #rows
+    if n == 0 then
+        return 0
+    end
+    local lo, hi = 1, n
+    while lo < hi do
+        local mid = math.floor((lo + hi) / 2)
+        if rows[mid].at < want then
+            lo = mid + 1
+        else
+            hi = mid
         end
+    end
+    local best = rows[lo].at
+    if lo > 1 and math.abs(rows[lo - 1].at - want) <= math.abs(best - want) then
+        best = rows[lo - 1].at
     end
     return math.min(best, t.max)
 end
@@ -252,8 +272,11 @@ end
 
 --- The finger moves on the bar: only the thumb follows it, the covers wait for the finger to lift.
 function Library:dragBar(y)
-    self.bar_preview = self:barOffset(y)
-    self:refresh("ui", self:barRegion())
+    local next_preview = self:barOffset(y)
+    if next_preview ~= self.bar_preview then
+        self.bar_preview = next_preview
+        self:refresh("ui", self:barRegion())
+    end
     return true
 end
 
@@ -326,39 +349,90 @@ function Library:onFolioreTap(arg, ges)
     return Base.onFolioreTap(self, arg, ges)
 end
 
---- After a scroll, the covers of the page below and of half a page above are decoded while nothing happens.
-function Library:prefetch()
+--- After a scroll, the covers of the adjacent pages are decoded in scroll direction while nothing happens.
+function Library:prefetch(dir)
     self.prefetching = (self.prefetching or 0) + 1
     local generation = self.prefetching
     local s = self.scroll
-    if not s or not self.cards then
+    local rows = self:rows()
+    if not s or #rows == 0 then
         return
     end
-    local from, to = self.offset - math.floor(s.height / 2), self.offset + 2 * s.height
+    local cards = self.cards
     local queue = {}
-    for _, card in ipairs(self.cards) do
-        if card.y + card.slot >= from and card.y <= to then
-            queue[#queue + 1] = card
+    local function pushBook(book, w)
+        if not book or not Store.have(book.id).cover then
+            return
         end
+        local h = math.floor(w * Covers.ratio(book.id, false) + 0.5)
+        if not Covers.has(book.id, w, h, false) then
+            queue[#queue + 1] = { id = book.id, w = w, h = h }
+        end
+    end
+    local function addRow(row)
+        for idx = row.first, row.last do
+            local card = cards[idx]
+            pushBook(card.book, card.w)
+            if card.stack then
+                local books = card.stack.books
+                pushBook(books[2], card.w)
+                pushBook(books[3], card.w)
+            end
+        end
+    end
+    local function collectRange(from, to, reverse)
+        local a = firstRowAt(rows, from)
+        if reverse then
+            local b = a
+            while b <= #rows and rows[b].top <= to do
+                b = b + 1
+            end
+            for i = b - 1, a, -1 do
+                addRow(rows[i])
+            end
+        else
+            for i = a, #rows do
+                if rows[i].top > to then
+                    break
+                end
+                addRow(rows[i])
+            end
+        end
+    end
+    local view_top, view_bottom = self.offset, self.offset + s.height
+    if dir and dir < 0 then
+        collectRange(view_top - s.height, view_top, true)
+        collectRange(view_bottom, view_bottom + s.height, false)
+    else
+        collectRange(view_bottom, view_bottom + s.height, false)
+        collectRange(view_top - s.height, view_top, true)
+    end
+    if #queue == 0 then
+        return
     end
     local index = 0
     local function next()
         if self.prefetching ~= generation then
             return
         end
-        index = index + 1
-        local card = queue[index]
-        if not card then
-            return
+        while true do
+            index = index + 1
+            local item = queue[index]
+            if not item then
+                return
+            end
+            if not Covers.has(item.id, item.w, item.h, false) then
+                Covers.get(item.id, item.w, item.h, false)
+                UIManager:scheduleIn(0.015, next)
+                return
+            end
         end
-        Covers.get(card.book.id, card.w, math.floor(card.w * Covers.ratio(card.book.id, false) + 0.5), false)
-        UIManager:scheduleIn(0.02, next)
     end
-    UIManager:scheduleIn(0.6, next)
+    UIManager:scheduleIn(0.05, next)
 end
 
-function Library:onScrolled()
-    self:prefetch()
+function Library:onScrolled(dir)
+    self:prefetch(dir)
 end
 
 --- Settings › Text changed: the cards' lines take another room.
@@ -367,6 +441,7 @@ function Library:onFolioreTextChanged()
 end
 
 function Library:onCloseWidget()
+    self.closed = true
     self.prefetching = (self.prefetching or 0) + 1
     if self.unlisten then
         self.unlisten()
@@ -459,10 +534,20 @@ function Library:layout()
     local small_line = math.floor(f.author.size * 1.25 + 0.5)
     self.lines = { title = title_line, small = small_line }
     self.filters = self:filterLine()
+    self.current_book = Library.current()
+
+    local wrap_key = (o.size or "medium") .. "|" .. Theme.textScale() .. "|" .. Theme.textWeight()
+    if self.wrap_key ~= wrap_key then
+        self.wrap_key = wrap_key
+        self.wrap_cache = {}
+    end
+    local wrap_cache = self.wrap_cache
 
     local cards = {}
+    local rows = {}
     local y = S(17) + (self.status and S(30) or 0) + (self.filters and S(30) or 0)
     local row = {}
+    local row_first = 1
     local function closeRow()
         if #row == 0 then
             return
@@ -476,8 +561,17 @@ function Library:layout()
             card.y = y
             card.slot = cover_h
         end
-        y = y + cover_h + S(7) + text_h + (text_h > 0 and S(14) or S(16))
+        local bottom = y + cover_h + S(7) + text_h
+        rows[#rows + 1] = {
+            top = y,
+            at = #rows == 0 and 0 or y - S(17),
+            bottom = bottom,
+            first = row_first,
+            last = #cards,
+        }
+        y = bottom + (text_h > 0 and S(14) or S(16))
         row = {}
+        row_first = #cards + 1
     end
     local function height(book)
         return math.floor(width * Covers.ratio(book.id, false) + 0.5)
@@ -491,7 +585,8 @@ function Library:layout()
         local book = entry.book
         if book then
             card.book = book
-            card.cover_h = height(book)
+            card.front_h = height(book)
+            card.cover_h = card.front_h
             card.state = Library.state(book)
             if o.showSeries then
                 if self.of_series then
@@ -513,7 +608,8 @@ function Library:layout()
             local books = entry.series.books
             card.stack = entry.series
             card.book = books[1]
-            card.cover_h = height(books[1])
+            card.front_h = height(books[1])
+            card.cover_h = card.front_h
             for k = 2, math.min(3, #books) do
                 card.cover_h = math.max(card.cover_h, height(books[k]) + S(RISE))
             end
@@ -526,7 +622,18 @@ function Library:layout()
             card.series = o.showSeries and I18n.t("library.stackCount", { count = #books }) or nil
         end
         local name = card.stack and card.stack.name or book.title or ""
-        card.title = o.showTitle and Theme.wrap(name, f.title, width - (card.state ~= "unread" and mark or 0), 2) or {}
+        if o.showTitle then
+            local avail = width - (card.state ~= "unread" and mark or 0)
+            local cache_k = name .. "\0" .. avail
+            local wrapped = wrap_cache[cache_k]
+            if not wrapped then
+                wrapped = Theme.wrap(name, f.title, avail, 2)
+                wrap_cache[cache_k] = wrapped
+            end
+            card.title = wrapped
+        else
+            card.title = {}
+        end
         local has_small = card.author or card.rating
         card.text_h = #card.title * title_line + ((has_small or card.series) and #card.title > 0 and S(2) or 0)
             + (has_small and small_line or 0) + (card.series and ((has_small and S(1) or 0) + small_line) or 0)
@@ -535,17 +642,22 @@ function Library:layout()
     end
     closeRow()
     self.cards = cards
+    self.row_list = rows
     self.content = y + S(10)
 end
 
 --[[--
 A book behind a stack's first, tilted as on the web (around its foot's left
-corner, rising to the right; or the other way): column by column, each raised
-by its share of rise. bottom: where its foot is.
+corner, rising to the right; or the other way): grouped into horizontal spans
+of equal rise and clipped above the front cover's top edge. bottom: where its foot is.
 ]]
-function Library:paintBehind(bb, book, x, bottom, w, rise, to_right)
+function Library:paintBehind(bb, book, x, bottom, w, rise, to_right, front_y)
     local p = Theme.palette()
     local h = math.floor(w * Covers.ratio(book.id, false) + 0.5)
+    local top_max = bottom - h - rise
+    if front_y and top_max >= front_y then
+        return
+    end
     local image = Covers.get(book.id, w, h, false)
     local own
     if not image then
@@ -554,35 +666,52 @@ function Library:paintBehind(bb, book, x, bottom, w, rise, to_right)
         image = own
     end
     local line = math.max(1, S(1))
-    for col = 0, w - 1 do
+    local denom = math.max(1, w - 1)
+    local col = 0
+    while col < w do
         local t = to_right and col or (w - 1 - col)
-        local y = bottom - h - math.floor(rise * t / math.max(1, w - 1) + 0.5)
-        bb:blitFrom(image, x + col, y, col, 0, 1, h)
-        -- A thin edge keeps a dark cover behind from melting into a dark page.
-        Theme.rect(bb, x + col, y, 1, line, p.line)
+        local dy = math.floor(rise * t / denom + 0.5)
+        local start = col
+        col = col + 1
+        while col < w do
+            local t2 = to_right and col or (w - 1 - col)
+            if math.floor(rise * t2 / denom + 0.5) ~= dy then
+                break
+            end
+            col = col + 1
+        end
+        local y = bottom - h - dy
+        local vis_h = front_y and math.min(h, front_y - y) or h
+        if vis_h > 0 then
+            local sw = col - start
+            bb:blitFrom(image, x + start, y, start, 0, sw, vis_h)
+            -- A thin edge keeps a dark cover behind from melting into a dark page.
+            Theme.rect(bb, x + start, y, sw, math.min(line, vis_h), p.line)
+        end
     end
     -- And its far side, the one that rises.
-    Theme.rect(bb, to_right and x + w - line or x, bottom - h - rise, line, h, p.line)
+    local side_h = front_y and math.min(h, front_y - top_max) or h
+    if side_h > 0 then
+        Theme.rect(bb, to_right and x + w - line or x, top_max, line, side_h, p.line)
+    end
     if own then
         own:free()
     end
 end
 
-function Library:paintCard(bb, card, top)
-    local p = Theme.palette()
-    local f = faces(self.options.size)
+function Library:paintCard(bb, card, top, p, f, title_offset, small_offset)
     local book = card.book
     local y = top + card.y - self.offset
     local bottom = y + card.slot
-    local front_h = math.floor(card.w * Covers.ratio(book.id, false) + 0.5)
+    local front_h = card.front_h or math.floor(card.w * Covers.ratio(book.id, false) + 0.5)
     local cover_y = bottom - front_h
     if card.stack then
         -- The second book tilts to the right, the third to the left; the third is the lowest.
         local books = card.stack.books
         if books[3] then
-            self:paintBehind(bb, books[3], card.x, bottom, card.w, S(RISE), false)
+            self:paintBehind(bb, books[3], card.x, bottom, card.w, S(RISE), false, cover_y)
         end
-        self:paintBehind(bb, books[2], card.x, bottom, card.w, S(RISE), true)
+        self:paintBehind(bb, books[2], card.x, bottom, card.w, S(RISE), true, cover_y)
     end
     Covers.paint(bb, book, card.x, cover_y, card.w, front_h, false, S(4))
     local fraction = not card.stack and Library.progress(book)
@@ -601,8 +730,7 @@ function Library:paintCard(bb, card, top)
 
     local ty = y + card.slot + S(7)
     local title_line = self.lines.title
-    local ascent = Theme.ascent(f.title)
-    local base = ty + math.floor((title_line - f.title.size * 1.21) / 2 + ascent)
+    local base = ty + title_offset
     for i, line in ipairs(card.title) do
         local w = Theme.text(bb, card.x, base, line, f.title, p.ink)
         if i == #card.title and card.state ~= "unread" then
@@ -615,7 +743,7 @@ function Library:paintCard(bb, card, top)
     end
     ty = ty + #card.title * title_line + (#card.title > 0 and S(2) or 0)
     local small = self.lines.small
-    local sbase = ty + math.floor((small - f.author.size * 1.36) / 2 + Theme.ascent(f.author))
+    local sbase = ty + small_offset
     if card.author or card.rating then
         local room = card.w
         if card.rating then
@@ -649,49 +777,62 @@ function Library:paint(bb)
     if self.status then
         local face = Theme.face(Theme.SANS, 13.5)
         local ly = top + S(28) - self.offset
-        if self.retry then
-            -- "Not downloaded: Dom Casmurro · Try again", centred, Try again in brass.
-            local bold = Theme.face(Theme.SANS_BOLD, 13.5)
-            local again, sep = I18n.t("sync.retry"), "  ·  "
-            local sw, aw = Theme.textWidth(sep, face), Theme.textWidth(again, bold)
-            local room = w - S(36) - sw - aw
-            local tw = math.min(Theme.textWidth(self.status, face), room)
-            local x = math.floor((w - tw - sw - aw) / 2)
-            x = x + Theme.text(bb, x, ly, self.status, face, p.muted, room)
-            x = x + Theme.text(bb, x, ly, sep, face, p.muted)
-            Theme.text(bb, x, ly, again, bold, p.brass_ink)
-            if ly > top then
-                self:tap(x - S(10), ly - S(24), aw + S(20), S(36), function() Sync.start() end)
+        if ly > top - S(30) and ly < bottom + S(30) then
+            if self.retry then
+                -- "Not downloaded: Dom Casmurro · Try again", centred, Try again in brass.
+                local bold = Theme.face(Theme.SANS_BOLD, 13.5)
+                local again, sep = I18n.t("sync.retry"), "  ·  "
+                local sw, aw = Theme.textWidth(sep, face), Theme.textWidth(again, bold)
+                local room = w - S(36) - sw - aw
+                local tw = math.min(Theme.textWidth(self.status, face), room)
+                local x = math.floor((w - tw - sw - aw) / 2)
+                x = x + Theme.text(bb, x, ly, self.status, face, p.muted, room)
+                x = x + Theme.text(bb, x, ly, sep, face, p.muted)
+                Theme.text(bb, x, ly, again, bold, p.brass_ink)
+                if ly > top then
+                    self:tap(x - S(10), ly - S(24), aw + S(20), S(36), function() Sync.start() end)
+                end
+            else
+                local tw = Theme.textWidth(self.status, face)
+                Theme.text(bb, math.floor((w - tw) / 2), ly, self.status, face, p.muted)
             end
-        else
-            local tw = Theme.textWidth(self.status, face)
-            Theme.text(bb, math.floor((w - tw) / 2), ly, self.status, face, p.muted)
         end
     end
     if self.filters then
         -- "Showing only: Reading · Show all", centred, Show all in brass.
-        local face = Theme.face(Theme.SANS, 13.5)
-        local bold = Theme.face(Theme.SANS_BOLD, 13.5)
-        local all = I18n.t("library.clearFilters")
-        local sep = "  ·  "
-        local fw, sw, aw = Theme.textWidth(self.filters, face), Theme.textWidth(sep, face), Theme.textWidth(all, bold)
-        local x = math.floor((w - fw - sw - aw) / 2)
         local ly = top + S(28) + (self.status and S(30) or 0) - self.offset
-        x = x + Theme.text(bb, x, ly, self.filters, face, p.muted)
-        x = x + Theme.text(bb, x, ly, sep, face, p.muted)
-        Theme.text(bb, x, ly, all, bold, p.brass_ink)
-        if ly > top then
-            self:tap(x - S(10), ly - S(24), aw + S(20), S(36), function() self:showAll() end)
+        if ly > top - S(30) and ly < bottom + S(30) then
+            local face = Theme.face(Theme.SANS, 13.5)
+            local bold = Theme.face(Theme.SANS_BOLD, 13.5)
+            local all = I18n.t("library.clearFilters")
+            local sep = "  ·  "
+            local fw, sw, aw = Theme.textWidth(self.filters, face), Theme.textWidth(sep, face), Theme.textWidth(all, bold)
+            local x = math.floor((w - fw - sw - aw) / 2)
+            x = x + Theme.text(bb, x, ly, self.filters, face, p.muted)
+            x = x + Theme.text(bb, x, ly, sep, face, p.muted)
+            Theme.text(bb, x, ly, all, bold, p.brass_ink)
+            if ly > top then
+                self:tap(x - S(10), ly - S(24), aw + S(20), S(36), function() self:showAll() end)
+            end
         end
     end
 
     local view_top, view_bottom = self.offset, self.offset + (bottom - top)
-    for _, card in ipairs(self.cards) do
-        local card_bottom = card.y + card.slot + S(7) + card.text_h
-        if card_bottom >= view_top and card.y <= view_bottom then
-            self:paintCard(bb, card, top)
-        elseif card.y > view_bottom then
-            break
+    local rows = self:rows()
+    local start_row = firstRowAt(rows, view_top)
+    if start_row <= #rows and rows[start_row].top <= view_bottom then
+        local f = faces(self.options.size)
+        local title_offset = math.floor((self.lines.title - f.title.size * 1.21) / 2 + Theme.ascent(f.title))
+        local small_offset = math.floor((self.lines.small - f.author.size * 1.36) / 2 + Theme.ascent(f.author))
+        local cards = self.cards
+        for r = start_row, #rows do
+            local row = rows[r]
+            if row.top > view_bottom then
+                break
+            end
+            for idx = row.first, row.last do
+                self:paintCard(bb, cards[idx], top, p, f, title_offset, small_offset)
+            end
         end
     end
 
@@ -723,9 +864,9 @@ function Library:paint(bb)
     end
     if not self.prefetched then
         self.prefetched = true
-        self:prefetch()
+        self:prefetch(1)
     end
-    local current = Library.current()
+    local current = self.current_book
     Chrome.bottomBar(self, bb, {
         active = "library",
         book = current,
@@ -740,6 +881,14 @@ function Library:paint(bb)
         onBook = function() if current then self.onRead(current) end end,
         onAccount = self.onAccount,
     })
+end
+
+--- The header's region around the AI or Organize icon, so opening/closing their windows refreshes only the icon.
+function Library:headerButtonRegion(which)
+    local w = self.dimen.w
+    local icon = S(26)
+    local x = which == "ai" and (w - S(Chrome.MARGIN) - icon - S(52)) or (w - S(Chrome.MARGIN) - icon)
+    return Geom:new{ x = x - S(12), y = 0, w = icon + S(24), h = S(Chrome.HEADER) }
 end
 
 function Library:onPullDown()
@@ -778,34 +927,50 @@ function Library:showAll()
     end
 end
 
-function Library:setQuery(query)
-    self.query = query or ""
+function Library:setQuery(query, region)
+    query = query or ""
+    if query == self.query then
+        return
+    end
+    self.query = query
     self.offset = 0
     self:layout()
-    self:refresh("ui")
+    self:refresh("ui", region)
 end
 
 function Library:search()
     local Search = require("foliore/ui/search")
-    Search.open(self, self.query, function(query)
-        self:setQuery(query)
+    Search.open(self, self.query, function(query, region)
+        self:setQuery(query, region)
     end)
 end
 
 --- Repaints soon, once for a burst of changes (covers arriving one by one).
-function Library:soon(relayout)
+function Library:soon(relayout, region)
     self.relayout = self.relayout or relayout
+    if relayout or not region then
+        self.pending_region = nil
+        self.pending_full = true
+    elseif not self.pending_full then
+        self.pending_region = self.pending_region and self.pending_region:combine(region) or region
+    end
     if self.pending then
         return
     end
     self.pending = true
     UIManager:scheduleIn(0.4, function()
         self.pending = false
+        if self.closed then
+            return
+        end
+        local target_region = self.pending_full and nil or self.pending_region
+        self.pending_full = false
+        self.pending_region = nil
         if self.relayout then
             self.relayout = false
             self:layout()
         end
-        self:refresh("ui")
+        self:refresh("ui", target_region)
     end)
 end
 
@@ -850,6 +1015,9 @@ end
 function Library:onSync(event)
     local phase = event.phase
     local had_status = self.status ~= nil
+    local prev_status = self.status
+    local had_progress = self.sync_progress ~= nil
+    local prev_retry = self.retry
     self.retry = nil
     if phase == "list" then
         if #Store.books() == 0 then
@@ -887,9 +1055,6 @@ function Library:onSync(event)
         else
             self.status = nil
         end
-        if event.changed then
-            Covers.forget()
-        end
     elseif phase == "offline" or phase == "error" or phase == "cancelled" then
         if phase == "error" then Notification:notify(I18n.error(event.error), Notification.SOURCE_ALWAYS_SHOW) end
         if phase == "offline" then
@@ -906,7 +1071,28 @@ function Library:onSync(event)
         and phase ~= "dictionaries" then
         self.status = nil
     end
-    self:soon(phase ~= "books" or had_status ~= (self.status ~= nil))
+    local status_changed = had_status ~= (self.status ~= nil)
+    if phase == "list" then
+        if self.status ~= prev_status then
+            self:soon(true)
+        end
+    elseif phase == "books" or phase == "dictionaries" then
+        if status_changed then
+            self:soon(true)
+        elseif self.status ~= prev_status or self.sync_progress ~= nil then
+            self:soon(false, Geom:new{ x = 0, y = 0, w = self.dimen.w, h = S(Chrome.HEADER + 38) })
+        end
+    elseif phase == "done" then
+        if event.changed or status_changed or self.status ~= prev_status or had_progress or self.retry ~= prev_retry then
+            self:soon(event.changed or status_changed)
+        end
+    elseif phase == "offline" or phase == "error" or phase == "cancelled" then
+        if had_status or had_progress then
+            self:soon(status_changed)
+        end
+    else
+        self:soon(true)
+    end
 end
 
 return Library

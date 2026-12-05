@@ -65,6 +65,9 @@ function Settings.get(key, default)
 end
 
 function Settings.set(key, value)
+    if type(value) ~= "table" and open()[key] == value and lfs.symlinkattributes(path("foliore.json")) then
+        return true
+    end
     local data = copy()
     data[key] = value
     return save(data)

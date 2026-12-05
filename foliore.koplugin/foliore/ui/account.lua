@@ -237,13 +237,20 @@ end
 function Account:slide(place, x)
     local key = place.item.key
     local value = math.max(0, math.min(1, fractionAt(place, x)))
-    self.dragging = { key = key, value = value, place = place }
+    local prev = self.dragging
+    local knob = place.x0 + math.floor((place.x1 - place.x0) * value + 0.5)
+    local last_knob = prev and prev.key == key and prev.knob
+    self.dragging = { key = key, value = value, place = place, knob = last_knob }
     local step = math.floor(value * 24 + 0.5)
-    if self.applied ~= key .. step then
+    local stepped = self.applied ~= key .. step
+    if stepped then
         self.applied = key .. step
         self:set(key, value)
     end
-    self:refreshRow(place)
+    if stepped or not last_knob or math.abs(knob - last_knob) >= S(4) then
+        self.dragging.knob = knob
+        self:refreshRow(place)
+    end
 end
 
 --- Ends a slide where the finger left it; the knob then shows the light's own value.
@@ -252,10 +259,8 @@ function Account:endSlide(x)
     if not dragging then
         return
     end
-    if x then
-        self:slide(dragging.place, x)
-    end
-    self:set(dragging.key, self.dragging.value)
+    local value = x and math.max(0, math.min(1, fractionAt(dragging.place, x))) or dragging.value
+    self:set(dragging.key, value)
     self.dragging, self.applied = nil, nil
     self:refreshRow(dragging.place)
 end
@@ -272,8 +277,8 @@ function Account:onTapAccount(_, ges)
     end
     local item = place.item
     if item.kind == "slider" then
-        self:slide(place, pos.x)
-        self:endSlide()
+        self:set(item.key, math.max(0, math.min(1, fractionAt(place, pos.x))))
+        self:refreshRow(place)
     elseif item.toggle == "wifi" then
         self:toggleWifi()
     elseif item.action then

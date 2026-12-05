@@ -192,6 +192,12 @@ The books in an order of the web's; ties fall back to the title, and books
 without the value sorted go last.
 ]]
 function Organize.sort(books, sort)
+    local sorted = {}
+    local place = {}
+    for i, book in ipairs(books) do
+        sorted[i] = book
+        place[book] = i
+    end
     local keys = {}
     local function title(book)
         local key = keys[book]
@@ -202,14 +208,11 @@ function Organize.sort(books, sort)
         return key
     end
     local function byTitle(a, b)
-        return title(a) < title(b)
-    end
-    -- A book with the value before one without it; nil when both have it, or both lack it.
-    local function missing(va, vb)
-        if (va == nil) ~= (vb == nil) then
-            return va ~= nil
+        local ta, tb = title(a), title(b)
+        if ta ~= tb then
+            return ta < tb
         end
-        return nil
+        return place[a] < place[b]
     end
     local function newest(a, b)
         local ai, bi = a.importedAt or "", b.importedAt or ""
@@ -221,16 +224,15 @@ function Organize.sort(books, sort)
     local compare
     if sort == "authorAsc" or sort == "authorDesc" then
         local authors = {}
-        for _, book in ipairs(books) do
+        for _, book in ipairs(sorted) do
             local author = authorOf(book)
             authors[book] = author and sortKey(author) or nil
         end
         local asc = sort == "authorAsc"
         compare = function(a, b)
             local ka, kb = authors[a], authors[b]
-            local m = missing(ka, kb)
-            if m ~= nil then
-                return m
+            if (ka == nil) ~= (kb == nil) then
+                return ka ~= nil
             end
             if ka and ka ~= kb then
                 return asc == (ka < kb)
@@ -238,12 +240,15 @@ function Organize.sort(books, sort)
             return byTitle(a, b)
         end
     elseif sort == "yearDesc" or sort == "yearAsc" then
+        local years = {}
+        for _, book in ipairs(sorted) do
+            years[book] = yearOf(book)
+        end
         local asc = sort == "yearAsc"
         compare = function(a, b)
-            local ya, yb = yearOf(a), yearOf(b)
-            local m = missing(ya, yb)
-            if m ~= nil then
-                return m
+            local ya, yb = years[a], years[b]
+            if (ya == nil) ~= (yb == nil) then
+                return ya ~= nil
             end
             if ya and ya ~= yb then
                 return asc == (ya < yb)
@@ -251,12 +256,15 @@ function Organize.sort(books, sort)
             return byTitle(a, b)
         end
     elseif sort == "ratingDesc" or sort == "ratingAsc" then
+        local ratings = {}
+        for _, book in ipairs(sorted) do
+            ratings[book] = tonumber(book.rating)
+        end
         local asc = sort == "ratingAsc"
         compare = function(a, b)
-            local ra, rb = tonumber(a.rating), tonumber(b.rating)
-            local m = missing(ra, rb)
-            if m ~= nil then
-                return m
+            local ra, rb = ratings[a], ratings[b]
+            if (ra == nil) ~= (rb == nil) then
+                return ra ~= nil
             end
             if ra and ra ~= rb then
                 return asc == (ra < rb)
@@ -265,11 +273,14 @@ function Organize.sort(books, sort)
         end
     elseif sort == "recentlyRead" then
         -- Books never opened keep the newest-first order below the ones read.
+        local reads = {}
+        for _, book in ipairs(sorted) do
+            reads[book] = book.reading and tonumber(book.reading.lastReadAt) or nil
+        end
         compare = function(a, b)
-            local la, lb = a.reading and tonumber(a.reading.lastReadAt), b.reading and tonumber(b.reading.lastReadAt)
-            local m = missing(la, lb)
-            if m ~= nil then
-                return m
+            local la, lb = reads[a], reads[b]
+            if (la == nil) ~= (lb == nil) then
+                return la ~= nil
             end
             if la and la ~= lb then
                 return la > lb
@@ -280,23 +291,27 @@ function Organize.sort(books, sort)
         compare = byTitle
     elseif sort == "titleDesc" then
         compare = function(a, b)
-            return byTitle(b, a)
+            local ta, tb = title(a), title(b)
+            if ta ~= tb then
+                return ta > tb
+            end
+            return place[a] < place[b]
         end
     elseif sort == "series" then
-        local names = {}
-        for _, book in ipairs(books) do
+        local names, indices = {}, {}
+        for _, book in ipairs(sorted) do
             names[book] = Organize.hasSeries(book) and sortKey(book.seriesName) or nil
+            indices[book] = index(book) or math.huge
         end
         compare = function(a, b)
             local na, nb = names[a], names[b]
-            local m = missing(na, nb)
-            if m ~= nil then
-                return m
+            if (na == nil) ~= (nb == nil) then
+                return na ~= nil
             end
             if na and na ~= nb then
                 return na < nb
             end
-            local ia, ib = index(a) or math.huge, index(b) or math.huge
+            local ia, ib = indices[a], indices[b]
             if ia ~= ib then
                 return ia < ib
             end
@@ -305,27 +320,7 @@ function Organize.sort(books, sort)
     else
         compare = newest
     end
-    local sorted = {}
-    for i, book in ipairs(books) do
-        sorted[i] = book
-    end
-    -- table.sort is not stable: the last tie, the place in the list, keeps it so.
-    local place = {}
-    for i, book in ipairs(sorted) do
-        place[book] = i
-    end
-    table.sort(sorted, function(a, b)
-        if a == b then
-            return false
-        end
-        if compare(a, b) then
-            return true
-        end
-        if compare(b, a) then
-            return false
-        end
-        return place[a] < place[b]
-    end)
+    table.sort(sorted, compare)
     return sorted
 end
 

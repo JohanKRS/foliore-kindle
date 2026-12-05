@@ -128,7 +128,7 @@ local function ranked(groups)
         if a.count ~= b.count then
             return a.count > b.count
         end
-        return fold(a.label) < fold(b.label)
+        return (a.key or fold(a.label)) < (b.key or fold(b.label))
     end)
     return list
 end
@@ -219,7 +219,7 @@ function StatsModel.compute(books, time, now)
         if ra ~= rb then
             return ra > rb
         end
-        return fold(a.label) < fold(b.label)
+        return a.key < b.key
     end)
 
     -- Languages and tags.

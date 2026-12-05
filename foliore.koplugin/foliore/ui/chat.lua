@@ -111,12 +111,15 @@ function Chat:grow()
     local lines = 1
     if text ~= "" then
         local scroll_bar = require("ui/widget/scrolltextwidget")
-        local probe = TextBoxWidget:new{
-            text = text, face = self.input_face, for_measurement_only = true,
-            width = self.input_w - scroll_bar.scroll_bar_width - scroll_bar.text_scroll_span,
-        }
-        lines = math.min(MAX_LINES, math.max(1, math.floor(probe:getTextHeight() / self:lineHeight() + 0.5)))
-        probe:free(true)
+        local inner_w = self.input_w - scroll_bar.scroll_bar_width - scroll_bar.text_scroll_span
+        if text:find("\n", 1, true) or Theme.textWidth(text, self.input_face) > inner_w - S(16) then
+            local probe = TextBoxWidget:new{
+                text = text, face = self.input_face, for_measurement_only = true,
+                width = inner_w,
+            }
+            lines = math.min(MAX_LINES, math.max(1, math.floor(probe:getTextHeight() / self:lineHeight() + 0.5)))
+            probe:free(true)
+        end
     end
     if lines ~= self.lines then
         self.lines = lines

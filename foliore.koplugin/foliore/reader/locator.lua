@@ -74,9 +74,54 @@ end
 local function isSpace(text, i, c, len)
     if len == 1 then
         return c == 32 or (c >= 9 and c <= 13)
+    elseif len == 2 then
+        if c ~= 0xC2 then return false end
+        local b2 = text:byte(i + 1)
+        return b2 == 0xA0 or b2 == 0xAD
+    elseif len == 3 then
+        if c == 0xE2 then
+            local b2, b3 = text:byte(i + 1, i + 2)
+            if b2 == 0x80 then
+                return b3 ~= nil and ((b3 >= 0x80 and b3 <= 0x8F) or (b3 >= 0xA8 and b3 <= 0xAF))
+            elseif b2 == 0x81 then
+                return b3 == 0x9F or b3 == 0xA0
+            end
+        elseif c == 0xE1 then
+            local b2, b3 = text:byte(i + 1, i + 2)
+            return (b2 == 0x9A and b3 == 0x80) or (b2 == 0xA0 and b3 == 0x8E)
+        elseif c == 0xE3 then
+            local b2, b3 = text:byte(i + 1, i + 2)
+            return b2 == 0x80 and b3 == 0x80
+        elseif c == 0xEF then
+            local b2, b3 = text:byte(i + 1, i + 2)
+            return b2 == 0xBB and b3 == 0xBF
+        end
     end
-    return (c == 0xC2 or c == 0xE1 or c == 0xE2 or c == 0xE3 or c == 0xEF) and SPACE[text:sub(i, i + len - 1)] == true
+    return false
 end
+
+--- Counts the bytes of bare(text:sub(1, stop)) without allocating a stripped string.
+local function bareLength(text, stop)
+    local i, n, count = 1, stop or #text, 0
+    while i <= n do
+        local c = text:byte(i)
+        if c < 0x80 then
+            if c ~= 32 and (c < 9 or c > 13) then
+                count = count + 1
+            end
+            i = i + 1
+        else
+            local len = charLength(c)
+            local step = len <= n - i + 1 and len or (n - i + 1)
+            if not (step == len and isSpace(text, i, c, len)) then
+                count = count + step
+            end
+            i = i + step
+        end
+    end
+    return count
+end
+Locator.bareLength = bareLength
 
 --[[--
 Walks a text to a place given in bare bytes (the bytes of the text without
@@ -425,16 +470,30 @@ end
 --- The pages a fragment takes: its first and its last.
 function Locator:pages(n)
     local document = self.document
+    local total = document:getPageCount()
+    local topo = package.loaded["foliore/reader/typography"]
+    local version = topo and topo.version or 0
+    if self.pages_total ~= total or self.pages_version ~= version then
+        self.pages_cache = {}
+        self.pages_total = total
+        self.pages_version = version
+    end
+    local cached = self.pages_cache[n]
+    if cached then
+        return cached[1], cached[2]
+    end
     local first = document:getPageFromXPointer(fragmentStart(n))
     local next_start = fragmentStart(n + 1)
-    local last = document:getPageCount()
+    local last = total
     if document:isXPointerInDocument(next_start) then
         last = document:getPageFromXPointer(next_start)
         if fragmentOf(document:getPageXPointer(last)) ~= n then
             last = last - 1
         end
     end
-    return first, math.max(first, last)
+    last = math.max(first, last)
+    self.pages_cache[n] = { first, last }
+    return first, last
 end
 
 --[[--
@@ -511,7 +570,7 @@ function Locator:here()
 
     local raw = self:raw(href)
     if raw then
-        local before = #bare(self:text(n, xp))
+        local before = bareLength(self:text(n, xp))
         local ahead
         if page < document:getPageCount() then
             ahead = document:getTextFromXPointers(xp, document:getPageXPointer(page + 1)) or ""
@@ -542,7 +601,7 @@ function Locator:point(xp, ahead)
     local offset = 0
     local raw = self:raw(href)
     if raw then
-        local before = #bare(self:text(n, xp))
+        local before = bareLength(self:text(n, xp))
         local target = nearest(raw.bare, head(bare(ahead or ""), 24), before) or math.min(before, #raw.bare)
         local _, units = walk(raw.text, target)
         offset = units
@@ -583,7 +642,7 @@ function Locator:page(locator)
         local from = walk(raw.text, nil, math.max(0, offset - 500))
         local found = raw.text:find(quote, from, true) or raw.text:find(quote, 1, true)
         if found then
-            target = #bare(raw.text:sub(1, found - 1))
+            target = bareLength(raw.text, found - 1)
         end
     end
 
@@ -595,7 +654,7 @@ function Locator:page(locator)
     local lo, hi = first, last
     while lo < hi do
         local mid = math.floor((lo + hi + 1) / 2)
-        local before = #bare(self:text(n, self.document:getPageXPointer(mid)))
+        local before = bareLength(self:text(n, self.document:getPageXPointer(mid)))
         if before <= wanted then
             lo = mid
         else

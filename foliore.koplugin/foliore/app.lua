@@ -118,15 +118,16 @@ function App.showOrganize()
         return
     end
     local Organize = require("foliore/ui/organize")
+    local region = library:headerButtonRegion("organize")
     library.organize_open = true
-    library:refresh("ui")
+    library:refresh("ui", region)
     App.organize = Organize.Menu:new{
         options = library.options,
         onChange = function(options) App.organized(options) end,
         onClose = function()
             App.organize = nil
             library.organize_open = nil
-            library:refresh("ui")
+            library:refresh("ui", region)
         end,
     }
     App.organize:show()
@@ -192,13 +193,16 @@ function App.openBook(book)
 end
 
 function App.closeBook()
+    local dirty = App.book and App.book.dirty
     if App.book then
         UIManager:close(App.book, Refresh.SCREEN)
         App.book = nil
     end
     -- What changed on the page (a mark, a rating) shows in the grid too.
-    for _, screen in ipairs({ App.library, App.series }) do
-        screen:layout()
+    if dirty then
+        for _, screen in ipairs({ App.library, App.series }) do
+            screen:layout()
+        end
     end
     App.state.book = nil
     App.state.book_offset = 0
@@ -213,9 +217,10 @@ function App.showAiMenu(anchor, screen, book)
         return
     end
     local AiMenu = require("foliore/ui/aimenu")
+    local region = (screen and screen.headerButtonRegion and screen:headerButtonRegion("ai")) or anchor
     if screen then
         screen.ai_open = true
-        screen:refresh("ui")
+        screen:refresh("ui", region)
     end
     App.aimenu = AiMenu:new{
         anchor = anchor,
@@ -228,7 +233,7 @@ function App.showAiMenu(anchor, screen, book)
             App.aimenu = nil
             if screen then
                 screen.ai_open = nil
-                screen:refresh("ui")
+                screen:refresh("ui", region)
             end
         end,
     }
