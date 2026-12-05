@@ -75,6 +75,7 @@ light, or dark when the interface is dark (black under light ink, the best
 an e-ink screen does), or, in a book, when the reading is. Under KOReader's
 night mode (a dark reading) the screen is inverted, so the colours are
 inverted beforehand, to show as they are. hex: the same colours for the icons.
+spark is the ✦ on a pill in the ink's colour (the web's gold on its dark pill).
 ]]
 function Theme.palette()
     local dark = reading and readingDark() or (not reading and Theme.dark())
@@ -88,7 +89,7 @@ function Theme.palette()
     if base == "color" then
         hex = {
             bg = "#ffffff", ink = "#24231f", muted = "#6e6860", line = "#d8cfc1", soft = "#ddd3c4",
-            brass = "#a87335", brass_ink = "#684216", moss = "#405a4a", abandoned = "#a8583d",
+            brass = "#a87335", brass_ink = "#684216", moss = "#405a4a", abandoned = "#a8583d", spark = "#e7c467",
             placeholder = "#e9e1d4", rule = "#c9c4bb", diamond = "#b5afa5", field = "#9d968c",
             tint = "#f3e6cf", track = "#cccccc", on_bg = "#f3e6cf", on_border = "#a87335", on_ink = "#684216",
             faint = "#e3e3e3", heat0 = "#eee7dc", heat1 = "#e6cfa6", heat2 = "#d2a865", heat3 = "#b9843f", heat4 = "#8f5b1f",
@@ -96,7 +97,7 @@ function Theme.palette()
     elseif base == "color-dark" then
         hex = {
             bg = "#000000", ink = "#f0e7d8", muted = "#c1b7a7", line = "#3a352e", soft = "#2a2620",
-            brass = "#d39b57", brass_ink = "#e2ab68", moss = "#89a18e", abandoned = "#e09a80",
+            brass = "#d39b57", brass_ink = "#e2ab68", moss = "#89a18e", abandoned = "#e09a80", spark = "#a87335",
             placeholder = "#242820", rule = "#4a4339", diamond = "#5a5247", field = "#6a6257",
             tint = "#3a2a16", track = "#4a4339", on_bg = "#3a2a16", on_border = "#d39b57", on_ink = "#e2ab68",
             faint = "#2a2620", heat0 = "#1d1a15", heat1 = "#3d2e1a", heat2 = "#6b4c26", heat3 = "#a5733a", heat4 = "#d39b57",
@@ -104,7 +105,7 @@ function Theme.palette()
     elseif base == "gray" then
         hex = {
             bg = "#ffffff", ink = "#000000", muted = "#555555", line = "#bbbbbb", soft = "#cccccc",
-            brass = "#000000", brass_ink = "#000000", moss = "#444444", abandoned = "#555555",
+            brass = "#000000", brass_ink = "#000000", moss = "#444444", abandoned = "#555555", spark = "#ffffff",
             placeholder = "#e6e6e6", rule = "#c9c9c9", diamond = "#b5b5b5", field = "#9a9a9a",
             tint = "#e2e2e2", track = "#cccccc", on_bg = "#111111", on_border = "#111111", on_ink = "#ffffff",
             faint = "#e3e3e3", heat0 = "#ececec", heat1 = "#c8c8c8", heat2 = "#939393", heat3 = "#555555", heat4 = "#111111",
@@ -112,7 +113,7 @@ function Theme.palette()
     else
         hex = {
             bg = "#000000", ink = "#ffffff", muted = "#aaaaaa", line = "#444444", soft = "#333333",
-            brass = "#ffffff", brass_ink = "#ffffff", moss = "#bbbbbb", abandoned = "#aaaaaa",
+            brass = "#ffffff", brass_ink = "#ffffff", moss = "#bbbbbb", abandoned = "#aaaaaa", spark = "#000000",
             placeholder = "#222222", rule = "#555555", diamond = "#666666", field = "#777777",
             tint = "#333333", track = "#555555", on_bg = "#eeeeee", on_border = "#eeeeee", on_ink = "#000000",
             faint = "#333333", heat0 = "#1a1a1a", heat1 = "#444444", heat2 = "#777777", heat3 = "#aaaaaa", heat4 = "#eeeeee",
