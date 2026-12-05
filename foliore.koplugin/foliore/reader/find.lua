@@ -21,6 +21,9 @@ local WAIT = 1
 
 local Find = Panel:extend{
     name = "foliore_find",
+    anchor = "top-right",
+    max_h = 430,
+    head_h = 56,
 }
 
 --- Find:new{ ui (the ReaderUI), state (kept by the book while it is open: the query last searched and the result last gone to), onGo, onClose }.

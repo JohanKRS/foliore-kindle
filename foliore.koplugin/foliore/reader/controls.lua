@@ -82,8 +82,8 @@ function Controls:paint(bb)
         self.buttons[#self.buttons + 1] = { x = x, w = bw, action = action }
         right = x
     end
-    button("text", p.hex.ink, self.onOptions, self.options_open)
-    button("search", p.hex.ink, self.onSearch)
+    button("text", p.hex.ink, self.onOptions, self.open == "options")
+    button("search", p.hex.ink, self.onSearch, self.open == "foliore/reader/find")
     local title_face = Theme.face(Theme.SANS_BOLD, 18)
     Theme.text(bb, S(65), S(36), self.title or "", title_face, p.ink, right - S(12) - S(65))
 
@@ -101,6 +101,11 @@ function Controls:paint(bb)
 
     local row = self.track.y
     local iy = row - math.floor(icon / 2)
+    if self.open == "foliore/reader/contents" then
+        Theme.circle(bb, S(34), row, S(24), p.tint)
+    elseif self.open == "foliore/reader/marks" then
+        Theme.circle(bb, w - S(34), row, S(24), p.tint)
+    end
     Theme.paintIcon(bb, "contents", S(34) - math.floor(icon / 2), iy, icon, p.hex.ink)
     Theme.paintIcon(bb, "chevron-left", S(82) - math.floor(icon / 2), iy, icon, p.hex.ink)
     Theme.paintIcon(bb, "chevron-right", w - S(82) - math.floor(icon / 2), iy, icon, p.hex.ink)

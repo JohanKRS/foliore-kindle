@@ -23,7 +23,11 @@ local function poll()
                     gesture({ ges = cmd, pos = Geom:new{ x = tonumber(x), y = tonumber(y), w = 0, h = 0 } })
                 elseif cmd == "swipe" then
                     local dir, dist, x, y = rest:match("(%a+)%s+(%d+)%s+(%d+)%s+(%d+)")
-                    gesture({ ges = "swipe", direction = dir, distance = tonumber(dist), pos = Geom:new{ x = tonumber(x), y = tonumber(y), w = 0, h = 0 } })
+                    local d, sx, sy = tonumber(dist), tonumber(x), tonumber(y)
+                    local ex = sx + (dir:find("east") and d or dir:find("west") and -d or 0)
+                    local ey = sy + (dir:find("south") and d or dir:find("north") and -d or 0)
+                    gesture({ ges = "swipe", direction = dir, distance = d, pos = Geom:new{ x = sx, y = sy, w = 0, h = 0 },
+                        end_pos = Geom:new{ x = ex, y = ey, w = 0, h = 0 } })
                 elseif cmd == "shot" then
                     UIManager:forceRePaint()
                     Device.screen:shot(rest)
