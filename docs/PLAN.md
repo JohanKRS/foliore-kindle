@@ -63,9 +63,14 @@ stats, AI conversations). New:
     queue of positions and changes made offline), `store.lua` (local state).
   - `ui/`: theme (fonts, colors, Colorsoft detection), library, book page,
     popovers, account box, statistics, settings, conversations.
+  - `ai.lua`: whether the account has an AI key, the conversations, and the
+    requests that wait for the AI (in the background on the server).
   - `reader/`: in the reader, `locator.lua` (KOReader's pages ⇄ the web
-    reader's locators, `href`, `progression`, `textOffset`, `quote`) and
-    `reading.lua` (the place and the reading time, sent and caught up).
+    reader's locators, `href`, `progression`, `textOffset`, `quote`),
+    `reading.lua` (the place and the reading time, sent and caught up), and
+    the conversation about the book: `bookchat.lua`, with `booktools.lua`,
+    which answers the AI's searches and readings in the book here, as the
+    web's book tools do.
 - `patches/`: KOReader user patches that open Foliore instead of the file
   browser, hide KOReader's menus in the reader, and draw the sleep screen.
 - `launcher/`: how the Kindle starts it: a scriptlet (`Foliore.sh` in

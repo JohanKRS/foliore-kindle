@@ -526,6 +526,34 @@ function Locator:here()
 end
 
 --[[--
+Where a place in the engine's text is in the web's: its section (from 0, as
+the web counts them) and the UTF-16 units before it, found with the words
+that follow it (ahead: a selection's own text). nil out of the sections.
+]]
+function Locator:point(xp, ahead)
+    local n = fragmentOf(xp)
+    local href = n and self:source(n)
+    local index = href and self.index[href]
+    if not index then
+        return nil
+    end
+    local offset = 0
+    local raw = self:raw(href)
+    if raw then
+        local before = #bare(self:text(n, xp))
+        local target = nearest(raw.bare, head(bare(ahead or ""), 24), before) or math.min(before, #raw.bare)
+        local _, units = walk(raw.text, target)
+        offset = units
+    end
+    return { section = index - 1, href = href, offset = offset }
+end
+
+--- The first count UTF-16 units of a text (never half a character).
+function Locator.cut(text, count)
+    return slice(text or "", 1, count)
+end
+
+--[[--
 The page of a place the web named, or nil when the book has no such chapter.
 The quote is looked for at its offset, then nearest to it, as the web does;
 then a few of its words in the engine's text, nearest to the same count.

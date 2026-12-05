@@ -5,6 +5,7 @@ Organize), the header of a book's page (Back and ✦), and the bottom bar
 upright tablet.
 ]]
 local Covers = require("foliore/ui/covers")
+local Geom = require("ui/geometry")
 local I18n = require("foliore/i18n")
 local Paths = require("foliore/paths")
 local RenderImage = require("ui/renderimage")
@@ -43,8 +44,7 @@ function Chrome.header(screen, bb, opts)
 
     local icon = S(26)
     local ax = w - S(36) - icon - S(52)
-    Theme.paintIcon(bb, "auto-awesome", ax, S(19), icon, p.hex.brass)
-    screen:tap(ax - S(10), 0, icon + S(20), S(Chrome.HEADER), opts.onAI)
+    Chrome.ai(screen, bb, ax, icon, opts)
     local ox = w - S(36) - icon
     Theme.paintIcon(bb, "tune", ox, S(19), icon, p.hex.ink)
     screen:tap(ox - S(10), 0, icon + S(26), S(Chrome.HEADER), opts.onOrganize)
@@ -62,12 +62,28 @@ function Chrome.backHeader(screen, bb, opts)
     local face = Theme.face(Theme.SANS, 17)
     local tw = Theme.text(bb, S(40) + icon + S(12), S(38), I18n.t("book.back"), face, p.ink)
     screen:tap(0, 0, S(40) + icon + S(12) + tw + S(20), S(Chrome.HEADER), opts.onBack)
-    if opts.onAI then
-        local ax = w - S(40) - icon
-        Theme.paintIcon(bb, "auto-awesome", ax, S(19), icon, p.hex.brass)
-        screen:tap(ax - S(16), 0, icon + S(32), S(Chrome.HEADER), opts.onAI)
-    end
+    Chrome.ai(screen, bb, w - S(40) - icon, icon, opts)
     Theme.rule(bb, S(Chrome.HEADER))
+end
+
+--[[--
+The ✦ in a header, at x (icon px square), only when the account has an AI key:
+opts.onAI(anchor) opens its menu under it; opts.ai_open tints it while open.
+]]
+function Chrome.ai(screen, bb, x, icon, opts)
+    if not opts.onAI or not require("foliore/ai").keyed() then
+        return
+    end
+    local p = Theme.palette()
+    local cx, cy = x + math.floor(icon / 2), S(19) + math.floor(icon / 2)
+    if opts.ai_open then
+        Theme.circle(bb, cx, cy, S(23), p.tint)
+    end
+    Theme.paintIcon(bb, "auto-awesome", x, S(19), icon, p.hex.brass)
+    local anchor = Geom:new{ x = cx - S(23), y = cy - S(23), w = S(46), h = S(46) }
+    screen:tap(x - S(12), 0, icon + S(24), S(Chrome.HEADER), function()
+        opts.onAI(anchor)
+    end)
 end
 
 local avatar_bb, avatar_version

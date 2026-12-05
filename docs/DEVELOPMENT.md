@@ -57,6 +57,10 @@ says; a place from the web becomes the page that holds it.
 
 - `luajit tests/queue.lua` (KOReader's luajit, from the repository's root):
   how places and reading time wait to be sent offline.
+- `luajit tests/booktools.lua`: what the AI sees of a book in the reader's
+  conversation (searches, sections, the contents, the passages it points to),
+  counted in UTF-16 units and folded as the web's book tools do, and never past
+  where the reader is unless the whole book is open to it.
 - `tests/chapter-text/run.sh <luajit> [book.epub...]`: the chapter's text read
   by `locator.lua` is exactly the web reader's, for an edge case file and every
   chapter of the books given (Node and Playwright compare it with Chromium's).

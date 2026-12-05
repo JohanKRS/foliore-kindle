@@ -148,6 +148,7 @@ end
 Theme.SERIF = pluginFont("CormorantGaramond-Medium.ttf")
 Theme.SERIF_REGULAR = pluginFont("CormorantGaramond-Regular.ttf")
 Theme.SERIF_BOLD = pluginFont("CormorantGaramond-SemiBold.ttf")
+Theme.SERIF_ITALIC = pluginFont("CormorantGaramond-Italic.ttf")
 Theme.SANS = "NotoSans-Regular.ttf"
 Theme.SANS_BOLD = "NotoSans-Bold.ttf"
 
