@@ -57,9 +57,19 @@ function Options:init()
     end
 end
 
--- The fonts' choices, each in its own type (the reading's types are the Kindle's; these are their kind).
-local FACES = { serif = "NotoSerif-Regular.ttf", sans = Theme.SANS, mono = "DroidSansMono.ttf" }
-local BOLD = { serif = "NotoSerif-Bold.ttf", sans = Theme.SANS_BOLD, mono = "DroidSansMono.ttf" }
+local function chip(bb, p, x, y, w, h, label, on, face, bold)
+    if on then
+        Theme.roundRect(bb, x, y, w, h, p.on_bg, S(6))
+        Theme.border(bb, x, y, w, h, math.max(1, S(1.5)), p.on_border, S(6))
+    else
+        Theme.roundRect(bb, x, y, w, h, p.bg, S(6))
+        Theme.border(bb, x, y, w, h, math.max(1, S(1)), p.field, S(6))
+    end
+    local f = on and bold or face
+    local tw = Theme.textWidth(label, f)
+    Theme.text(bb, x + math.floor((w - math.min(tw, w - S(8))) / 2), y + math.floor(h / 2) + S(5), label, f,
+        on and p.on_ink or p.ink, w - S(8))
+end
 
 function Options:paintTo(bb)
     local ok, err = xpcall(self.paint, debug.traceback, self, bb)
@@ -74,59 +84,49 @@ function Options:paint(bb)
     local box = self.box
     Theme.roundRect(bb, box.x, box.y, box.w, box.h, p.bg, S(10))
     Theme.border(bb, box.x, box.y, box.w, box.h, math.max(1, S(1.5)), p.ink, S(10))
-    local face = Theme.face(Theme.SANS, 15)
-    local bold = Theme.face(Theme.SANS_BOLD, 15)
+    local label_face = Theme.face(Theme.SANS, 13.5)
+    local face = Theme.face(Theme.SANS, 14.5)
+    local bold = Theme.face(Theme.SANS_BOLD, 14.5)
     local left, right = box.x + S(22), box.x + box.w - S(20)
     local width = right - left
-    local row_h = S(36)
-    local line = math.max(1, S(1))
+    local chip_h = S(40)
     self.targets = {}
 
-    -- The text's size: a small A, the size, a large A.
+    -- The text's size: A−, the size, A+.
     local y = box.y
-    Theme.label(bb, left, y + S(32), I18n.t("reader.fontSize"), width)
-    local cy = y + S(38)
-    local half = S(110)
-    local small_a, large_a = Theme.face("NotoSerif-Regular.ttf", 17), Theme.face("NotoSerif-Regular.ttf", 27)
-    Theme.text(bb, left + S(10), cy + S(27), "A", small_a, p.ink)
-    Theme.text(bb, right - S(10) - Theme.textWidth("A", large_a), cy + S(29), "A", large_a, p.ink)
-    local size_face = Theme.face(Theme.SERIF_BOLD, 28, true)
+    Theme.text(bb, left, y + S(36), I18n.t("reader.fontSize"), label_face, p.muted)
+    local cy = y + S(47)
+    local small_w = S(70)
+    chip(bb, p, left, cy, small_w, chip_h, "A−", false, face, bold)
+    chip(bb, p, right - small_w, cy, small_w, chip_h, "A+", false, face, bold)
+    local size_face = Theme.face(Theme.SANS_BOLD, 18)
     local size = tostring(prefs.size)
-    Theme.text(bb, left + math.floor((width - Theme.textWidth(size, size_face)) / 2), cy + S(29), size, size_face, p.ink)
-    self.targets[#self.targets + 1] = { x = left, y = cy, w = half, h = row_h, key = "size", value = prefs.size - 1 }
-    self.targets[#self.targets + 1] = { x = right - half, y = cy, w = half, h = row_h, key = "size", value = prefs.size + 1 }
+    Theme.text(bb, left + math.floor((width - Theme.textWidth(size, size_face)) / 2), cy + S(27), size, size_face, p.ink)
+    self.targets[#self.targets + 1] = { x = left, y = cy, w = small_w, h = chip_h, key = "size", value = prefs.size - 1 }
+    self.targets[#self.targets + 1] = { x = right - small_w, y = cy, w = small_w, h = chip_h, key = "size", value = prefs.size + 1 }
 
-    -- The rows of choices, each under a thin line.
+    -- The rows of choices.
     for i, row in ipairs(ROWS) do
         local ry = y + S(75) * i
-        Theme.rect(bb, left, ry + S(2), width, line, p.line)
-        Theme.label(bb, left, ry + S(32), I18n.t(row.label), width)
+        Theme.text(bb, left, ry + S(36), I18n.t(row.label), label_face, p.muted)
         local n = #row.choices
-        local cw = math.floor(width / n)
+        local gap = S(10)
+        local cw = math.floor((width - gap * (n - 1)) / n)
         for j, choice in ipairs(row.choices) do
-            local x = left + (j - 1) * cw
+            local x = left + (j - 1) * (cw + gap)
             local w = j == n and right - x or cw
-            local f, b = face, bold
-            if row.key == "font" then
-                f, b = Theme.face(FACES[choice[1]], 15), Theme.face(BOLD[choice[1]], 15)
-            end
-            local on, value
             if row.many then
-                on = prefs[choice[1]] and true or false
-                value = not on
+                local on = prefs[choice[1]]
+                chip(bb, p, x, ry + S(47), w, chip_h, I18n.t(choice[2]), on, face, bold)
+                self.targets[#self.targets + 1] = { x = x, y = ry + S(47), w = w, h = chip_h, key = choice[1], value = not on }
             else
-                on = prefs[row.key] == choice[1]
-                value = choice[1]
+                chip(bb, p, x, ry + S(47), w, chip_h, I18n.t(choice[2]), prefs[row.key] == choice[1], face, bold)
+                self.targets[#self.targets + 1] = { x = x, y = ry + S(47), w = w, h = chip_h, key = row.key, value = choice[1] }
             end
-            Theme.choice(bb, x, ry + S(36), w, row_h, I18n.t(choice[2]), on, f, b)
-            self.targets[#self.targets + 1] = { x = x, y = ry + S(34), w = w, h = row_h + S(4), key = row.many and choice[1] or row.key,
-                value = value }
         end
     end
 
     -- Justified, or set left.
-    local ly = y + S(75) * (#ROWS + 1)
-    Theme.rect(bb, left, ly + S(2), width, line, p.line)
     local jy = y + S(75) * #ROWS + S(115)
     Theme.text(bb, left, jy + S(6), I18n.t("reader.justify"), Theme.face(Theme.SANS, 15), p.ink)
     local tw, th = S(44), S(24)

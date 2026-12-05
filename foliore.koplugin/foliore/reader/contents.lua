@@ -29,12 +29,10 @@ function Contents:prepare()
 end
 
 function Contents:build()
-    -- In Cormorant, as a book's own contents; a thin line between the chapters.
-    local face = Theme.face(Theme.SERIF, 21)
-    local bold = Theme.face(Theme.SERIF_BOLD, 21)
-    local line_h = S(25)
-    local width = self.box.w - S(44)
-    local count = #(self.ui.toc.toc or {})
+    local face = Theme.face(Theme.SANS, 15)
+    local bold = Theme.face(Theme.SANS_BOLD, 15)
+    local line_h = S(21)
+    local width = self.box.w - S(40)
     self.list = {}
     for i, entry in ipairs(self.ui.toc.toc or {}) do
         local indent = S(16) * math.max(0, math.min(4, (entry.depth or 1) - 1))
@@ -46,20 +44,16 @@ function Contents:build()
         end
         local lines = Theme.wrap(title, f, width - indent, 2)
         local page = entry.page
-        local height = S(19) + #lines * line_h
         self.list[#self.list + 1] = {
-            height = height,
+            height = S(24) + #lines * line_h,
             paint = function(bb, p, x, y, w)
                 if current then
-                    Theme.rect(bb, x + S(8), y + S(11), math.max(2, S(2)), #lines * line_h - S(3), p.brass)
+                    Theme.rect(bb, x + S(8), y + S(10), math.max(2, S(3)), #lines * line_h + S(4), p.brass)
                 end
-                local ty = y + S(9) + S(19)
+                local ty = y + S(12) + S(16)
                 for _, text in ipairs(lines) do
-                    Theme.text(bb, x + S(22) + indent, ty, text, f, current and p.brass_ink or p.ink)
+                    Theme.text(bb, x + S(20) + indent, ty, text, f, current and p.brass_ink or p.ink)
                     ty = ty + line_h
-                end
-                if i < count then
-                    Theme.rect(bb, x + S(22), y + height - math.max(1, S(1)), w - S(44), math.max(1, S(1)), p.line)
                 end
             end,
             action = function()

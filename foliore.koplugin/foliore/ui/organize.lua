@@ -445,7 +445,7 @@ local Menu = InputContainer:extend{
 }
 Organize.Menu = Menu
 
-local PAD, LEGEND, CHIP, GAP, GROUP, RESET = 16, 32, 36, 2, 10, 46
+local PAD, LEGEND, CHIP, GAP, GROUP, RESET = 16, 27, 36, 8, 9, 44
 
 --[[--
 The groups of choices, as the web's window has them: each a legend and its
@@ -653,32 +653,42 @@ function Menu:paintTo(bb)
     end
 end
 
+local function chip(bb, p, x, y, w, h, label, on, face, bold)
+    if on then
+        Theme.roundRect(bb, x, y, w, h, p.on_bg, S(6))
+        Theme.border(bb, x, y, w, h, math.max(1, S(1.5)), p.on_border, S(6))
+    else
+        Theme.roundRect(bb, x, y, w, h, p.bg, S(6))
+        Theme.border(bb, x, y, w, h, math.max(1, S(1)), p.field, S(6))
+    end
+    local f = on and bold or face
+    local tw = math.min(Theme.textWidth(label, f), w - S(8))
+    Theme.text(bb, x + math.floor((w - tw) / 2), y + math.floor(h / 2) + S(5), label, f, on and p.on_ink or p.ink, w - S(8))
+end
+
 function Menu:paint(bb)
     local p = Theme.palette()
     local box = self.box
     Theme.roundRect(bb, box.x, box.y, box.w, box.h, p.bg, S(10))
     Theme.border(bb, box.x, box.y, box.w, box.h, math.max(1, S(1.5)), p.ink, S(10))
+    local legend_face = Theme.face(Theme.SANS, 13.5)
     local face = Theme.face(Theme.SANS, 14.5)
     local bold = Theme.face(Theme.SANS_BOLD, 14.5)
     local left = box.x + S(PAD)
-    local width = box.w - 2 * S(PAD)
-    local line = math.max(1, S(1))
     self.targets = {}
-    for i, group in ipairs(self.layout) do
-        if i > 1 then
-            Theme.rect(bb, left, group.legend_y - S(GROUP) + S(4), width, line, p.line)
-        end
-        Theme.label(bb, left, group.legend_y + S(24), group.legend, width)
+    for _, group in ipairs(self.layout) do
+        Theme.text(bb, left, group.legend_y + S(21), group.legend, legend_face, p.muted)
         for _, row in ipairs(group.rows) do
             for _, c in ipairs(row.chips) do
-                Theme.choice(bb, left + c.x, row.y, c.w, S(CHIP), c.chip.label, c.chip.on, face, bold)
+                chip(bb, p, left + c.x, row.y, c.w, S(CHIP), c.chip.label, c.chip.on, face, bold)
                 self.targets[#self.targets + 1] = { x = left + c.x, y = row.y, w = c.w, h = S(CHIP), chip = c.chip }
             end
         end
     end
     if self.reset_y then
+        local line = math.max(1, S(1))
         Theme.rect(bb, box.x + line, self.reset_y, box.w - 2 * line, line, p.line)
-        Theme.text(bb, left, self.reset_y + S(30), I18n.t("organize.reset"), Theme.face(Theme.SERIF_BOLD, 20), p.brass_ink)
+        Theme.text(bb, left, self.reset_y + S(29), I18n.t("organize.reset"), Theme.face(Theme.SANS_BOLD, 15), p.brass_ink)
     end
 end
 
@@ -697,7 +707,7 @@ function Menu:onTapOrganize(_, ges)
         return true
     end
     for _, t in ipairs(self.targets or {}) do
-        if pos.x >= t.x and pos.x < t.x + t.w and pos.y >= t.y - S(GAP) and pos.y < t.y + t.h + S(GAP) then
+        if pos.x >= t.x and pos.x < t.x + t.w and pos.y >= t.y - S(GAP) / 2 and pos.y < t.y + t.h + S(GAP) / 2 then
             self:change(t.chip.set())
             break
         end

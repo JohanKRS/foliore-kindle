@@ -114,8 +114,8 @@ end
 
 --- The title of a panel, in its top row; gives back the row's height.
 function Panel:title(bb, p, box, text)
-    Theme.text(bb, box.x + S(22), box.y + S(38), text, Theme.face(Theme.SERIF_BOLD, 26), p.ink, box.w - S(44))
-    return S(56)
+    Theme.text(bb, box.x + S(20), box.y + S(34), text, Theme.face(Theme.SANS_BOLD, 17), p.ink, box.w - S(40))
+    return S(52)
 end
 
 function Panel:onFolioreTap(arg, ges)
