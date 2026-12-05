@@ -19,6 +19,24 @@ Kindle's own home without a restart.
 - A jailbroken Kindle (see [kindlemodding.org](https://kindlemodding.org/)).
 - A Foliore server (foliore-web) with the device sign-in this app uses.
 
+## Use it at your own risk
+
+Jailbreaking a Kindle and running software Amazon did not make is something you
+choose to do on your own device, and it may void its warranty. This app is meant to
+live only in the Kindle's user storage, as KOReader does, and to change none of the
+Kindle's system files. Even so:
+
+- **It comes with no warranty of any kind.** As the GPL-3.0 says (sections 15 and 16),
+  it is provided "as is", and nobody who wrote or shares it is liable for any damage
+  it causes: a Kindle that stops starting ("bricked"), lost books, notes, highlights
+  or reading positions, a firmware update that no longer works, or anything else.
+- Keep a backup of your Kindle's documents before you install it, and keep your
+  books in Foliore, which is where this app copies them from.
+- Amazon may change the Kindle's software at any time in ways that stop this app, or
+  the jailbreak, from working.
+
+If you are not comfortable with that, do not install it.
+
 ## License
 
 GPL-3.0, like the rest of Foliore. KOReader, which the release bundles, is AGPL-3.0.
