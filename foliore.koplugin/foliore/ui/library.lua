@@ -122,7 +122,7 @@ function Library:setup()
         self:onSync(event)
     end)
     self:layout()
-    if Sync.running and Sync.progress then
+    if (Sync.running or require("foliore/dictionaries").downloading) and Sync.progress then
         self:onSync(Sync.progress)
     end
 end
@@ -564,6 +564,9 @@ function Library:onSync(event)
     elseif phase == "books" then
         self.status = self:said(I18n.t("sync.books", { done = event.done, total = event.total }))
         self.sync_progress = event.total > 0 and 0.5 + event.done / event.total * 0.5 or nil
+    elseif phase == "dictionaries" then
+        -- After the books, in the background: only the line says it, until the last one came.
+        self.status = event.done < event.total and I18n.t("sync.dictionaries", { done = event.done + 1, total = event.total }) or nil
     elseif phase == "done" then
         self.sync_progress = nil
         if self.first then
@@ -592,7 +595,8 @@ function Library:onSync(event)
         end
     end
     -- A first sync shows its progress; a later one only the books and covers it brings.
-    if not self.first and phase ~= "done" and self.status and phase ~= "covers" and phase ~= "books" then
+    if not self.first and phase ~= "done" and self.status and phase ~= "covers" and phase ~= "books"
+        and phase ~= "dictionaries" then
         self.status = nil
     end
     self:soon(phase ~= "books" or had_status ~= (self.status ~= nil))

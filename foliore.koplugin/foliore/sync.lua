@@ -6,11 +6,14 @@ marks), fetch the list (an unchanged list costs one 304), forget the books
 that left the library, then fetch what changed: first every missing cover, so
 the grid fills quickly, then each book's EPUB and large cover. Each request
 runs on its own tick of the UI, so the screen can show the covers arriving.
+After the books, the server's dictionaries that are new or changed
+(dictionaries.lua), each file downloaded in a process of its own.
 
 Listeners get events: { phase = "list" | "covers" | "books" | "done" |
-"offline" | "signed_out" | "error", done, total, id }.
+"dictionaries" | "offline" | "signed_out" | "error", done, total, id }.
 ]]
 local Api = require("foliore/api")
+local Dictionaries = require("foliore/dictionaries")
 local Paths = require("foliore/paths")
 local Settings = require("foliore/settings")
 local Store = require("foliore/store")
@@ -43,6 +46,11 @@ end
 --- The device was disconnected in Settings: its copy of the library goes.
 local function signedOut()
     Store.clear()
+    -- The server's dictionaries go with the books.
+    local ok, err = pcall(Dictionaries.forget)
+    if not ok then
+        logger.warn("Foliore: the dictionaries could not be deleted", err)
+    end
     Settings.signOut()
     Sync.running = false
     emit({ phase = "signed_out" })
@@ -103,6 +111,27 @@ local function fetchAccountDetails()
         os.remove(Paths.cache("avatar.jpg"))
         Settings.set("avatar_version", nil)
     end
+end
+
+--- The server's dictionaries: what is to be downloaded after the books (nil when nothing is).
+local function checkDictionaries()
+    local ok, jobs = pcall(Dictionaries.check)
+    if not ok then
+        logger.warn("Foliore: the dictionaries could not be checked", jobs)
+        return nil
+    end
+    return jobs
+end
+
+--- Downloads the dictionaries checkDictionaries() gave, after the books, with the Kindle free meanwhile.
+local function downloadDictionaries(jobs)
+    Dictionaries.download(jobs, function(progress)
+        emit({ phase = "dictionaries", done = progress.done, total = progress.total, id = progress.id })
+    end, nil, function(reason)
+        if reason == "signed_out" then
+            signedOut()
+        end
+    end)
 end
 
 --- What has to be fetched, in order: covers first, then each book's EPUB and large cover.
@@ -188,6 +217,7 @@ function Sync.start(opts)
         end
         Store.set("synced_at", os.time())
         fetchAccountDetails()
+        local dictionaries = checkDictionaries()
 
         -- Books that left the library (deleted, or moved to the Trash) leave the device.
         local s = Store.load()
@@ -224,6 +254,7 @@ function Sync.start(opts)
                 Store.save()
                 Sync.running = false
                 emit({ phase = "done", failures = failures, changed = #tasks > 0 })
+                downloadDictionaries(dictionaries)
                 return
             end
             local result = fetch(task)

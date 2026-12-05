@@ -2,7 +2,7 @@
 Settings (mockup 11): the account and its server, the library kept on the
 Kindle and its last sync, the sleep screen (the cover, or the cover and how
 much was read), the app's light or dark (the reading has its own, in Tт),
-the version; and "Back to the Kindle", which leaves Foliore for the Kindle's
+the version and the licenses and acknowledgements; and "Back to the Kindle", which leaves Foliore for the Kindle's
 home without restarting it.
 ]]
 local Chrome = require("foliore/ui/chrome")
@@ -149,6 +149,16 @@ function SettingsScreen:paint(bb)
 
     section(I18n.t("settings.about"))
     row(I18n.t("settings.version"), Version)
+    -- Licenses and acknowledgements ›
+    local ly = y
+    Theme.text(bb, left, ly + S(27), I18n.t("licenses.title"), face, p.ink, right - left - S(32))
+    local chevron = S(22)
+    Theme.paintIcon(bb, "chevron-right", right - chevron, ly + math.floor((S(ROW) - chevron) / 2), chevron, p.hex.muted)
+    Theme.rect(bb, left, ly + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
+    self:tap(left, ly, right - left, S(ROW), function()
+        self:showLicenses()
+    end)
+    y = y + S(ROW)
 
     -- Back to the Kindle
     local bh = S(50)
@@ -165,6 +175,22 @@ function SettingsScreen:paint(bb)
     self:tap(left, by, right - left, bh, function()
         self:leave()
     end)
+end
+
+--- Licenses and acknowledgements, over Settings.
+function SettingsScreen:showLicenses()
+    if self.licenses then
+        return
+    end
+    self.licenses = require("foliore/ui/licenses"):new{
+        onBack = function()
+            if self.licenses then
+                UIManager:close(self.licenses, "ui")
+                self.licenses = nil
+            end
+        end,
+    }
+    self.licenses:show("ui")
 end
 
 --- Leaves Foliore (and KOReader) for the Kindle's home, everything kept.

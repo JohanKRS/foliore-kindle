@@ -40,7 +40,12 @@ quit
   the parts they share (`chrome.lua`, `covers.lua`, `popover.lua`, `search.lua`).
 - `foliore/reader/`: in KOReader's reader (through `main.lua`, the plugin):
   `reading.lua` sends the place read and the time, and goes to a place read
-  elsewhere; `locator.lua` names a place as the web's reader does.
+  elsewhere; `locator.lua` names a place as the web's reader does;
+  `dictionary.lua` is the window of a word held, over KOReader's own lookup.
+- `foliore/dictionaries.lua`: the server's dictionaries, kept in KOReader's
+  `data/dict/foliore/` and fetched after the account's details at each sync
+  (only those whose version changed); KOReader looks words up in them, the
+  book's language first.
 
 ## The place read, between the Kindle and the web
 
