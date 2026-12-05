@@ -11,7 +11,7 @@
 # laid out as the Kindle's own storage, so installing is copying its two
 # folders over:
 #
-#   foliore/koreader/      KOReader, with plugins/foliore.koplugin and patches/
+#   foliore/koreader/      KOReader, with plugins/foliore.koplugin (its LICENSE in it) and patches/
 #   documents/Foliore.sh   the scriptlet, its cover inside it
 #
 # Foliore's KOReader lives apart from any KOReader already on the Kindle
@@ -48,6 +48,7 @@ KO=$STAGE/foliore/koreader
 
 # Foliore: the plugin (its version written in) and the patch.
 cp -R foliore.koplugin "$KO/plugins/foliore.koplugin"
+cp LICENSE "$KO/plugins/foliore.koplugin/LICENSE"
 printf -- '--- The version of Foliore for the Kindle (tools/build.sh writes it into the package).\nreturn "%s"\n' "$VERSION" \
     >"$KO/plugins/foliore.koplugin/foliore/version.lua"
 mkdir -p "$KO/patches"
