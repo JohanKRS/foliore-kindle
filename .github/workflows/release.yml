@@ -1,0 +1,63 @@
+name: Release
+
+# A version in foliore.koplugin/foliore/version.lua that has no tag yet is
+# released when it reaches main: the tests run, the zip is built, and the
+# GitHub Release is published with the CHANGELOG.md section of that version,
+# tagged on the exact commit built.
+# Versions with a suffix (0.1.0-dev) are never released. "Run workflow" in the
+# Actions tab tries again, for example after a failed run.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Find a version to release
+        id: version
+        run: |
+          version=$(sed -n 's/^return "\(.*\)"$/\1/p' foliore.koplugin/foliore/version.lua)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version $version is not a release version; nothing to publish."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "v$version is already released."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Releasing v$version from $GITHUB_SHA."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run the tests
+        if: steps.version.outputs.release == 'true'
+        run: |
+          sudo apt-get -o Acquire::Retries=6 update && sudo apt-get -o Acquire::Retries=6 install -y luajit
+          luajit tests/syntax.lua $(git ls-files '*.lua')
+          luajit tests/queue.lua
+          luajit tests/booktools.lua
+      - name: Build the zip
+        if: steps.version.outputs.release == 'true'
+        run: tools/build.sh "${{ steps.version.outputs.version }}"
+      - name: Publish the release
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" \
+            "dist/foliore-kindle-$VERSION.zip" "dist/foliore-kindle-$VERSION.zip.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "Foliore for Kindle $VERSION" \
+            --notes-file dist/notes.md

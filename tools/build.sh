@@ -1,0 +1,92 @@
+#!/bin/bash
+# Builds the release zip: KOReader for the Kindle (kindlehf: firmware 5.16.3
+# and later) in a fixed version, from KOReader's own server, with Foliore's
+# plugin and patch, and the scriptlet that shows Foliore in the Kindle's library.
+#
+#   tools/build.sh [version]
+#
+# The version is the plugin's (foliore/version.lua) unless given. Writes
+# dist/foliore-kindle-<version>.zip, its SHA-256 and the release notes (the
+# version's section of CHANGELOG.md, dist/notes.md). The zip is
+# laid out as the Kindle's own storage, so installing is copying its two
+# folders over:
+#
+#   foliore/koreader/      KOReader, with plugins/foliore.koplugin and patches/
+#   documents/Foliore.sh   the scriptlet, its cover inside it
+#
+# Foliore's KOReader lives apart from any KOReader already on the Kindle
+# (/mnt/us/koreader), with its own settings, and the books go next to it
+# (/mnt/us/foliore/books), where the Kindle's library does not look.
+set -euo pipefail
+
+KOREADER_VERSION=v2026.07.2
+KOREADER_SHA256=81007d614ab229554056cbea938a07c25449251f8e51e1f7471c786d05c77a33
+KOREADER_URL="https://ota.koreader.rocks/koreader-kindlehf-${KOREADER_VERSION}.targz"
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+cd "$REPO"
+VERSION=${1:-$(sed -n 's/^return "\(.*\)"$/\1/p' foliore.koplugin/foliore/version.lua)}
+VERSION=${VERSION#v}
+[ -n "$VERSION" ] || { echo "no version" >&2; exit 1; }
+
+# KOReader, downloaded once and checked.
+mkdir -p .cache
+TARGZ=.cache/koreader-kindlehf-${KOREADER_VERSION}.targz
+if [ ! -f "$TARGZ" ] || ! echo "$KOREADER_SHA256  $TARGZ" | sha256sum -c --status; then
+    echo "Downloading KOReader ${KOREADER_VERSION}"
+    curl -fL --retry 4 -o "$TARGZ.part" "$KOREADER_URL"
+    mv "$TARGZ.part" "$TARGZ"
+fi
+echo "$KOREADER_SHA256  $TARGZ" | sha256sum -c --quiet
+
+STAGE=build/foliore-kindle
+rm -rf "$STAGE"
+mkdir -p "$STAGE/foliore" "$STAGE/documents"
+tar -xzf "$TARGZ" -C "$STAGE/foliore" koreader
+KO=$STAGE/foliore/koreader
+[ "$(cat "$KO/git-rev")" = "$KOREADER_VERSION" ] || { echo "unexpected KOReader $(cat "$KO/git-rev")" >&2; exit 1; }
+
+# Foliore: the plugin (its version written in) and the patch.
+cp -R foliore.koplugin "$KO/plugins/foliore.koplugin"
+printf -- '--- The version of Foliore for the Kindle (tools/build.sh writes it into the package).\nreturn "%s"\n' "$VERSION" \
+    >"$KO/plugins/foliore.koplugin/foliore/version.lua"
+mkdir -p "$KO/patches"
+cp patches/*.lua "$KO/patches/"
+
+# The scriptlet, its cover as a data URI (the Kindle keeps it as the book's thumbnail).
+while IFS= read -r line; do
+    if [ "$line" = "# Icon: @ICON@" ]; then
+        printf '# Icon: data:image/png;base64,'
+        base64 -w0 launcher/cover.png
+        printf '\n'
+    else
+        printf '%s\n' "$line"
+    fi
+done <launcher/Foliore.sh >"$STAGE/documents/Foliore.sh"
+head -c 4096 "$STAGE/documents/Foliore.sh" | head -n 6 | grep -q '^# Icon: data:image/png;base64,' || { echo "the scriptlet has no icon" >&2; exit 1; }
+
+mkdir -p dist
+NAME=foliore-kindle-${VERSION}.zip
+rm -f "dist/$NAME"
+(cd "$STAGE" && zip -qr9X "$REPO/dist/$NAME" foliore documents)
+(cd dist && sha256sum "$NAME" >"$NAME.sha256")
+
+# Release notes: the CHANGELOG section for this version. A version given must
+# have one; a test build falls back to the Unreleased section.
+notes() {
+    awk -v version="$1" '
+        index($0, "## [" version "]") == 1 { printing = 1; next }
+        printing && /^## / { exit }
+        printing { print }
+    ' CHANGELOG.md
+}
+notes "$VERSION" >dist/notes.md
+if [ ! -s dist/notes.md ]; then
+    if [ $# -gt 0 ]; then
+        echo "CHANGELOG.md has no section for $VERSION" >&2
+        exit 1
+    fi
+    notes Unreleased >dist/notes.md
+fi
+
+echo "Built dist/$NAME"

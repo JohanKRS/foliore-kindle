@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT
+        # The Ubuntu archive sometimes answers 503 for a while: retry each download with a growing delay.
+        run: sudo apt-get -o Acquire::Retries=6 update && sudo apt-get -o Acquire::Retries=6 install -y luajit
+      - name: Every Lua file loads
+        run: luajit tests/syntax.lua $(git ls-files '*.lua')
+      - name: Places and reading time waiting to be sent
+        run: luajit tests/queue.lua
+      - name: What the AI sees of a book
+        run: luajit tests/booktools.lua
+
+  package:
+    name: Release zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the zip
+        run: tools/build.sh
+      - name: Check its contents
+        run: |
+          version=$(sed -n 's/^return "\(.*\)"$/\1/p' foliore.koplugin/foliore/version.lua)
+          zip="dist/foliore-kindle-$version.zip"
+          unzip -Z1 "$zip" > dist/files.txt
+          for file in documents/Foliore.sh foliore/koreader/koreader.sh foliore/koreader/reader.lua \
+              foliore/koreader/plugins/foliore.koplugin/main.lua foliore/koreader/plugins/foliore.koplugin/foliore/strings.lua \
+              foliore/koreader/patches/2-foliore.lua; do
+            grep -qx "$file" dist/files.txt || { echo "the zip lacks $file"; exit 1; }
+          done
+          if grep -E 'zz-dev|^tests/|^tools/|\.dev-home|settings\.reader\.lua|foliore\.koplugin/(tests|tools)/' dist/files.txt; then
+            echo "the zip has files it must not"; exit 1
+          fi
+          # The Kindle reads a scriptlet's header from its first six lines only.
+          unzip -p "$zip" documents/Foliore.sh | head -n 6 | cut -c1-40 > dist/header.txt
+          cat dist/header.txt
+          for line in '# Name: Foliore' '# Icon: data:image/png;base64,' '# DontUseFBInk'; do
+            grep -q "^$line" dist/header.txt || { echo "the scriptlet's header lacks $line"; exit 1; }
+          done
+          unzip -p "$zip" foliore/koreader/plugins/foliore.koplugin/foliore/version.lua | grep -qx "return \"$version\""
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foliore-kindle
+          path: |
+            dist/foliore-kindle-*.zip
+            dist/foliore-kindle-*.zip.sha256
+          retention-days: 14

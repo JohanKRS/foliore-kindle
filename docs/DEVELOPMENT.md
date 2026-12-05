@@ -13,7 +13,7 @@ built and tested.
    for a Colorsoft's full size). It links the plugin and the patches into that
    KOReader and keeps its settings in `.dev-home/`, apart from any KOReader of
    your own.
-3. Sign in with the address of a Foliore (0.27 or later) and a code from
+3. Sign in with the address of a Foliore (0.28 or later, or main) and a code from
    Settings › Devices. A local Foliore (`php -S 127.0.0.1:8123 tools/dev-router.php`
    in foliore-web) is reached as `http://127.0.0.1:8123/`.
 
@@ -53,9 +53,37 @@ chapter's file the way a browser does, compares the two texts without their
 spaces, and looks for a few words of the place nearest to where the count
 says; a place from the web becomes the page that holds it.
 
+## Words in each language
+
+The app speaks the web's eight languages, in the web's own words.
+`foliore/strings.lua` is made by `node tools/i18n/strings.mjs
+[foliore-web/assets/i18n]` from the web's translations: `tools/i18n/strings.json`
+names, for each of the app's keys, the web's key it takes (and how its
+placeholders are named here), or gives the text in every language for the few
+things only the Kindle says. Change those and run it again; never edit
+`strings.lua`. `foliore/dates.lua` (months, days, numbers) is made the same way
+by `tools/i18n/dates.mjs`, from the browser's own formats.
+
+## The release
+
+`tools/build.sh [version]` writes `dist/foliore-kindle-<version>.zip`: KOReader
+for the Kindle (`kindlehf`) in the version the app is built on, downloaded once
+from KOReader's own server and checked against its SHA-256, with the plugin in
+`plugins/` and the patch in `patches/`, under `foliore/koreader/`; and
+`documents/Foliore.sh`, made from `launcher/Foliore.sh` with `launcher/cover.png`
+written into its `# Icon:` line. The Kindle reads a scriptlet's header from its
+first six lines only.
+
+The version is the one in `foliore/version.lua`. One with a suffix
+(`0.1.0-dev`) is never released; when a version without one reaches main, the
+Release workflow builds it and publishes it on GitHub with its CHANGELOG.md
+section. Every pull request builds the zip too (CI › Release zip), and keeps it
+for two weeks as the run's artifact.
+
 ## Tests
 
-- `luajit tests/queue.lua` (KOReader's luajit, from the repository's root):
+- `luajit tests/syntax.lua $(git ls-files '*.lua')`: every Lua file loads.
+- `luajit tests/queue.lua` (KOReader's luajit or any LuaJIT, from the repository's root):
   how places and reading time wait to be sent offline.
 - `luajit tests/booktools.lua`: what the AI sees of a book in the reader's
   conversation (searches, sections, the contents, the passages it points to),

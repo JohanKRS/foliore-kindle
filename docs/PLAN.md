@@ -75,10 +75,15 @@ stats, AI conversations). New:
   browser, hide KOReader's menus in the reader, and draw the sleep screen.
 - `launcher/`: how the Kindle starts it: a scriptlet (`Foliore.sh` in
   `documents/`) that shows in the Kindle's library as a book with its own
-  cover (`# Name:`, `# Author:` and `# Icon:` lines), and a KUAL entry.
+  cover (`# Name:`, `# Author:` and `# Icon:` lines, the cover written in as a
+  data URI). No KUAL entry: on current firmware KUAL is obsolete, and
+  scriptlets took its place.
 - `tools/build.sh`: downloads the fixed KOReader release for the Kindle
   (`kindlehf`, firmware 5.16.3 and later), adds the plugin and patches, and
-  writes the release zip. GitHub Actions publishes it.
+  writes the release zip, laid out as the Kindle's storage: `foliore/koreader/`
+  (apart from any KOReader in `koreader/`, with its own settings) and
+  `documents/Foliore.sh`. GitHub Actions publishes it when a new version
+  reaches main.
 
 ## Order
 
