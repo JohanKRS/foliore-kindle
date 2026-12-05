@@ -404,8 +404,25 @@ function Library:paint(bb)
 
     if self.status then
         local face = Theme.face(Theme.SANS, 13.5)
-        local tw = Theme.textWidth(self.status, face)
-        Theme.text(bb, math.floor((w - tw) / 2), top + S(28) - self.offset, self.status, face, p.muted)
+        local ly = top + S(28) - self.offset
+        if self.retry then
+            -- "Not downloaded: Dom Casmurro · Try again", centred, Try again in brass.
+            local bold = Theme.face(Theme.SANS_BOLD, 13.5)
+            local again, sep = I18n.t("sync.retry"), "  ·  "
+            local sw, aw = Theme.textWidth(sep, face), Theme.textWidth(again, bold)
+            local room = w - S(36) - sw - aw
+            local tw = math.min(Theme.textWidth(self.status, face), room)
+            local x = math.floor((w - tw - sw - aw) / 2)
+            x = x + Theme.text(bb, x, ly, self.status, face, p.muted, room)
+            x = x + Theme.text(bb, x, ly, sep, face, p.muted)
+            Theme.text(bb, x, ly, again, bold, p.brass_ink)
+            if ly > top then
+                self:tap(x - S(10), ly - S(24), aw + S(20), S(36), function() Sync.start() end)
+            end
+        else
+            local tw = Theme.textWidth(self.status, face)
+            Theme.text(bb, math.floor((w - tw) / 2), ly, self.status, face, p.muted)
+        end
     end
     if self.filters then
         -- "Showing only: Reading · Show all", centred, Show all in brass.
@@ -550,9 +567,40 @@ function Library:said(count)
     return count
 end
 
+--- What a sync did not bring, as the line names it: "Dom Casmurro", or "Dom Casmurro and 2 more".
+function Library.missedNames(missed)
+    local names, seen = {}, {}
+    local dictionaries = (Store.get("dictionaries") or {}).list or {}
+    for _, item in ipairs(missed or {}) do
+        local name
+        if item.kind == "dictionary" then
+            for _, entry in ipairs(dictionaries) do
+                if entry.id == item.id then name = entry.name end
+            end
+            name = name or item.id
+        elseif item.kind == "dictionaries" then
+            name = I18n.t("sync.dictionariesName")
+        else
+            local book = item.id and Store.book(item.id)
+            name = book and book.title
+        end
+        if name and not seen[name] then
+            seen[name] = true
+            names[#names + 1] = name
+        end
+    end
+    if #names == 0 then
+        return nil
+    elseif #names == 1 then
+        return names[1]
+    end
+    return I18n.t("sync.more", { title = names[1], count = #names - 1 })
+end
+
 function Library:onSync(event)
     local phase = event.phase
     local had_status = self.status ~= nil
+    self.retry = nil
     if phase == "list" then
         if #Store.books() == 0 then
             self.status = I18n.t("sync.first")
@@ -572,7 +620,11 @@ function Library:onSync(event)
         self.sync_progress = nil
         if (event.failures or 0) > 0 then
             self.first = false
-            self.status = I18n.t(event.error == "space" and "sync.space" or "sync.partial", { count = event.failures })
+            local names = event.error ~= "space" and Library.missedNames(event.missed)
+            self.status = names and I18n.t("sync.missed", { names = names })
+                or I18n.t(event.error == "space" and "sync.space" or "sync.partial", { count = event.failures })
+            -- Low storage stays until there is room; anything else can be tried again now.
+            self.retry = event.error ~= "space"
         elseif self.first then
             self.first = false
             self.status = I18n.t("sync.done")
