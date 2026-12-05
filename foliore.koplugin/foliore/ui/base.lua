@@ -1,7 +1,13 @@
 --[[--
 What every Foliore screen is: the whole screen, painted by the screen itself,
 with the places that answer a tap noted while it paints, and a part that
-scrolls by the finger (a swipe moves it by the swipe's length).
+scrolls by the finger (a swipe turns a page of it, a slow drag moves it with
+the finger).
+
+A tap is a tap only where the finger came down: one that slid off its place
+(a short flick, which the Kindle's panel can report as a tap) scrolls, and a
+tap on what scrolls just after it scrolled, before the e-ink shows the new
+page, does nothing.
 
 A screen sets, in setup(), what it needs, and paints in paint(bb). While it
 paints it calls self:tap(x, y, w, h, action) for each place that does
@@ -14,8 +20,17 @@ local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local UIManager = require("ui/uimanager")
 local Refresh = require("foliore/ui/refresh")
+local Theme = require("foliore/theme")
 local logger = require("logger")
 local Screen = Device.screen
+local time = require("ui/time")
+
+local S = Theme.S
+
+-- How far a finger may slide and still tap (about 2 mm on the Kindle's screen).
+local SLOP = 12
+-- How long after a scroll a tap on what scrolls is taken as part of it.
+local SETTLE_MS = 500
 
 local Base = InputContainer:extend{
     name = "foliore",
@@ -80,7 +95,33 @@ local function find(taps, pos, key)
     end
 end
 
+--- Whether a tap is really one: not a flick (which scrolls instead), not on a page still turning.
+function Base:isTap(ges)
+    local down = self.touch
+    self.touch = nil
+    local pos = ges.pos
+    if down and inScroll(self, down.y) then
+        local dx, dy = pos.x - down.x, pos.y - down.y
+        if math.abs(dy) >= S(SLOP) and math.abs(dy) >= math.abs(dx) then
+            -- A page, as a swipe turns it (but no pull at the top: a slid tap shouldn't sync).
+            self:scrollBy(self:pageStep(dy < 0 and 1 or -1))
+            self.scrolled_at = ges.time
+            return false
+        elseif math.abs(dx) >= S(SLOP) then
+            return false
+        end
+    end
+    if self.scrolled_at and ges.time and inScroll(self, pos.y)
+            and time.to_ms(ges.time - self.scrolled_at) < SETTLE_MS then
+        return false
+    end
+    return true
+end
+
 function Base:onFolioreTap(_, ges)
+    if not self:isTap(ges) then
+        return true
+    end
     local t = find(self.taps, ges.pos, "action")
     if t then
         t.action(ges)
@@ -131,11 +172,18 @@ function Base:pageStep(dir)
 end
 
 function Base:onFolioreSwipe(_, ges)
+    self.touch = nil
     if not inScroll(self, ges.pos.y) then
         return true
     end
     self.pan_from = nil
-    local direction = ges.direction
+    self.scrolled_at = ges.time
+    self:flick(ges.direction)
+    return true
+end
+
+--- A swipe in direction: a page up or down, the pull at the top, or sideways.
+function Base:flick(direction)
     if direction == "north" or direction == "northeast" or direction == "northwest" then
         self:scrollBy(self:pageStep(1))
     elseif direction == "south" or direction == "southeast" or direction == "southwest" then
@@ -148,10 +196,10 @@ function Base:onFolioreSwipe(_, ges)
     elseif self.onSideSwipe then
         self:onSideSwipe(direction)
     end
-    return true
 end
 
 function Base:onFolioreTouch(_, ges)
+    self.touch = { x = ges.pos.x, y = ges.pos.y }
     self.pan_from = inScroll(self, ges.pos.y) and ges.pos.y or nil
     return false
 end
@@ -168,8 +216,10 @@ function Base:onFoliorePanRelease(_, ges)
         self:scrollBy(-ges.relative.y * 2)
         return true
     end
+    self.touch = nil
     if self.pan_from then
         self:scrollBy(self.pan_from - ges.pos.y)
+        self.scrolled_at = ges.time
         self.pan_from = nil
     end
     return true
@@ -180,8 +230,10 @@ function Base:onFolioreHoldPan()
 end
 
 function Base:onFolioreHoldRelease(_, ges)
+    self.touch = nil
     if self.pan_from then
         self:scrollBy(self.pan_from - ges.pos.y)
+        self.scrolled_at = ges.time
         self.pan_from = nil
     end
     return true
