@@ -10,6 +10,7 @@ local Settings = require("foliore/settings")
 local Store = require("foliore/store")
 local Sync = require("foliore/sync")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local I18n = require("foliore/i18n")
 
 local App = {
@@ -143,7 +144,7 @@ end
 --- A series' screen (a stack tapped, a series in the statistics): its books in their order.
 function App.showSeries(name)
     if App.series then
-        UIManager:close(App.series, "ui")
+        UIManager:close(App.series, Refresh.SCREEN)
         App.series = nil
     end
     local Library = require("foliore/ui/library")
@@ -159,12 +160,12 @@ function App.showSeries(name)
         onOptions = function(options) App.organized(options) end,
         onSeries = function(other) App.showSeries(other) end,
     }
-    App.series:show("ui")
+    App.series:show(Refresh.SCREEN)
 end
 
 function App.closeSeries()
     if App.series then
-        UIManager:close(App.series, "ui")
+        UIManager:close(App.series, Refresh.SCREEN)
         App.series = nil
     end
 end
@@ -187,12 +188,12 @@ function App.openBook(book)
         onAI = function(anchor) App.showAiMenu(anchor, App.book, book) end,
     }
     App.state.book_offset = 0
-    App.book:show("ui")
+    App.book:show(Refresh.SCREEN)
 end
 
 function App.closeBook()
     if App.book then
-        UIManager:close(App.book, "ui")
+        UIManager:close(App.book, Refresh.SCREEN)
         App.book = nil
     end
     -- What changed on the page (a mark, a rating) shows in the grid too.
@@ -322,7 +323,7 @@ end
 function App.backToLibrary()
     for _, key in ipairs({ "settings", "stats", "series" }) do
         if App[key] then
-            UIManager:close(App[key], "ui")
+            UIManager:close(App[key], Refresh.SCREEN)
             App[key] = nil
         end
     end
@@ -359,7 +360,7 @@ function App.showSettings()
     App.settings = Settings_:new{
         onBack = function()
             if App.settings then
-                UIManager:close(App.settings, "ui")
+                UIManager:close(App.settings, Refresh.SCREEN)
                 App.settings = nil
             end
         end,

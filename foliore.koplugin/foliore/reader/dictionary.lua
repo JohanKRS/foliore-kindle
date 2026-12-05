@@ -22,6 +22,7 @@ local Languages = require("foliore/languages")
 local Store = require("foliore/store")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local logger = require("logger")
 local util = require("util")
 local Screen = Device.screen
@@ -553,7 +554,7 @@ function Lookup:close()
         return
     end
     self.closed = true
-    UIManager:close(self, "ui", self.box)
+    UIManager:close(self, Refresh.WINDOW, self.box)
     if self.html then
         self.html:free()
         self.html = nil

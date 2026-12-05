@@ -5,6 +5,7 @@ Organize), the header of a book's page (Back and ✦), and the bottom bar
 upright tablet.
 ]]
 local Covers = require("foliore/ui/covers")
+local Device = require("device")
 local Geom = require("ui/geometry")
 local I18n = require("foliore/i18n")
 local Paths = require("foliore/paths")
@@ -18,13 +19,17 @@ local Chrome = {}
 
 Chrome.HEADER = 64
 Chrome.BAR = 70
+-- The library's margin at the sides, the header's and the grid's.
+Chrome.MARGIN = 28
+-- How much higher than on the phone the book in the bottom bar stands, with the words centred in the bar.
+Chrome.LIFT = 4
 
 --- The library's header. opts: search (the text searched), onSearch, onAI, onOrganize, organize_open.
 function Chrome.header(screen, bb, opts)
     local p = Theme.palette()
     local w = bb:getWidth()
     Theme.rect(bb, 0, 0, w, S(Chrome.HEADER), p.bg)
-    Theme.text(bb, S(36), S(45), "Foliore", Theme.face(Theme.SERIF, 36), p.ink)
+    Theme.text(bb, S(Chrome.MARGIN), S(45), "Foliore", Theme.face(Theme.SERIF, 36), p.ink)
 
     -- The search in the page's middle, as wide on either side as the name leaves it.
     local px, py, pw, ph = Chrome.searchBox(w)
@@ -44,9 +49,9 @@ function Chrome.header(screen, bb, opts)
     end
 
     local icon = S(26)
-    local ax = w - S(36) - icon - S(52)
+    local ax = w - S(Chrome.MARGIN) - icon - S(52)
     Chrome.ai(screen, bb, ax, icon, opts)
-    local ox = w - S(36) - icon
+    local ox = w - S(Chrome.MARGIN) - icon
     -- While its window is open the button only changes its colour, as on the web.
     Theme.paintIcon(bb, "tune", ox, S(19), icon, opts.organize_open and p.hex.brass or p.hex.ink)
     screen:tap(ox - S(10), 0, icon + S(26), S(Chrome.HEADER), opts.onOrganize)
@@ -153,7 +158,8 @@ function Chrome.bottomBar(screen, bb, opts)
     Theme.rect(bb, 0, top, w, h - top, p.bg)
     Theme.rect(bb, 0, top, w, line, p.ink)
     local third = math.floor(w / 3)
-    local label_y = h - S(14)
+    -- Icon and word centred in the bar, every word on one line; the book in the middle rises with them.
+    local label_y = top + S(52)
     local face = Theme.face(Theme.SANS, 13.5)
     local bold = Theme.face(Theme.SANS_BOLD, 13.5)
 
@@ -161,7 +167,7 @@ function Chrome.bottomBar(screen, bb, opts)
     local active = opts.active == "library"
     local icon = S(27)
     local cx = math.floor(third / 2)
-    Theme.paintIcon(bb, "library", cx - math.floor(icon / 2), top + S(17), icon, active and p.hex.brass or p.hex.ink)
+    Theme.paintIcon(bb, "library", cx - math.floor(icon / 2), top + S(13), icon, active and p.hex.brass or p.hex.ink)
     local lf = active and bold or face
     local label = I18n.t("nav.library")
     Theme.text(bb, cx - math.floor(Theme.textWidth(label, lf) / 2), label_y, label, lf, active and p.brass_ink or p.ink)
@@ -171,10 +177,10 @@ function Chrome.bottomBar(screen, bb, opts)
     cx = math.floor(w / 2)
     local book = opts.book
     if book then
-        Chrome.rise(bb, cx, top, line)
+        Chrome.rise(bb, cx, top, line, Chrome.LIFT)
         -- 36 by 52, as on the phone: the cover fills it, cut to the middle (as object-fit: cover).
         local cw, ch = S(36), S(52)
-        local cx0, cy = cx - math.floor(cw / 2), top - S(15)
+        local cx0, cy = cx - math.floor(cw / 2), top - S(15 + Chrome.LIFT)
         local ratio = Covers.ratio(book.id, false)
         local iw, ih = cw, math.floor(cw * ratio + 0.5)
         if ih < ch then
@@ -195,13 +201,13 @@ function Chrome.bottomBar(screen, bb, opts)
         lf = active and bold or face
         label = opts.label or I18n.t("nav.continue")
         Theme.text(bb, cx - math.floor(Theme.textWidth(label, lf) / 2), label_y, label, lf, active and p.brass_ink or p.ink)
-        screen:tap(third, top - S(20), w - 2 * third, h - top + S(20), opts.onBook)
+        screen:tap(third, top - S(20 + Chrome.LIFT), w - 2 * third, h - top + S(20 + Chrome.LIFT), opts.onBook)
     end
 
     -- The account
     cx = w - math.floor(third / 2)
     local size = S(28)
-    Chrome.avatar(bb, cx - math.floor(size / 2), top + S(13), size)
+    Chrome.avatar(bb, cx - math.floor(size / 2), top + S(12), size)
     local account = Store.get("account")
     label = account and account.username or ""
     active = opts.active == "account"
@@ -217,22 +223,26 @@ phone: 58 wide and 20 over the bar's line, round at the top and curving into
 the bar at its foot, filled with the bar's colour; the line goes up and over
 it, unbroken. cx: its middle; top: the bar's line (line pixels thick).
 ]]
-function Chrome.rise(bb, cx, top, line)
+function Chrome.rise(bb, cx, top, line, lift)
+    lift = lift or 0
     local p = Theme.palette()
-    local w, h = S(58), S(21)
+    local tall = 21 + lift
+    local w, h = S(58), S(tall)
     local x, y = cx - math.floor(w / 2), top + line - h
     -- The line's width in the drawing's units (58 across), so that it matches the bar's.
     local t = line * 58 / w
     local half = t / 2
-    local xl, xr, yb, yt = 6 + half, 52 - half, 21 - half, half
+    local xl, xr, yb, yt = 6 + half, 52 - half, tall - half, half
     local path = string.format(
         "M0 %.3f H%.3f A6 6 0 0 0 %.3f %.3f V%.3f A6.5 6.5 0 0 1 %.3f %.3f H%.3f A6.5 6.5 0 0 1 %.3f %.3f V%.3f A6 6 0 0 0 %.3f %.3f H58",
         yb, xl - 6, xl, yb - 6, yt + 6.5, xl + 6.5, yt, xr - 6.5, xr, yt + 6.5, yb - 6, xr + 6, yb)
-    local svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 58 21" width="' .. w .. '" height="' .. h .. '">'
-        .. '<path fill="' .. p.hex.bg .. '" d="M0 20h.5A5.5 5.5 0 0 0 6 14.5V7a7 7 0 0 1 7-7h32a7 7 0 0 1 7 7v7.5a5.5 5.5 0 0 0 5.5 5.5h.5v1H0z"/>'
+    local fill = string.format("M0 %.1fh.5A5.5 5.5 0 0 0 6 %.1fV7a7 7 0 0 1 7-7h32a7 7 0 0 1 7 7v%.1fa5.5 5.5 0 0 0 5.5 5.5h.5v1H0z",
+        tall - 1, tall - 6.5, tall - 13.5)
+    local svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 58 ' .. tall .. '" width="' .. w .. '" height="' .. h .. '">'
+        .. '<path fill="' .. p.hex.bg .. '" d="' .. fill .. '"/>'
         .. '<path fill="none" stroke="' .. p.hex.ink .. '" stroke-width="' .. string.format("%.3f", t) .. '" d="' .. path .. '"/>'
         .. "</svg>"
-    local shape = Theme.svg("rise-" .. p.hex.bg:sub(2) .. p.hex.ink:sub(2) .. "-" .. line, svg, w, h)
+    local shape = Theme.svg("rise-" .. p.hex.bg:sub(2) .. p.hex.ink:sub(2) .. "-" .. line .. "-" .. lift, svg, w, h)
     if shape then
         -- The bar's own line stops under the rise; the drawing carries it over.
         Theme.rect(bb, x, top, w, line, p.bg)
@@ -246,6 +256,38 @@ function Chrome.progress(bb, x, y, w, h, fraction)
     local done = math.floor(w * math.max(0, math.min(1, fraction)) + 0.5)
     bb:lightenRect(x + done, y, w - done, h, 0.55)
     Theme.rect(bb, x, y, done, h, p.brass)
+end
+
+--- The battery, ending at right on the line at cy: "78%" and its outline,
+--- with a bolt while it charges. Returns where it starts.
+function Chrome.battery(bb, right, cy)
+    if not Device:hasBattery() then
+        return right
+    end
+    local pd = Device:getPowerDevice()
+    local ok, level = pcall(pd.getCapacity, pd)
+    if not ok or type(level) ~= "number" then
+        return right
+    end
+    level = math.max(0, math.min(100, math.floor(level + 0.5)))
+    local charging = select(2, pcall(pd.isCharging, pd)) == true
+    local p = Theme.palette()
+    local w, h, nub, line = S(25), S(13), S(2), math.max(1, S(1.5))
+    local x, y = right - nub - w, cy - math.floor(h / 2)
+    Theme.border(bb, x, y, w, h, line, p.ink, S(3))
+    Theme.rect(bb, x + w, cy - S(3), nub, S(6), p.ink)
+    local pad = line + math.max(1, S(1.5))
+    Theme.rect(bb, x + pad, y + pad, math.floor((w - 2 * pad) * level / 100 + 0.5), h - 2 * pad, p.ink)
+    local face = Theme.face(Theme.SANS, 15)
+    local text = I18n.t("reader.percent", { percent = level })
+    local tx = x - S(8) - Theme.textWidth(text, face)
+    Theme.text(bb, tx, cy + S(5), text, face, p.muted)
+    if charging then
+        local icon = S(18)
+        tx = tx - S(2) - icon
+        Theme.paintIcon(bb, "charging", tx, cy - math.floor(icon / 2), icon, p.hex.muted)
+    end
+    return tx
 end
 
 return Chrome

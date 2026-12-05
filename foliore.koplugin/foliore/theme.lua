@@ -150,14 +150,51 @@ Theme.SERIF = pluginFont("CormorantGaramond-Medium.ttf")
 Theme.SERIF_REGULAR = pluginFont("CormorantGaramond-Regular.ttf")
 Theme.SERIF_BOLD = pluginFont("CormorantGaramond-SemiBold.ttf")
 Theme.SERIF_ITALIC = pluginFont("CormorantGaramond-Italic.ttf")
+Theme.SERIF_BOLDER = pluginFont("CormorantGaramond-Bold.ttf")
 Theme.SANS = "NotoSans-Regular.ttf"
+Theme.SANS_MEDIUM = pluginFont("NotoSans-Medium.ttf")
+Theme.SANS_SEMIBOLD = pluginFont("NotoSans-SemiBold.ttf")
 Theme.SANS_BOLD = "NotoSans-Bold.ttf"
 
 local FONT_FILES = {
     [Theme.SERIF] = "CormorantGaramond-Medium.ttf",
     [Theme.SERIF_REGULAR] = "CormorantGaramond-Regular.ttf",
     [Theme.SERIF_BOLD] = "CormorantGaramond-SemiBold.ttf",
+    [Theme.SERIF_BOLDER] = "CormorantGaramond-Bold.ttf",
 }
+
+--[[--
+The size and weight of the text one reads in the app (the library's books, a
+book's page, its About), as Settings › Text chose: a size (a factor of the
+sizes drawn) and a weight, each face a step heavier.
+]]
+Theme.TEXT_SIZES = { { "normal", 1 }, { "large", 1.15 }, { "larger", 1.3 }, { "largest", 1.5 } }
+Theme.TEXT_WEIGHTS = { "normal", "medium", "strong" }
+local WEIGHTED = {
+    normal = { title = Theme.SERIF_BOLD, serif = Theme.SERIF, body = Theme.SANS, bold = Theme.SANS_BOLD },
+    medium = { title = Theme.SERIF_BOLDER, serif = Theme.SERIF_BOLD, body = Theme.SANS_MEDIUM, bold = Theme.SANS_BOLD },
+    strong = { title = Theme.SERIF_BOLDER, serif = Theme.SERIF_BOLDER, body = Theme.SANS_SEMIBOLD, bold = Theme.SANS_BOLD },
+}
+
+function Theme.textScale()
+    local chosen = Settings.get("text_size")
+    for _, size in ipairs(Theme.TEXT_SIZES) do
+        if size[1] == chosen then
+            return size[2]
+        end
+    end
+    return 1
+end
+
+function Theme.textWeight()
+    local chosen = Settings.get("text_weight")
+    return WEIGHTED[chosen] and chosen or "normal"
+end
+
+--- A face of the text one reads: kind "title" (the serif of titles), "serif" (the About's), "body" or "bold", px before the size chosen.
+function Theme.reading(kind, px, lining)
+    return Theme.face(WEIGHTED[Theme.textWeight()][kind], px * Theme.textScale(), lining)
+end
 
 local DIGITS = { zero = 0, one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9 }
 local lining_glyphs = {}
@@ -479,7 +516,8 @@ function Theme.wrap(text, face, width, max_lines, bold)
     local n = #lines
     if n >= 2 and not lines[n]:find(" ") then
         local before, moved = lines[n - 1]:match("^(.*) (%S+)$")
-        if before and Theme.textWidth(moved .. " " .. lines[n], face, bold) <= width then
+        -- A word goes down only when the line above keeps two: "O / Primeiro Mapa" is no better.
+        if before and before:find(" ") and Theme.textWidth(moved .. " " .. lines[n], face, bold) <= width then
             lines[n - 1] = before
             lines[n] = moved .. " " .. lines[n]
         end

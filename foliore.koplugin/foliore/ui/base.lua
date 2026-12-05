@@ -13,6 +13,7 @@ local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local logger = require("logger")
 local Screen = Device.screen
 
@@ -113,11 +114,21 @@ function Base:scrollBy(dy)
     if offset ~= self.offset then
         self.offset = offset
         self:onScrolled()
-        self:refresh("ui", Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
+        self.scrolls = (self.scrolls or 0) + 1
+        local mode = self.scrolls % Refresh.FLASH_EVERY == 0 and Refresh.FLASH or Refresh.SCROLL
+        self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
     end
 end
 
 function Base:onScrolled() end
+
+--[[--
+How far a swipe moves what scrolls: a page, as the Kindle's own library turns
+them (dir 1 down the content, -1 up). A slow drag moves it with the finger.
+]]
+function Base:pageStep(dir)
+    return dir * math.floor(self.scroll.height * 0.85)
+end
 
 function Base:onFolioreSwipe(_, ges)
     if not inScroll(self, ges.pos.y) then
@@ -126,13 +137,13 @@ function Base:onFolioreSwipe(_, ges)
     self.pan_from = nil
     local direction = ges.direction
     if direction == "north" or direction == "northeast" or direction == "northwest" then
-        self:scrollBy(ges.distance)
+        self:scrollBy(self:pageStep(1))
     elseif direction == "south" or direction == "southeast" or direction == "southwest" then
         if self.offset == 0 and self.onPullDown then
             -- Pulled down at the top: the screen's refresh (the library syncs).
             self:onPullDown()
         else
-            self:scrollBy(-ges.distance)
+            self:scrollBy(self:pageStep(-1))
         end
     elseif self.onSideSwipe then
         self:onSideSwipe(direction)
@@ -178,24 +189,24 @@ end
 
 function Base:onFolioreScrollDown()
     if self.scroll then
-        self:scrollBy(math.floor(self.scroll.height * 0.85))
+        self:scrollBy(self:pageStep(1))
     end
     return true
 end
 
 function Base:onFolioreScrollUp()
     if self.scroll then
-        self:scrollBy(-math.floor(self.scroll.height * 0.85))
+        self:scrollBy(self:pageStep(-1))
     end
     return true
 end
 
 function Base:show(mode)
-    UIManager:show(self, mode or "flashui")
+    UIManager:show(self, mode or Refresh.SCREEN)
 end
 
 function Base:close()
-    UIManager:close(self, "ui")
+    UIManager:close(self, Refresh.SCREEN)
 end
 
 return Base

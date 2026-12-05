@@ -19,6 +19,8 @@ local S = Theme.S
 
 local Book = Base:extend{
     name = "foliore_book",
+    -- Covers are pictures: the Kindle dithers them when it refreshes.
+    dithered = true,
 }
 
 function Book:setup()
@@ -43,14 +45,20 @@ function Book:book()
     return Store.book(self.id) or self.fallback
 end
 
+--- The page's faces, at the size and weight of Settings › Text (k: the size's factor).
 local function faces()
     return {
-        title = Theme.face(Theme.SERIF_BOLD, 33),
-        author = Theme.face(Theme.SANS, 16),
-        series = Theme.face(Theme.SANS, 15),
-        about = Theme.face(Theme.SERIF, 18.5),
+        title = Theme.reading("title", 33),
+        author = Theme.reading("body", 16),
+        series = Theme.reading("body", 15),
+        about = Theme.reading("serif", 18.5),
         mark = Theme.face(Theme.SANS_BOLD, 13.5),
+        k = Theme.textScale(),
     }
+end
+
+function Book:onFolioreTextChanged()
+    self:layout()
 end
 
 --- Places the page's parts in what scrolls (the text is broken into lines once).
@@ -73,11 +81,11 @@ function Book:layout()
     L.title_line = math.floor(f.title.size * 1.1 + 0.5)
     y = y + #L.title * L.title_line + S(5)
     L.author_y = y
-    y = y + S(22)
+    y = y + S(22 * f.k)
     L.series = Library.series(book)
     if L.series then
         L.series_y = y + S(2)
-        y = y + S(24)
+        y = y + S(24 * f.k)
     end
     L.stars_y = y + S(6)
     y = L.stars_y + S(30) + S(14)
@@ -150,10 +158,10 @@ function Book:paintBook(bb, book, y0, p, f)
         base = base + L.title_line
     end
     local author = book.authors and book.authors[1] or I18n.t("book.unknownAuthor")
-    Theme.text(bb, x, y0 + L.author_y + S(17), author, f.author, p.muted, w - S(88) - L.mark_w)
+    Theme.text(bb, x, y0 + L.author_y + S(17 * f.k), author, f.author, p.muted, w - S(88) - L.mark_w)
     if L.series then
-        Theme.paintIcon(bb, "bookmark", x - S(2), y0 + L.series_y + S(1), S(18), p.hex.brass_ink)
-        Theme.text(bb, x + S(20), y0 + L.series_y + S(15), L.series, f.series, p.brass_ink, w - S(108) - L.mark_w)
+        Theme.paintIcon(bb, "bookmark", x - S(2), y0 + L.series_y + S(1), S(18 * f.k), p.hex.brass_ink)
+        Theme.text(bb, x + S(20 * f.k), y0 + L.series_y + S(15 * f.k), L.series, f.series, p.brass_ink, w - S(88 + 20 * f.k) - L.mark_w)
     end
 
     -- The stars: a tap on one gives that many, on the last one given takes them.

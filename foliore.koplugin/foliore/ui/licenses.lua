@@ -1,6 +1,6 @@
 --[[--
 Licenses and acknowledgements (Settings › About): the app's license and those
-of the work it carries (KOReader, Cormorant Garamond, Material Icons, the
+of the work it carries (KOReader, Cormorant Garamond, Noto Sans, Material Icons, the
 dictionaries from Wiktionary), then thanks, as the README has them. A page
 that scrolls.
 ]]
@@ -23,6 +23,7 @@ local function entries()
         { name = I18n.t("licenses.app"), license = "GPL-3.0" },
         { name = "KOReader v2026.07.2", license = "AGPL-3.0 · koreader.rocks" },
         { name = "Cormorant Garamond", license = "OFL-1.1 · Cormorant Project Authors" },
+        { name = "Noto Sans", license = "OFL-1.1 · Noto Project Authors" },
         { name = "Material Icons", license = "Apache-2.0 · Google" },
         { name = I18n.t("about.wiktionaryName"), license = "CC BY-SA 4.0", text = I18n.t("about.wiktionary") },
     }
@@ -108,18 +109,20 @@ end
 
 --- The page laid out once: lines with their face, colour and place from the top of what scrolls.
 function Licenses:layout(width)
+    -- At the size and weight of Settings › Text (k: the size's factor).
+    local k = Theme.textScale()
     local f = {
-        name = Theme.face(Theme.SANS_BOLD, 16),
-        license = Theme.face(Theme.SANS, 14),
-        text = Theme.face(Theme.SANS, 14),
-        heading = Theme.face(Theme.SERIF, 24),
+        name = Theme.reading("bold", 16),
+        license = Theme.reading("body", 14),
+        text = Theme.reading("body", 14),
+        heading = Theme.reading("serif", 24),
     }
     local p = Theme.palette()
     local lines = {}
     local y = 8
     local function add(text, face, color, height)
         lines[#lines + 1] = { text = text, face = face, color = color, y = y }
-        y = y + height
+        y = y + height * k
     end
     local function paragraph(text, face, color)
         for _, line in ipairs(wrap(text, face, width)) do
@@ -142,6 +145,7 @@ function Licenses:layout(width)
     y = y + 14
     paragraph(I18n.t("licenses.independent"), f.text, p.muted)
     self.lines = lines
+    self.k = k
     self.content = S(y + 24)
 end
 
@@ -160,9 +164,9 @@ function Licenses:paint(bb)
     for _, line in ipairs(self.lines) do
         local y = top + S(line.y) - self.offset
         if y > top - S(30) and y < h then
-            Theme.text(bb, left, y + S(18), line.text, line.face, line.color)
+            Theme.text(bb, left, y + S(18 * self.k), line.text, line.face, line.color)
             if line.rule then
-                Theme.rect(bb, left, y + S(30), w - 2 * left, math.max(1, S(1)), p.line)
+                Theme.rect(bb, left, y + S(30 * self.k), w - 2 * left, math.max(1, S(1)), p.line)
             end
         end
     end

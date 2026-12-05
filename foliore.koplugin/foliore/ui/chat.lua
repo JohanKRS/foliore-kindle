@@ -191,14 +191,17 @@ end
 
 function Chat:faces()
     if not self.f then
+        -- At the size and weight of Settings › Text (k: the size's factor).
+        local k = Theme.textScale()
         self.f = {
-            text = Theme.face(Theme.SANS, 15),
-            bold = Theme.face(Theme.SANS_BOLD, 15),
-            small = Theme.face(Theme.SANS, 13.5),
-            small_bold = Theme.face(Theme.SANS_BOLD, 13.5),
-            where = Theme.face(Theme.SANS, 12.5),
-            quote = Theme.face(Theme.SERIF_ITALIC, 18),
-            link = Theme.face(Theme.SANS_BOLD, 15),
+            text = Theme.reading("body", 15),
+            bold = Theme.reading("bold", 15),
+            small = Theme.reading("body", 13.5),
+            small_bold = Theme.reading("bold", 13.5),
+            where = Theme.reading("body", 12.5),
+            quote = Theme.face(Theme.SERIF_ITALIC, 18 * k),
+            link = Theme.reading("bold", 15),
+            k = k,
         }
     end
     return self.f
@@ -233,10 +236,10 @@ function Chat:place(part, width, before)
     local gap = not before and 0 or (part.kind == "me" or after_me) and S(22) or S(12)
     if part.kind == "me" then
         local inner = math.floor(width * 0.8) - S(32)
-        local body = (part.text and part.text ~= "") and Rich.layout(part.text, inner, { face = f.text, bold = f.bold, line = S(22) }) or nil
+        local body = (part.text and part.text ~= "") and Rich.layout(part.text, inner, { face = f.text, bold = f.bold, line = S(22 * f.k) }) or nil
         local quote, where
         if part.quote then
-            quote = Rich.layout(part.quote.text, inner - S(18), { face = f.quote, bold = f.quote, line = S(24) })
+            quote = Rich.layout(part.quote.text, inner - S(18), { face = f.quote, bold = f.quote, line = S(24 * f.k) })
             where = part.quote.where
         end
         local widest = 0
@@ -263,7 +266,7 @@ function Chat:place(part, width, before)
         local h = S(12)
         local quote_h = 0
         if quote then
-            quote_h = quote.height + (where and S(22) or 0)
+            quote_h = quote.height + (where and S(22 * f.k) or 0)
             h = h + quote_h + (body and S(10) or 0)
         end
         if body then
@@ -280,7 +283,7 @@ function Chat:place(part, width, before)
                     Theme.rect(bb, bx + S(16), ty + S(2), math.max(2, S(2)), quote_h - S(4), p.field)
                     quote.paint(bb, bx + S(30), ty, p.bg)
                     if where then
-                        Theme.text(bb, bx + S(30), ty + quote.height + S(16), where, f.where, p.field, bw - S(46))
+                        Theme.text(bb, bx + S(30), ty + quote.height + S(16 * f.k), where, f.where, p.field, bw - S(46))
                     end
                     ty = ty + quote_h + S(10)
                 end
@@ -290,7 +293,7 @@ function Chat:place(part, width, before)
             end,
         }
     elseif part.kind == "step" then
-        local text = words(part.parts, f.small, f.small_bold, width - S(28), S(20))
+        local text = words(part.parts, f.small, f.small_bold, width - S(28), S(20 * f.k))
         return {
             height = text.height, gap = gap,
             paint = function(bb, x, y)
@@ -300,13 +303,13 @@ function Chat:place(part, width, before)
         }
     elseif part.kind == "thinking" then
         return {
-            height = S(20), gap = gap,
+            height = S(20 * f.k), gap = gap,
             paint = function(bb, x, y)
-                Theme.text(bb, x, y + S(15), I18n.t("chat.thinking"), f.small, p.muted)
+                Theme.text(bb, x, y + S(15 * f.k), I18n.t("chat.thinking"), f.small, p.muted)
             end,
         }
     elseif part.kind == "reply" then
-        local text = Rich.layout(part.text, width, { face = f.text, bold = f.bold, line = S(23) })
+        local text = Rich.layout(part.text, width, { face = f.text, bold = f.bold, line = S(23 * f.k) })
         return {
             height = text.height, gap = gap,
             paint = function(bb, x, y)
@@ -314,7 +317,7 @@ function Chat:place(part, width, before)
             end,
         }
     elseif part.kind == "note" or part.kind == "error" then
-        local text = words({ { text = part.text } }, f.small, f.small_bold, width, S(20))
+        local text = words({ { text = part.text } }, f.small, f.small_bold, width, S(20 * f.k))
         return {
             height = text.height, gap = gap,
             paint = function(bb, x, y)
@@ -322,14 +325,14 @@ function Chat:place(part, width, before)
             end,
         }
     elseif part.kind == "books" then
-        local row = S(64)
+        local row = S(64 * f.k)
         return {
             height = #part.books * row, gap = gap + S(4),
             paint = function(bb, x, y)
                 for i, book in ipairs(part.books) do
                     local ry = y + (i - 1) * row
-                    Covers.paint(bb, book, x, ry + S(5), S(36), S(54), false, S(3))
-                    Theme.text(bb, x + S(52), ry + S(26), book.title or "", f.text, p.ink, width - S(52))
+                    Covers.paint(bb, book, x, ry + math.floor((row - S(54)) / 2), S(36), S(54), false, S(3))
+                    Theme.text(bb, x + S(52), ry + S(26 * f.k), book.title or "", f.text, p.ink, width - S(52))
                     local fraction = book.reading and book.reading.fraction
                     local line
                     if book.reading and book.reading.finishedAt then
@@ -339,7 +342,7 @@ function Chat:place(part, width, before)
                     else
                         line = book.authors and book.authors[1] or ""
                     end
-                    Theme.text(bb, x + S(52), ry + S(48), line, f.small, p.muted, width - S(52))
+                    Theme.text(bb, x + S(52), ry + S(48 * f.k), line, f.small, p.muted, width - S(52))
                 end
             end,
             taps = function(screen, x, y)
@@ -354,10 +357,10 @@ function Chat:place(part, width, before)
         }
     elseif part.kind == "link" then
         return {
-            height = S(30), gap = gap,
+            height = S(30 * f.k), gap = gap,
             paint = function(bb, x, y)
-                local tw = Theme.text(bb, x, y + S(21), part.label, f.link, p.brass_ink, width - S(30))
-                Theme.paintIcon(bb, "arrow-forward", x + tw + S(8), y + S(5), S(20), p.hex.brass_ink)
+                local tw = Theme.text(bb, x, y + S(21 * f.k), part.label, f.link, p.brass_ink, width - S(30))
+                Theme.paintIcon(bb, "arrow-forward", x + tw + S(8), y + S(15 * f.k) - S(10), S(20), p.hex.brass_ink)
             end,
             taps = function(screen, x, y)
                 local tw = Theme.textWidth(part.label, f.link)
@@ -365,15 +368,15 @@ function Chat:place(part, width, before)
             end,
         }
     elseif part.kind == "starters" then
-        local row = S(56)
+        local row = S(56 * f.k)
         return {
             height = #part.list * (row + S(10)), gap = gap,
             paint = function(bb, x, y)
                 for i, starter in ipairs(part.list) do
                     local ry = y + (i - 1) * (row + S(10))
                     Theme.border(bb, x, ry, width, row, math.max(1, S(1)), p.line, S(12))
-                    Theme.paintIcon(bb, starter.icon, x + S(16), ry + S(16), S(24), p.hex.brass)
-                    Theme.text(bb, x + S(54), ry + S(35), starter.text, f.text, p.ink, width - S(70))
+                    Theme.paintIcon(bb, starter.icon, x + S(16), ry + math.floor((row - S(24)) / 2), S(24), p.hex.brass)
+                    Theme.text(bb, x + S(54), ry + math.floor(row / 2) + S(7 * f.k), starter.text, f.text, p.ink, width - S(70))
                 end
             end,
             taps = function(screen, x, y)

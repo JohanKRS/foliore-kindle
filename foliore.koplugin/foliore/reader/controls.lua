@@ -1,11 +1,12 @@
 --[[--
 The reader's bars, over the book, as the web's reader has them: on top, back
 to the library, the book's title, the conversation about the book (✦, with
-the AI's key), search and the reading options (Tт); at
+the AI's key), search, the reading options (Tт) and the battery; at
 the foot, the chapter and "Page 1 of 3 · 1%", then the contents, the page
 before, the chapter's progress (a slider), the page after and the bookmarks.
 A tap in the middle of the page opens them; a tap on the page closes them.
 ]]
+local Chrome = require("foliore/ui/chrome")
 local Device = require("device")
 local Event = require("ui/event")
 local Footer = require("foliore/reader/footer")
@@ -15,6 +16,7 @@ local I18n = require("foliore/i18n")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local logger = require("logger")
 local Screen = Device.screen
 
@@ -73,7 +75,8 @@ function Controls:paint(bb)
     local icon_y = math.floor((top_h - icon) / 2)
     Theme.paintIcon(bb, "back", S(21), icon_y, icon, p.hex.ink)
     self.buttons = {}
-    local right = w - S(10)
+    -- The battery, at the right of the buttons.
+    local right = Chrome.battery(bb, w - S(20), math.floor(top_h / 2)) - S(4)
     -- The button of the window open takes the brass, with no background, as on the web.
     local function button(name, hex, action, pressed)
         local bw = S(48)
@@ -252,7 +255,7 @@ function Controls:close()
         return
     end
     self.closed = true
-    UIManager:close(self, "ui", self.top)
+    UIManager:close(self, Refresh.WINDOW, self.top)
     UIManager:setDirty(self.ui.dialog, "ui", self.bottom)
     if self.onClose then
         self.onClose()

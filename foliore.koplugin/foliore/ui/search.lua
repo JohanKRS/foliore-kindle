@@ -12,6 +12,7 @@ local InputContainer = require("ui/widget/container/inputcontainer")
 local InputText = require("ui/widget/inputtext")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local Screen = Device.screen
 
 local S = Theme.S
@@ -80,7 +81,7 @@ function Overlay:done()
     self.closed = true
     self.onChange(self.input:getText())
     self.input:onCloseKeyboard()
-    UIManager:close(self, "ui", self.pill)
+    UIManager:close(self, Refresh.WINDOW, self.pill)
 end
 
 local Search = {}

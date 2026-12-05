@@ -27,6 +27,8 @@
   "settings.sleep": {"en": "Sleep screen", "pt-BR": "Tela de descanso", "es": "Pantalla de reposo", "fr": "Écran de veille", "de": "Ruhebildschirm", "it": "Schermata di riposo", "ja": "スリープ画面", "zh-CN": "休眠屏幕"},
   "settings.sleepCover": {"en": "Book cover", "pt-BR": "Capa do livro", "es": "Portada del libro", "fr": "Couverture du livre", "de": "Buchcover", "it": "Copertina del libro", "ja": "本の表紙", "zh-CN": "书的封面"},
   "settings.sleepProgress": {"en": "Cover and progress", "pt-BR": "Capa e progresso", "es": "Portada y progreso", "fr": "Couverture et progression", "de": "Cover und Fortschritt", "it": "Copertina e avanzamento", "ja": "表紙と進み具合", "zh-CN": "封面和进度"},
+  "settings.textSize": {"web": "reader.fontSize"},
+  "settings.textWeight": {"en": "Text weight", "pt-BR": "Peso do texto", "es": "Grosor del texto", "fr": "Graisse du texte", "de": "Schriftstärke", "it": "Spessore del testo", "ja": "文字の太さ", "zh-CN": "文字粗细"},
   "settings.theme": {"en": "App theme", "pt-BR": "Tema do app", "es": "Tema de la app", "fr": "Thème de l’app", "de": "App-Design", "it": "Tema dell’app", "ja": "アプリのテーマ", "zh-CN": "应用主题"},
   "settings.themeLight": {"web": "reader.themeLight"},
   "settings.themeDark": {"web": "reader.themeDark"},

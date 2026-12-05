@@ -12,6 +12,7 @@ local InputContainer = require("ui/widget/container/inputcontainer")
 local Store = require("foliore/store")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
+local Refresh = require("foliore/ui/refresh")
 local logger = require("logger")
 local Screen = Device.screen
 
@@ -153,38 +154,6 @@ function Account:track(y)
     return box.x + S(58), box.x + box.w - S(26), y + math.floor(S(SLIDER) / 2) - S(6)
 end
 
---- The battery, ending at right on the line at cy: "78%" and its outline,
---- with a bolt while it charges. Returns where it starts.
-function Account:paintBattery(bb, right, cy)
-    if not Device:hasBattery() then
-        return right
-    end
-    local pd = powerd()
-    local ok, level = pcall(pd.getCapacity, pd)
-    if not ok or type(level) ~= "number" then
-        return right
-    end
-    level = math.max(0, math.min(100, math.floor(level + 0.5)))
-    local charging = select(2, pcall(pd.isCharging, pd)) == true
-    local p = Theme.palette()
-    local w, h, nub, line = S(25), S(13), S(2), math.max(1, S(1.5))
-    local x, y = right - nub - w, cy - math.floor(h / 2)
-    Theme.border(bb, x, y, w, h, line, p.ink, S(3))
-    Theme.rect(bb, x + w, cy - S(3), nub, S(6), p.ink)
-    local pad = line + math.max(1, S(1.5))
-    Theme.rect(bb, x + pad, y + pad, math.floor((w - 2 * pad) * level / 100 + 0.5), h - 2 * pad, p.ink)
-    local face = Theme.face(Theme.SANS, 15)
-    local text = I18n.t("reader.percent", { percent = level })
-    local tx = x - S(8) - Theme.textWidth(text, face)
-    Theme.text(bb, tx, cy + S(5), text, face, p.muted)
-    if charging then
-        local icon = S(18)
-        tx = tx - S(2) - icon
-        Theme.paintIcon(bb, "charging", tx, cy - math.floor(icon / 2), icon, p.hex.muted)
-    end
-    return tx
-end
-
 function Account:paintTo(bb)
     local ok, err = xpcall(self.paint, debug.traceback, self, bb)
     if not ok then
@@ -209,7 +178,7 @@ function Account:paint(bb)
         if item.kind == "who" then
             local size = S(34)
             Chrome.avatar(bb, left - S(4), y + math.floor((hgt - size) / 2), size)
-            local right = self:paintBattery(bb, box.x + box.w - S(18), y + math.floor(hgt / 2))
+            local right = Chrome.battery(bb, box.x + box.w - S(18), y + math.floor(hgt / 2))
             local account = Store.get("account")
             Theme.text(bb, text_x, y + math.floor(hgt / 2) + S(6), account and account.username or "", bold, p.ink,
                 right - text_x - S(16))
@@ -369,7 +338,7 @@ function Account:close()
         return
     end
     self.closed = true
-    UIManager:close(self, "ui", self.box)
+    UIManager:close(self, Refresh.WINDOW, self.box)
     if self.onClose then
         self.onClose()
     end
