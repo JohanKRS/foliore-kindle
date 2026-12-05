@@ -44,9 +44,42 @@ Kindle's system files. Even so:
 
 If you are not comfortable with that, do not install it.
 
-## License
+## Licenses
 
-GPL-3.0, like the rest of Foliore. KOReader, which the release bundles, is AGPL-3.0.
+Foliore for Kindle is free software under the GNU General Public License, version 3
+([LICENSE](LICENSE)), like the rest of Foliore. The release zip has a copy of it in
+the plugin's folder.
+
+The zip also carries other people's work, each under its own license:
+
+- **[KOReader](https://github.com/koreader/koreader)**, in `foliore/koreader/`, under
+  the GNU Affero General Public License, version 3. It is KOReader's own build for
+  the Kindle, version v2026.07.2 as published at ota.koreader.rocks, unchanged;
+  Foliore's plugin and patch are added beside it, in `plugins/` and `patches/`. Its
+  source code for that version is at
+  [github.com/koreader/koreader/tree/v2026.07.2](https://github.com/koreader/koreader/tree/v2026.07.2).
+  Its license is in `foliore/koreader/COPYING`, and the libraries and fonts it ships
+  (among them the Noto and Droid Sans Mono fonts Foliore uses) keep theirs in its
+  folders.
+- **[Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant)**, by the
+  Cormorant Project Authors, under the SIL Open Font License 1.1
+  ([fonts/OFL.txt](foliore.koplugin/fonts/OFL.txt)).
+- **[Material Icons](https://github.com/google/material-design-icons)**, by Google,
+  under the Apache License 2.0 ([icons/NOTICE](foliore.koplugin/icons/NOTICE),
+  [icons/LICENSE-2.0.txt](foliore.koplugin/icons/LICENSE-2.0.txt)).
 
 Foliore is an independent project. It is not affiliated with, endorsed by or
-sponsored by Amazon. Kindle is a trademark of Amazon.com, Inc. or its affiliates.
+sponsored by Amazon, nor by the KOReader project. Kindle is a trademark of
+Amazon.com, Inc. or its affiliates.
+
+## Acknowledgements
+
+- [KOReader](https://koreader.rocks/) and everyone who builds it: the reader, the
+  e-ink drawing and the Kindle support this app stands on.
+- [KindleModding](https://github.com/KindleModding) and
+  [kindlemodding.org](https://kindlemodding.org/): the jailbreaks (WinterBreak,
+  AdBreak and the ones before them), the hotfix that lets the Kindle run scriptlets,
+  and the guides that make installing any of this possible.
+- The Kindle developers of the [MobileRead forums](https://www.mobileread.com/forums/),
+  whose years of work on the Kindle's insides all of the above builds on.
+- The Cormorant project, for the type of the titles, and Google, for Material Icons.
