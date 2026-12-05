@@ -94,6 +94,11 @@ end
 
 local avatar_bb, avatar_version
 
+function Chrome.forgetAvatar()
+    if avatar_bb then avatar_bb:free() end
+    avatar_bb, avatar_version = nil, nil
+end
+
 local function avatar(size)
     local version = Store.get("account") and Store.get("account").avatar
     if not version then

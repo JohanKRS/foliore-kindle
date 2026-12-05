@@ -21,7 +21,7 @@ local App = {
 }
 
 local function closeAll()
-    for _, key in ipairs({ "aimenu", "organize", "chat", "conversations", "settings", "stats", "book", "series", "library",
+    for _, key in ipairs({ "account", "aimenu", "organize", "chat", "conversations", "settings", "stats", "book", "series", "library",
         "signin" }) do
         local screen = App[key]
         if screen then
@@ -43,19 +43,38 @@ local function closeAll()
 end
 
 Sync.listen(function(event)
-    if event.phase == "signed_out" then
+    if event.phase == "session_locked" then
+        App.locking = true
+        local reader = require("apps/reader/readerui").instance
+        if reader and reader.document then reader:onClose() end
         closeAll()
         App.state = { offset = 0, query = "", book = nil, book_offset = 0 }
-        App.showSignIn()
+        App.talk = nil
+        App.locking = false
+    elseif event.phase == "signed_out" then
+        App.showSignIn(event.error)
     end
 end)
 
-function App.showSignIn()
+function App.showSignIn(err)
+    if App.signin then
+        if err then
+            App.signin.error = I18n.error(err)
+            App.signin:refresh("ui")
+        end
+        return
+    end
     local SignIn = require("foliore/ui/signin")
     App.signin = SignIn:new{
-        onSignedIn = function(answer)
+        error = err and I18n.error(err),
+        onSignedIn = function(answer, server, address)
             Store.set("account", answer.account)
-            Store.save()
+            Store.set("server", server)
+            if not Store.save() or not Settings.signIn(answer, server, address) then
+                App.signin.error = I18n.error("storage")
+                App.signin:refresh("ui")
+                return
+            end
             if App.signin then
                 UIManager:close(App.signin)
                 App.signin = nil
@@ -250,23 +269,23 @@ function App.openConversation(conversation)
     end
     local book = Store.book(conversation.bookIds and conversation.bookIds[1])
     if book then
-        App.readAndTalk(book)
+        App.readAndTalk(book, conversation.id)
     end
 end
 
 --- Opens a book in the reader with its conversation open (the plugin takes it once the book is ready).
-function App.readAndTalk(book)
+function App.readAndTalk(book, conversation_id)
     if not book or not Store.readable(book.id) then
         Notification:notify(I18n.t("book.notHere"), Notification.SOURCE_ALWAYS_SHOW)
         return
     end
-    App.talk = book.id
+    App.talk = { book = book.id, conversation = conversation_id }
     App.read(book)
 end
 
 --- Whether the reader, as the book opens, shows its conversation (asked once).
 function App.takeTalk(id)
-    local wanted = App.talk == id
+    local wanted = App.talk and App.talk.book == id and App.talk
     App.talk = nil
     return wanted
 end
@@ -354,10 +373,13 @@ closes. The sign-in, or the library (and the book's page it was left on); a
 quiet sync with it.
 ]]
 function App.showHome()
+    if App.leaving or App.locking then return end
+    if Sync.needsRemoval() and not Sync.clearAccount() then
+        App.showSignIn("storage")
+        return
+    end
     if not Settings.signedIn() then
-        if not App.signin then
-            App.showSignIn()
-        end
+        App.showSignIn()
         return
     end
     App.showLibrary()
@@ -368,6 +390,34 @@ function App.showHome()
         end
     end
     Sync.start({ quiet = true })
+end
+
+function App.leave(for_native_lock)
+    if App.leaving and not for_native_lock then return end
+    App.leaving = true
+    local reader = require("apps/reader/readerui").instance
+    if reader and reader.document then reader:onClose() end
+    Sync.cancel()
+    local ok, saved = pcall(function()
+        if G_reader_settings then
+            G_reader_settings:flush()
+        end
+        return Sync.needsRemoval() or Store.save()
+    end)
+    if ok and saved or for_native_lock then
+        UIManager:quit()
+        return
+    end
+    App.leaving = false
+    local _ = require("gettext")
+    UIManager:show(require("ui/widget/confirmbox"):new{
+        text = I18n.t("settings.unsaved"),
+        cancel_text = _("Retry"),
+        cancel_callback = function() UIManager:nextTick(function() App.leave() end) end,
+        ok_text = I18n.t("settings.leaveUnsaved"),
+        ok_callback = function() App.leaving = true; UIManager:quit() end,
+        dismissable = false,
+    })
 end
 
 return App

@@ -9,7 +9,7 @@ Read [Use it at your own risk](../README.md#use-it-at-your-own-risk) first.
   tapped. A jailbreak made with [kindlemodding.org](https://kindlemodding.org/)'s
   guide, with its hotfix, has them. If KOReader installed with KPM
   (`;kpm install koreader`) shows in your library as a book, you have them too.
-- **Foliore Web 0.28 or later**, with Settings › Devices.
+- **Foliore Web 0.28 or later**, with Settings › Devices. To count reading time only once after a lost reply and recognize an explicit remote disconnect, use a Web version that includes [foliore-web#143](https://github.com/JohanKRS/foliore-web/pull/143).
 - A computer and the Kindle's USB cable. On a Mac, newer Kindles need an MTP app
   such as [OpenMTP](https://openmtp.ganeshrvel.com/) to show their files.
 
@@ -18,22 +18,31 @@ Foliore brings its own KOReader, in its own folder. A KOReader you already have
 
 ## Installing
 
-1. Download `foliore-kindle-<version>.zip` from the
-   [Releases](https://github.com/JohanKRS/foliore-kindle/releases) and unzip it.
-   It holds two folders, `foliore` and `documents`.
-2. Connect the Kindle to the computer and open its storage: the folder that
-   already has `documents`.
-3. Copy both folders there. `documents` merges with the Kindle's own, adding
-   only `Foliore.sh`.
-4. Eject the Kindle. After a moment Foliore shows in its library, with its cover.
+1. For a published version, unzip the package from
+   [Releases](https://github.com/JohanKRS/foliore-kindle/releases). Development
+   builds are available in a successful [CI run](https://github.com/JohanKRS/foliore-kindle/actions/workflows/ci.yml)
+   under **Artifacts → foliore-kindle**. Unzip the artifact first and then the inner application ZIP.
+2. Back up `documents` (including annotation folders) before a first device test.
+   Connect by USB and open the storage that already contains `documents`.
+3. Copy `foliore/` to the storage root. Open the Kindle’s existing `documents/`
+   and copy **only the file** `Foliore.sh` into it.
+4. Eject the Kindle and look in **Library** for Foliore.
 5. Tap it. With Wi-Fi on, type your Foliore's address and the code from
    Settings › Devices › Connect a device on the web (or your user name and
    password, once).
 6. The first sync brings the whole library: the covers show as they arrive, and
    the books can be read as soon as they are in.
 
-To return to the Kindle's own home, use Settings › Back to the Kindle. The
-power button only puts Foliore to sleep.
+Use **Back to the Kindle** on the sign-in screen or in Settings. With a device
+PIN, sleep closes Foliore so Amazon can handle unlocking. Reopen the book from
+the library afterward. The launcher leaves update services alone. Without a
+PIN the power button puts the reader to sleep as usual.
+
+Use the HTTPS address of your server with a trusted certificate matching its
+name. On a first test, use a small library and check opening, leaving, offline
+reading, sleep and wake. A second pull to sync while a transfer is running
+cancels it. Low free space pauses downloads and keeps previous copies.
+
 
 ## Updating
 
@@ -55,8 +64,10 @@ and the `foliore` folder. That is all Foliore puts on the Kindle.
 
 ## If something goes wrong
 
-- **Foliore does not show in the library.** The Kindle does not run scriptlets
-  yet: install the hotfix from kindlemodding.org. If it does, restart the Kindle
-  (hold the power button, then Restart) so it looks at `documents/` again.
+- **Foliore does not show in the library.** Eject USB, select Library, clear
+  filters, and check that the file is `documents/Foliore.sh` directly under
+  the existing folder. Allow indexing to finish. This ZIP supplies a scriptlet.
+  Opening Jobman with its KPM command is supported and does not register a
+  Foliore command. Véra installs its hotfix automatically.
 - **A tap shows nothing, or the Kindle's home comes back at once.** Look at
   `foliore/koreader/crash.log`, and open an issue with it.

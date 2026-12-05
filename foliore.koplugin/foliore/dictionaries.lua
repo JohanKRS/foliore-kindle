@@ -16,14 +16,15 @@ is to know which one the Kindle has.
 local Api = require("foliore/api")
 local DataStorage = require("datastorage")
 local Store = require("foliore/store")
+local Paths = require("foliore/paths")
 local UIManager = require("ui/uimanager")
-local ffiUtil = require("ffi/util")
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local util = require("util")
 
 local Dictionaries = {
     downloading = false,
+    generation = 0,
 }
 
 -- A dictionary's id: the language of its words, then of its definitions (pt-en, roa-gpm-pt).
@@ -56,6 +57,7 @@ end
 
 --- The version of a dictionary here (nil when it is not here).
 function Dictionaries.version(id)
+    if type(id) ~= "string" or not id:match(ID) then return nil end
     local text = readFile(Dictionaries.dir() .. "/" .. id .. "/.version")
     return text and text:match("^%s*(%S+)")
 end
@@ -74,30 +76,34 @@ What the server lists (its answer to device/dictionaries), checked: { id, words,
 definitions, name, version, files = { { name, size } }, bytes }.
 ]]
 function Dictionaries.parse(json)
-    local list = {}
-    for _, entry in ipairs(type(json) == "table" and type(json.dictionaries) == "table" and json.dictionaries or {}) do
+    if type(json) ~= "table" or not Store.isArray(json.dictionaries) then return nil end
+    local list, ids = {}, {}
+    for _, entry in ipairs(json.dictionaries) do
         if type(entry) == "table" and type(entry.id) == "string" and entry.id:match(ID) and type(entry.version) == "string"
-            and entry.version:match("^%w+$") and type(entry.files) == "table" then
-            local files, bytes, ok = {}, 0, false
+            and #entry.id <= 64 and not ids[entry.id] and #entry.version <= 128 and entry.version:match("^%w+$") and Store.isArray(entry.files) then
+            ids[entry.id] = true
+            local files, names, bytes = {}, {}, 0
             for _, file in ipairs(entry.files) do
-                if type(file) == "table" and safeName(file.name) then
+                if type(file) == "table" and safeName(file.name) and not names[file.name:lower()]
+                    and type(file.size) == "number" and file.size >= 0 and file.size == math.floor(file.size) then
+                    names[file.name:lower()] = true
                     files[#files + 1] = { name = file.name, size = tonumber(file.size) or 0 }
-                    bytes = bytes + (tonumber(file.size) or 0)
-                    ok = ok or file.name:match("%.ifo$") ~= nil
-                end
+                    bytes = bytes + file.size
+                else return nil end
             end
-            if ok then
-                list[#list + 1] = {
-                    id = entry.id,
-                    words = type(entry.words) == "string" and entry.words or entry.id:match("^(.-)%-[a-z]+$"),
-                    definitions = type(entry.definitions) == "string" and entry.definitions or entry.id:match("%-([a-z]+)$"),
-                    name = type(entry.name) == "string" and entry.name or entry.id,
-                    version = entry.version,
-                    files = files,
-                    bytes = bytes,
-                }
-            end
-        end
+            local id = entry.id
+            if not names[id .. ".ifo"] or not names[id .. ".idx"]
+                or not (names[id .. ".dict"] or names[id .. ".dict.dz"]) then return nil end
+            list[#list + 1] = {
+                id = entry.id,
+                words = type(entry.words) == "string" and entry.words or entry.id:match("^(.-)%-[a-z]+$"),
+                definitions = type(entry.definitions) == "string" and entry.definitions or entry.id:match("%-([a-z]+)$"),
+                name = type(entry.name) == "string" and entry.name or entry.id,
+                version = entry.version,
+                files = files,
+                bytes = bytes,
+            }
+        else return nil end
     end
     return list
 end
@@ -184,22 +190,30 @@ function Dictionaries.setOrder()
         end
     end
     -- The Kindle's own (any added to KOReader by hand) keep their order, after Foliore's.
-    for file, position in pairs(order) do
-        order[file] = position + #ours
-    end
+    local manual = {}
+    for file in pairs(order) do manual[#manual + 1] = file end
+    table.sort(manual, function(a, b)
+        return order[a] < order[b] or order[a] == order[b] and a < b
+    end)
+    for i, file in ipairs(manual) do order[file] = i + #ours end
     for i, item in ipairs(ours) do
         order[item.file] = i
     end
     G_reader_settings:saveSetting("dicts_order", order)
 end
 
---- Deletes the dictionaries kept here (signed out: the server took this Kindle off).
+function Dictionaries.cancel()
+    Dictionaries.generation = Dictionaries.generation + 1
+    Dictionaries.downloading = false
+end
+
+--- Forget this account’s downloaded dictionaries after an explicit disconnect.
 function Dictionaries.forget()
     local dir = Dictionaries.dir()
-    if isDir(dir) then
-        ffiUtil.purgeDir(dir)
-    end
+    if not Paths.removeTree(dir) then return false end
+    if isDir(koreaderDir()) and not require("ffi/util").fsyncDirectory(koreaderDir()) then return false end
     Dictionaries.reload()
+    return true
 end
 
 --[[--
@@ -209,10 +223,10 @@ or nil when the server has no dictionaries to give (before Foliore Web 0.28).
 ]]
 function Dictionaries.check()
     local result = Api.request({ route = "device/dictionaries", timeout = { 10, 30 } })
-    if result.status ~= 200 or not result.json then
-        return nil
-    end
+    if result.status == 404 then return nil end
+    if result.status ~= 200 or not result.json then return nil, result.error or "dictionary" end
     local list = Dictionaries.parse(result.json)
+    if not list then return nil, "invalid_manifest" end
     local definitions = {}
     for _, code in ipairs(type(result.json.definitions) == "table" and result.json.definitions or {}) do
         if type(code) == "string" then
@@ -227,6 +241,7 @@ function Dictionaries.check()
         wanted[entry.id] = entry
     end
     local dir = Dictionaries.dir()
+    if lfs.symlinkattributes(dir, "mode") == "link" then return nil, "disk" end
     util.makePath(dir)
     local changed = false
     for name in lfs.dir(dir) do
@@ -234,10 +249,15 @@ function Dictionaries.check()
         if name ~= "." and name ~= ".." and isDir(path) then
             local id = name:match("^%.new%-(.+)$") or name
             local entry = wanted[id]
-            if name:match("^%.old%-") or not id:match(ID) or not entry
+            local old_id = name:match("^%.old%-(.+)$")
+            if old_id and wanted[old_id] and not isDir(dir .. "/" .. old_id) then
+                -- Power was lost between the two renames.
+                if not os.rename(path, dir .. "/" .. old_id) then return nil, "disk" end
+                changed = true
+            elseif old_id or not id:match(ID) or not entry
                 or (id ~= name and readFile(path .. "/.version") ~= entry.version) then
                 -- Gone from the server, a download of another version, or what a swap left behind.
-                ffiUtil.purgeDir(path)
+                if not Paths.removeTree(path) then return nil, "disk" end
                 changed = changed or id == name
             end
         end
@@ -259,38 +279,19 @@ end
 
 --- Downloads one file in a process of its own; done(status) runs when it ends.
 local function fetchFile(entry, file, path, done)
-    local pid, fd = ffiUtil.runInSubProcess(function(_, write_fd)
-        local result = Api.request({
-            route = "device/dictionary-file",
-            query = { id = entry.id, file = file.name },
-            file = path,
-            timeout = { 30, 3600 },
-        })
-        ffiUtil.writeToFD(write_fd, tostring(result.status or result.error or "network"), true)
-    end, true)
-    if not pid then
-        logger.warn("Foliore: no process for the download", fd)
-        done("network")
-        return
-    end
-    local function poll()
-        if not ffiUtil.isSubProcessDone(pid) then
-            UIManager:scheduleIn(0.5, poll)
-            return
-        end
-        local answer = ffiUtil.readAllFromFD(fd)
-        done(tonumber(answer) or answer)
-    end
-    UIManager:scheduleIn(0.5, poll)
+    Api.defer(function()
+        done(Api.request({
+            route = "device/dictionary-file", query = { id = entry.id, file = file.name },
+            file = path, directory = Dictionaries.dir(), size = file.size, timeout = { 30, 3600 },
+        }))
+    end)
 end
 
 --- Puts a dictionary whose files all came in place of the one before it.
 local function swap(entry)
     local dir = Dictionaries.dir()
     local new, current, old = dir .. "/.new-" .. entry.id, dir .. "/" .. entry.id, dir .. "/.old-" .. entry.id
-    if isDir(old) then
-        ffiUtil.purgeDir(old)
-    end
+    if isDir(old) and not Paths.removeTree(old) then return false end
     if isDir(current) and not os.rename(current, old) then
         return false
     end
@@ -298,10 +299,8 @@ local function swap(entry)
         os.rename(old, current)
         return false
     end
-    if isDir(old) then
-        ffiUtil.purgeDir(old)
-    end
-    return true
+    if not require("ffi/util").fsyncDirectory(dir) then return false end
+    return Paths.removeTree(old)
 end
 
 --[[--
@@ -315,6 +314,7 @@ function Dictionaries.download(jobs, report, finished, offline)
         return false
     end
     Dictionaries.downloading = true
+    local generation = Dictionaries.generation
     local dir = Dictionaries.dir()
     local index, failures = 0, 0
     local nextDictionary
@@ -327,6 +327,7 @@ function Dictionaries.download(jobs, report, finished, offline)
     end
 
     nextDictionary = function()
+        if generation ~= Dictionaries.generation then return end
         index = index + 1
         local entry = jobs[index]
         if not entry then
@@ -335,13 +336,21 @@ function Dictionaries.download(jobs, report, finished, offline)
         end
         report({ done = index - 1, total = #jobs, id = entry.id })
         local new = dir .. "/.new-" .. entry.id
+        if not Paths.confined(dir, new .. "/res") or not Paths.confined(dir, new .. "/.version") then
+            failures = failures + 1
+            return UIManager:nextTick(nextDictionary)
+        end
         util.makePath(new .. "/res")
         local marker = new .. "/.version"
         if readFile(marker) ~= entry.version then
-            util.writeToFile(entry.version, marker, true)
+            if not util.writeToFile(entry.version, marker, true) or readFile(marker) ~= entry.version then
+                failures = failures + 1
+                return UIManager:nextTick(nextDictionary)
+            end
         end
         local file_index = 0
         local function nextFile()
+            if generation ~= Dictionaries.generation then return end
             file_index = file_index + 1
             local file = entry.files[file_index]
             if not file then
@@ -353,20 +362,26 @@ function Dictionaries.download(jobs, report, finished, offline)
                 return UIManager:scheduleIn(0.05, nextDictionary)
             end
             local path = new .. "/" .. file.name
-            -- A file that came before a sync cut short (written whole, or not at all).
-            if lfs.attributes(path, "size") == file.size then
-                return nextFile()
+            if not Paths.confined(dir, path) then
+                failures = failures + 1
+                return UIManager:nextTick(nextDictionary)
             end
-            fetchFile(entry, file, path, function(status)
-                if status == "network" then
+            -- A file that came before a sync cut short (written whole, or not at all).
+            if lfs.symlinkattributes(path, "mode") == "file" and lfs.attributes(path, "size") == file.size then
+                return UIManager:nextTick(nextFile)
+            end
+            fetchFile(entry, file, path, function(result)
+                if generation ~= Dictionaries.generation then return end
+                if result.error == "network" or result.error == "cancelled" then
                     return finish(offline)
                 end
-                if status == 401 then
-                    return finish(offline, "signed_out")
+                if result.status == 401 then
+                    return finish(offline, result)
                 end
-                if status ~= 200 then
+                if result.error == "space" then return finish(finished, failures + #jobs - index + 1, "space") end
+                if result.status ~= 200 or result.error then
                     -- This dictionary waits for the next sync; the others come.
-                    logger.warn("Foliore: a dictionary's file did not come", entry.id, file.name, status)
+                    logger.warn("Foliore: a dictionary's file did not come", entry.id, file.name, result.error or result.status)
                     failures = failures + 1
                     return UIManager:scheduleIn(0.05, nextDictionary)
                 end

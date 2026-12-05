@@ -8,39 +8,28 @@ local Blitbuffer = require("ffi/blitbuffer")
 local Paths = require("foliore/paths")
 local Store = require("foliore/store")
 local UIManager = require("ui/uimanager")
-local dump = require("dump")
-local util = require("util")
 
 local Tones = {}
 
 -- The drawn covers' colours (the web's .cover.placeholder.tone-N).
 local TONES = { "#a87335", "#4f6b58", "#9a5b43", "#4d5f78", "#6f5470" }
 
-local saved
-
-local function file()
-    return Paths.cache("tones.lua")
-end
-
 local function load()
-    if saved then
-        return saved
+    local tones = Store.get("cover_tones")
+    if not tones then
+        tones = {}
+        Store.set("cover_tones", tones)
     end
-    local ok, loaded = pcall(dofile, file())
-    saved = ok and type(loaded) == "table" and loaded or {}
-    return saved
+    return tones
 end
 
 local save_pending = false
-
 local function save()
-    if save_pending then
-        return
-    end
+    if save_pending then return end
     save_pending = true
     UIManager:scheduleIn(2, function()
         save_pending = false
-        util.writeToFile("return " .. dump(saved, nil, true) .. "\n", file(), true)
+        Store.save()
     end)
 end
 

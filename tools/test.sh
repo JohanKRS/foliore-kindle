@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+lua=${LUAJIT:-luajit}
+git ls-files -z '*.lua' | xargs -0 "$lua" tests/syntax.lua
+for suite in queue booktools organize offline transfer settings; do
+    "$lua" "tests/$suite.lua"
+done

@@ -15,16 +15,13 @@ local Base = require("foliore/ui/base")
 local Chrome = require("foliore/ui/chrome")
 local Covers = require("foliore/ui/covers")
 local I18n = require("foliore/i18n")
-local Paths = require("foliore/paths")
 local Store = require("foliore/store")
 local StatsModel = require("foliore/statsmodel")
 local Sync = require("foliore/sync")
 local Theme = require("foliore/theme")
 local Tones = require("foliore/ui/tones")
 local UIManager = require("ui/uimanager")
-local dump = require("dump")
 local logger = require("logger")
-local util = require("util")
 
 local S = Theme.S
 
@@ -53,19 +50,9 @@ local Stats = Base:extend{
 
 -- ---- The time read ----
 
-local function timeFile()
-    return Paths.cache("stats.lua")
-end
-
---- The hours read as the server last gave them, and the time read here that waits to be sent.
 local function knownTime()
-    local ok, rows = pcall(dofile, timeFile())
     local time = {}
-    if ok and type(rows) == "table" then
-        for _, row in ipairs(rows) do
-            time[#time + 1] = row
-        end
-    end
+    for _, row in ipairs(Store.get("stats_time") or {}) do time[#time + 1] = row end
     for _, entry in ipairs(Store.queue()) do
         local body = entry.body
         if entry.route == "reading/position" and body and body.seconds and body.at then
@@ -91,9 +78,7 @@ function Stats:setup()
     self.stop_tones = Tones.measure(Store.books(), function()
         self:soon()
     end)
-    UIManager:scheduleIn(0.3, function()
-        self:fetch()
-    end)
+    Api.defer(function() self:fetch() end, 0.3)
 end
 
 function Stats:onCloseWidget()
@@ -109,7 +94,7 @@ function Stats:fetch()
     if self.closed or not online() then
         return
     end
-    Sync.sendQueued()
+    if not Sync.sendQueued() and #Store.queue() > 0 then return end
     local result = Api.request({ route = "stats", timeout = { 8, 20 } })
     if self.closed then
         return
@@ -121,7 +106,8 @@ function Stats:fetch()
                 rows[#rows + 1] = { row[1], tostring(row[2]), row[3] }
             end
         end
-        util.writeToFile("return " .. dump(rows, nil, true) .. "\n", timeFile(), true)
+        Store.set("stats_time", rows)
+        Store.save()
         self.time = knownTime()
         self:compute()
         self:refresh("ui")

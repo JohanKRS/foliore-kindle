@@ -144,28 +144,6 @@ local function nearest(haystack, needle, around)
 end
 
 -- The entities a browser knows that books use (besides numbers): Latin-1 from 160 on, and typography.
-local ENTITIES = {
-    amp = 38, lt = 60, gt = 62, quot = 34, apos = 39, OElig = 338, oelig = 339, Scaron = 352, scaron = 353,
-    Yuml = 376, fnof = 402, circ = 710, tilde = 732, ensp = 8194, emsp = 8195, thinsp = 8201, zwnj = 8204,
-    zwj = 8205, lrm = 8206, rlm = 8207, ndash = 8211, mdash = 8212, lsquo = 8216, rsquo = 8217, sbquo = 8218,
-    ldquo = 8220, rdquo = 8221, bdquo = 8222, dagger = 8224, Dagger = 8225, bull = 8226, hellip = 8230,
-    permil = 8240, prime = 8242, Prime = 8243, lsaquo = 8249, rsaquo = 8250, euro = 8364, trade = 8482,
-    hairsp = 8202, numsp = 8199, puncsp = 8200, emsp13 = 8196, emsp14 = 8197, nbsp = 160, shy = 173,
-}
-do
-    local latin = "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn "
-        .. "sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute "
-        .. "Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde "
-        .. "Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave "
-        .. "aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth "
-        .. "ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml"
-    local code = 160
-    for name in latin:gmatch("%S+") do
-        ENTITIES[name] = code
-        code = code + 1
-    end
-end
-
 local function utf8(code)
     if code < 0x80 then
         return string.char(code)
@@ -180,28 +158,34 @@ local function utf8(code)
     return "\239\191\189"
 end
 
-local function entity(name)
-    local code
-    if name:sub(1, 1) == "#" then
-        if name:sub(2, 2) == "x" or name:sub(2, 2) == "X" then
-            code = tonumber(name:sub(3), 16)
-        else
-            code = tonumber(name:sub(2))
-        end
-        if code == 0 or (code and code >= 0xD800 and code <= 0xDFFF) then
-            code = 0xFFFD
-        end
-    else
-        code = ENTITIES[name]
-    end
-    if not code then
-        return "&" .. name .. ";"
-    end
-    return utf8(code)
-end
+local WINDOWS = { [128]=8364, [130]=8218, [131]=402, [132]=8222, [133]=8230, [134]=8224, [135]=8225,
+    [136]=710, [137]=8240, [138]=352, [139]=8249, [140]=338, [142]=381, [145]=8216, [146]=8217, [147]=8220,
+    [148]=8221, [149]=8226, [150]=8211, [151]=8212, [152]=732, [153]=8482, [154]=353, [155]=8250, [156]=339,
+    [158]=382, [159]=376 }
 
 local function decode(text)
-    return (text:gsub("&(#?[%w]+);", entity))
+    if not text:find("&", 1, true) then return text end
+    local names = require("foliore/reader/entities")
+    return (text:gsub("&(#?[%w]+)(;?)", function(word, semi)
+        if word:sub(1, 1) == "#" then
+            local digits, rest = word:match("^#[xX](%x+)(.*)$")
+            local base = digits and 16 or 10
+            if not digits then digits, rest = word:match("^#(%d+)(.*)$") end
+            if digits then
+                local n = tonumber(digits, base)
+                if not n or n == 0 or n > 0x10ffff or n >= 0xd800 and n <= 0xdfff then n = 0xfffd end
+                return utf8(WINDOWS[n] or n) .. rest .. (rest ~= "" and semi or "")
+            end
+        else
+            if names[word .. semi] then return names[word .. semi] end
+            -- In text, a legacy reference may be a prefix with no semicolon.
+            for n = math.min(#word, 32), 1, -1 do
+                local value = names[word:sub(1, n)]
+                if value then return value .. word:sub(n + 1) .. semi end
+            end
+        end
+        return "&" .. word .. semi
+    end))
 end
 Locator.decode = decode
 
@@ -230,6 +214,24 @@ local function tagEnd(s, lt)
         end
         i = close + 1
     end
+end
+
+-- Match an attribute name, skipping quoted values that may contain its spelling.
+local function hiddenMark(tag)
+    local pos = tag:find("[%s/>]") or #tag
+    while pos <= #tag do
+        local name, stop = tag:match("^%s*([^%s=/><]+)()", pos)
+        if not name then break end
+        if name:lower() == "data-foliore-hidden" then return true end
+        pos = tag:match("^%s*()", stop)
+        if tag:sub(pos, pos) == "=" then
+            pos = tag:match("^=%s*()", pos)
+            local q = tag:sub(pos, pos)
+            if q == '"' or q == "'" then pos = (tag:find(q, pos + 1, true) or #tag) + 1
+            else pos = tag:match("^[^%s>]*()", pos) end
+        end
+    end
+    return false
 end
 
 --[[--
@@ -296,7 +298,7 @@ function Locator.chapterText(source)
                         end
                     end
                 elseif closing == "" and not empty then
-                    if SKIP[name] then
+                    if SKIP[name] or name == "mark" and hiddenMark(s:sub(lt + 1, gt)) then
                         skipping, depth = name, 1
                     elseif name == "pre" or name == "listing" then
                         after_pre = true
