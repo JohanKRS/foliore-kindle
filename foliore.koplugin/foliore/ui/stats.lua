@@ -1,8 +1,8 @@
 --[[--
 Statistics (the approved mockups, kindle-app/estatisticas/): the web's
 sections in the web's order, down a page that scrolls. The numbers; the books
-being read and those abandoned; the books read in a year, as piles of spines
-in their covers' colours; the reading's rhythm (streaks, the days of the last
+being read; the books read in a year, as piles of spines in their covers'
+colours (those abandoned striped, in the month they were left); the reading's rhythm (streaks, the days of the last
 months, the hours and the days of the week); the ratings; authors and series;
 languages and genres; the years the books came out.
 
@@ -314,23 +314,8 @@ function Stats:layout()
                 return I18n.t("stats.percent", { percent = percent })
             end)
         end
-        if #stats.abandoned > 0 then
-            local this_year = os.date("*t").year
-            local f = I18n.formats()
-            self:bookRow(I18n.t("stats.abandoned"), stats.abandoned, function(book, percent)
-                local parts = {}
-                if percent > 0 then
-                    parts[#parts + 1] = I18n.t("stats.percent", { percent = percent })
-                end
-                local at = StatsModel.leftOn(book)
-                if at then
-                    local t = os.date("*t", math.floor(at / 1000))
-                    parts[#parts + 1] = f.months_short[t.month] .. (t.year ~= this_year and (" " .. t.year) or "")
-                end
-                return table.concat(parts, " · ")
-            end)
-        end
-        if #self.years > 0 or stats.finished > 0 then
+        -- Only with a book read or left on a date (books marked read without one have no year).
+        if #self.years > 0 then
             self:shelf()
         end
         if stats.time.readCount > 0 then
@@ -387,26 +372,36 @@ function Stats:figures()
     if stats.time.total > 0 then
         figures[#figures + 1] = { "hours", math.floor(stats.time.total / 3600 + 0.5) }
     end
-    local rows = math.ceil(#figures / 3)
+    -- In rows of four at most, as even as they can be (four and three, three and three), each
+    -- row's figures sharing its whole width: no row ends with a gap.
+    local rows = math.ceil(#figures / 4)
+    local laid, first = {}, 1
+    for row = 1, rows do
+        local n = math.floor((#figures - first + 1) / (rows - row + 1) + 0.999)
+        laid[row] = { first = first, n = n }
+        first = first + n
+    end
     self:add(22 + rows * 70 + (rows - 1) * 18, function(bb, y)
         local p = Theme.palette()
-        local col_w = CW / 3
-        for i, figure in ipairs(figures) do
-            local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
-            local x = PAD + col * col_w
-            local top = 22 + row * 88
-            if col > 0 then
-                Theme.rect(bb, S(x), y + S(top), math.max(1, S(1)), S(70), p.line)
+        for row, r in ipairs(laid) do
+            local col_w = CW / r.n
+            local top = 22 + (row - 1) * 88
+            for col = 0, r.n - 1 do
+                local figure = figures[r.first + col]
+                local x = PAD + col * col_w
+                if col > 0 then
+                    Theme.rect(bb, S(x), y + S(top), math.max(1, S(1)), S(70), p.line)
+                end
+                local tx = S(x + (col == 0 and 2 or 16))
+                Theme.text(bb, tx, y + S(base(top, 44, 44, "serif")), I18n.number(figure[2]), f.number, p.ink)
+                Theme.text(bb, tx, y + S(base(top + 50, 14.5)), I18n.t("stats.figure." .. figure[1], { count = figure[2] }),
+                    f.label, p.muted, S(col_w - 20))
             end
-            local tx = S(x + (col == 0 and 2 or 16))
-            Theme.text(bb, tx, y + S(base(top, 44, 44, "serif")), I18n.number(figure[2]), f.number, p.ink)
-            Theme.text(bb, tx, y + S(base(top + 50, 14.5)), I18n.t("stats.figure." .. figure[1], { count = figure[2] }),
-                f.label, p.muted, S(col_w - 20))
         end
     end)
 end
 
---- A row of covers (up to six) with how far each was read: the books being read, or those abandoned.
+--- A row of covers (up to six) with how far each was read: the books being read.
 function Stats:bookRow(title, books, meta)
     local f = self.f
     self:rule()

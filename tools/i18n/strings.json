@@ -162,7 +162,6 @@
   "stats.figure.hours.one": {"web": "stats.figure.hours.one"},
   "stats.figure.hours.other": {"web": "stats.figure.hours.other"},
   "stats.readingNow": {"web": "stats.readingNow"},
-  "stats.abandoned": {"web": "readingFilter.abandoned"},
   "stats.abandonedOn": {"web": "book.abandonedOn"},
   "stats.abandonedCount.one": {"web": "stats.abandonedCount.one"},
   "stats.abandonedCount.other": {"web": "stats.abandonedCount.other"},
