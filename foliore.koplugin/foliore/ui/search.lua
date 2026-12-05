@@ -25,7 +25,8 @@ local Overlay = InputContainer:extend{
 function Overlay:init()
     local w = Screen:getWidth()
     self.dimen = Geom:new{ x = 0, y = 0, w = w, h = Screen:getHeight() }
-    self.pill = Geom:new{ x = S(160), y = S(10), w = w - S(160) - S(136), h = S(44) }
+    local x, y, pw, ph = require("foliore/ui/chrome").searchBox(w)
+    self.pill = Geom:new{ x = x, y = y, w = pw, h = ph }
     self.input = InputText:new{
         text = self.text or "",
         hint = I18n.t("search.placeholder"),

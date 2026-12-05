@@ -26,7 +26,8 @@ function Chrome.header(screen, bb, opts)
     Theme.rect(bb, 0, 0, w, S(Chrome.HEADER), p.bg)
     Theme.text(bb, S(36), S(45), "Foliore", Theme.face(Theme.SERIF, 36), p.ink)
 
-    local px, py, pw, ph = S(160), S(10), w - S(160) - S(136), S(44)
+    -- The search in the page's middle, as wide on either side as the name leaves it.
+    local px, py, pw, ph = Chrome.searchBox(w)
     Theme.border(bb, px, py, pw, ph, math.max(1, S(1)), p.field, math.floor(ph / 2))
     Theme.paintIcon(bb, "search", px + S(16), py + S(11), S(22), p.hex.muted)
     local face = Theme.face(Theme.SANS, 15)
@@ -52,6 +53,11 @@ function Chrome.header(screen, bb, opts)
     Theme.rule(bb, S(Chrome.HEADER))
 end
 
+--- The header's search box (x, y, w, h), centred on a screen w wide.
+function Chrome.searchBox(w)
+    return S(160), S(10), w - 2 * S(160), S(44)
+end
+
 --- A page's header: ← Back on the left, ✦ on the right.
 function Chrome.backHeader(screen, bb, opts)
     local p = Theme.palette()
@@ -68,7 +74,8 @@ end
 
 --[[--
 The ✦ in a header, at x (icon px square), only when the account has an AI key:
-opts.onAI(anchor) opens its menu under it; opts.ai_open tints it while open.
+opts.onAI(anchor) opens its menu under it; while it is open the ✦ deepens
+its colour, with no background, as on the web.
 ]]
 function Chrome.ai(screen, bb, x, icon, opts)
     if not opts.onAI or not require("foliore/ai").keyed() then
@@ -76,10 +83,7 @@ function Chrome.ai(screen, bb, x, icon, opts)
     end
     local p = Theme.palette()
     local cx, cy = x + math.floor(icon / 2), S(19) + math.floor(icon / 2)
-    if opts.ai_open then
-        Theme.circle(bb, cx, cy, S(23), p.tint)
-    end
-    Theme.paintIcon(bb, "auto-awesome", x, S(19), icon, p.hex.brass)
+    Theme.paintIcon(bb, "auto-awesome", x, S(19), icon, opts.ai_open and p.hex.brass_ink or p.hex.brass)
     local anchor = Geom:new{ x = cx - S(23), y = cy - S(23), w = S(46), h = S(46) }
     screen:tap(x - S(12), 0, icon + S(24), S(Chrome.HEADER), function()
         opts.onAI(anchor)

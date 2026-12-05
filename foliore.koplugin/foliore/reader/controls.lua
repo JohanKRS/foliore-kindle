@@ -74,13 +74,11 @@ function Controls:paint(bb)
     Theme.paintIcon(bb, "back", S(21), icon_y, icon, p.hex.ink)
     self.buttons = {}
     local right = w - S(10)
+    -- The button of the window open takes the brass, with no background, as on the web.
     local function button(name, hex, action, pressed)
         local bw = S(48)
         local x = right - bw
-        if pressed then
-            Theme.circle(bb, x + math.floor(bw / 2), math.floor(top_h / 2), S(24), p.tint)
-        end
-        Theme.paintIcon(bb, name, x + math.floor((bw - icon) / 2), icon_y, icon, hex)
+        Theme.paintIcon(bb, name, x + math.floor((bw - icon) / 2), icon_y, icon, pressed and p.hex.brass or hex)
         self.buttons[#self.buttons + 1] = { x = x, w = bw, action = action }
         right = x
     end
@@ -106,15 +104,13 @@ function Controls:paint(bb)
 
     local row = self.track.y
     local iy = row - math.floor(icon / 2)
-    if self.open == "foliore/reader/contents" then
-        Theme.circle(bb, S(34), row, S(24), p.tint)
-    elseif self.open == "foliore/reader/marks" then
-        Theme.circle(bb, w - S(34), row, S(24), p.tint)
+    local function hex(kind)
+        return self.open == kind and p.hex.brass or p.hex.ink
     end
-    Theme.paintIcon(bb, "contents", S(34) - math.floor(icon / 2), iy, icon, p.hex.ink)
+    Theme.paintIcon(bb, "contents", S(34) - math.floor(icon / 2), iy, icon, hex("foliore/reader/contents"))
     Theme.paintIcon(bb, "chevron-left", S(82) - math.floor(icon / 2), iy, icon, p.hex.ink)
     Theme.paintIcon(bb, "chevron-right", w - S(82) - math.floor(icon / 2), iy, icon, p.hex.ink)
-    Theme.paintIcon(bb, "bookmark-filled", w - S(34) - math.floor(icon / 2), iy, icon, p.hex.ink)
+    Theme.paintIcon(bb, "bookmark-filled", w - S(34) - math.floor(icon / 2), iy, icon, hex("foliore/reader/marks"))
 
     -- The chapter's progress: the track, the part read and the knob.
     local t = self.track
