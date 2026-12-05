@@ -42,7 +42,8 @@ function Options:init()
     local w, h = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = w, h = h }
     local box_w = math.min(S(440), w - S(16))
-    self.box = Geom:new{ x = w - S(8) - box_w, y = S(62), w = box_w, h = S(521) }
+    -- Under the top bar, as far from its line as the bottom bar's words are from theirs.
+    self.box = Geom:new{ x = w - S(8) - box_w, y = S(60) + S(12), w = box_w, h = S(521) }
     if Device:isTouchDevice() then
         self.ges_events = {
             TapOptions = { GestureRange:new{ ges = "tap", range = self.dimen } },

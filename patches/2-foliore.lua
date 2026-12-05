@@ -41,6 +41,9 @@ end
 -- KOReader's reader made Foliore's: its menus, status bar and gestures give way to Foliore's bars.
 require("foliore/reader/koreader").setup()
 
+-- The sleep screen: the cover of the book being read (and how much was read, when chosen).
+require("foliore/sleep").setup()
+
 local FileManager = require("apps/filemanager/filemanager")
 FileManager.showFiles = function()
     app().showHome()

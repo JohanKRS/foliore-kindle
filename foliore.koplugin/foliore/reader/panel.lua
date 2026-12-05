@@ -33,14 +33,15 @@ Panel.max_h = 600
 Panel.min_h = 150
 Panel.head_h = 52
 
--- The reader's bars (reader/controls.lua): the window opens between them.
-local TOP_BAR, BOTTOM_BAR = 60, 89
+-- The reader's bars (reader/controls.lua): the window opens between them, as far
+-- from their lines as the bottom bar's words are from its own (never a thicker line).
+local TOP_BAR, BOTTOM_BAR, GAP = 60, 89, 12
 
 --- Where the window is: by its button, as tall as it may be (or as its list, when it fits it).
 function Panel:place()
     local w, h = Screen:getWidth(), Screen:getHeight()
     local cw = math.min(S(440), w - S(16))
-    local top, bottom = S(TOP_BAR) + S(2), h - S(BOTTOM_BAR) - S(2)
+    local top, bottom = S(TOP_BAR) + S(GAP), h - S(BOTTOM_BAR) - S(GAP)
     local most = math.min(S(self.max_h), bottom - top)
     local ch = most
     if self.fit and self.list then
