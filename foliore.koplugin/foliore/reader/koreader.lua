@@ -26,6 +26,11 @@ function KOReader.setup()
     disabled.gestures = true
     G_reader_settings:saveSetting("plugins_disabled", disabled)
 
+    -- No icon in the top corner while a book is laid out again after a change (KOReader's
+    -- partial re-rendering, then the full one in the background): the work goes on unseen.
+    local ReaderFlipping = require("apps/reader/modules/readerflipping")
+    ReaderFlipping.rolling_rendering_state_icons = {}
+
     -- At a book's end, no KOReader dialog: the place says it is read (the server marks it).
     G_reader_settings:saveSetting("end_document_action", "nothing")
 
