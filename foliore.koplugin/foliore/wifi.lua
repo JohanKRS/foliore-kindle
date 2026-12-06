@@ -245,8 +245,14 @@ local function sync()
         UIManager:nextTick(function() finish("done") end)
         return
     end
+    local logged
     unlisten = Sync.listen(function(event)
         local phase = event.phase
+        -- Each step once in the log, to tell where one that does not end stays.
+        if phase ~= logged then
+            logged = phase
+            logger.info("Foliore: sync of its own at", phase, event.done, event.total, event.error)
+        end
         if phase == "done" or phase == "offline" or phase == "error" or phase == "cancelled"
             or phase == "signed_out" then
             -- On the next tick: the listeners are being called.

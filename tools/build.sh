@@ -86,6 +86,14 @@ tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - \
     -C "$KO" plugins/foliore.koplugin patches -C "$REPO/build" koreader.version | gzip -9n >"dist/$APP"
 (cd dist && sha256sum "$APP" >"$APP.sha256")
 
+# What a Kindle reads to update (foliore/release.lua, Release.manifest), from
+# releases/latest/download/release.json: GitHub's API answers 60 times an hour
+# per address without a sign-in, and a home's other devices share them.
+entry() {
+    printf '{"name":"%s","size":%s,"sha256":"%s"}' "$1" "$(wc -c <"dist/$1" | tr -d ' ')" "$(cut -d' ' -f1 "dist/$1.sha256")"
+}
+printf '{"version":"%s","app":%s,"package":%s}\n' "$VERSION" "$(entry "$APP")" "$(entry "$NAME")" >dist/release.json
+
 # Release notes: the CHANGELOG section for this version. A version given must
 # have one; a test build falls back to the Unreleased section.
 notes() {

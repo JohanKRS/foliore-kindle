@@ -129,7 +129,7 @@ local function transfer(options, address, headers, tmp)
         return 1
     end
     local method = options.method or "GET"
-    local body = method == "POST" and Json.encode(options.body or Json.object())
+    local body = method == "POST" and Json.encodeWhole(options.body or Json.object())
     if body then
         headers["Content-Type"], headers["Content-Length"] = "application/json", tostring(#body)
     end

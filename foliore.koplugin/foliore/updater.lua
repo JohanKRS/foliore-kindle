@@ -33,6 +33,8 @@ local socketutil = require("socketutil")
 local url = require("socket.url")
 local util = require("util")
 
+-- The latest release's manifest (no rate limit), and GitHub's API for a release made before it had one.
+local MANIFEST = Release.REPO .. "/releases/latest/download/release.json"
 local LATEST = "https://api.github.com/repos/JohanKRS/foliore-kindle/releases/latest"
 local DAY = 24 * 3600
 -- After a failed check or download, the next try waits this long.
@@ -143,24 +145,34 @@ end
 
 --- The latest release (Release.read), false when there is none to take; or { error }. Runs in the child.
 function Updater.latest()
-    local chunks, bytes
-    local ok, err = get(LATEST, function()
-        chunks, bytes = {}, 0
-        return function(chunk)
-            if chunk then
-                bytes = bytes + #chunk
-                if bytes > 1024 * 1024 then return nil, "too_big" end
-                chunks[#chunks + 1] = chunk
-            end
-            return 1
-        end, function() end
-    end, "application/vnd.github+json")
-    if not ok then
-        -- A repository with no release yet answers 404.
+    local function fetch(address, accept, read)
+        local chunks, bytes
+        local ok, err = get(address, function()
+            chunks, bytes = {}, 0
+            return function(chunk)
+                if chunk then
+                    bytes = bytes + #chunk
+                    if bytes > 1024 * 1024 then return nil, "too_big" end
+                    chunks[#chunks + 1] = chunk
+                end
+                return 1
+            end, function() end
+        end, accept)
+        if not ok then return nil, err end
+        local decoded = require("foliore/json").decode(table.concat(chunks))
+        return read(decoded) or false
+    end
+    local release, err = fetch(MANIFEST, "application/octet-stream", Release.manifest)
+    -- A latest release without the manifest: GitHub's API, as before.
+    if err == "http_404" then
+        release, err = fetch(LATEST, "application/vnd.github+json", Release.read)
+    end
+    if release == nil then
+        -- No release yet: the API and the download both answer 404.
         if err == "http_404" then return { release = false } end
         return { error = err }
     end
-    return { release = Release.read(require("foliore/json").decode(table.concat(chunks))) or false }
+    return { release = release }
 end
 
 --[[--
@@ -433,6 +445,7 @@ local function work(force)
         return Updater.latest()
     end, 60)
     if answer.error then
+        logger.warn("Foliore: the check for updates failed:", answer.error)
         if answer.error ~= "cancelled" then retryLater() end
         Updater.set(force and { kind = "offline" } or nil, force and 10 or nil)
         return

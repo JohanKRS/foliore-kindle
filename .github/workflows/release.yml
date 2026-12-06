@@ -57,6 +57,7 @@ jobs:
           gh release create "v$VERSION" \
             "dist/foliore-kindle-$VERSION.zip" "dist/foliore-kindle-$VERSION.zip.sha256" \
             "dist/foliore-kindle-$VERSION-app.tar.gz" "dist/foliore-kindle-$VERSION-app.tar.gz.sha256" \
+            dist/release.json \
             --target "$GITHUB_SHA" \
             --title "Foliore for Kindle $VERSION" \
             --notes-file dist/notes.md
