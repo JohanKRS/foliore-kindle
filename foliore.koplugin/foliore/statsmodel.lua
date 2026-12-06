@@ -447,36 +447,44 @@ function StatsModel.compute(books, time, now)
 end
 
 --[[--
-The years of publication down the screen: rows of a year or a few each (as few
-as keep the chart under 36 rows), each with its books, oldest first; the rows
-at round years, some rows apart, carry their year (label).
+The years of publication down the screen, as the web has them across a
+computer's: a row for each year with books (year), with its books, oldest
+first, in their decades (decade, named on its middle row: label); sep marks
+the first row of a decade that follows the one before it, and a row with gap
+set stands where decades without books were left out.
 ]]
-function StatsModel.yearRows(entries)
-    local first, last = entries[1].year, entries[#entries].year
-    local step = 200
-    for _, size in ipairs({ 1, 2, 5, 10, 20, 25, 50, 100 }) do
-        if math.floor(last / size) - math.floor(first / size) < 36 then
-            step = size
-            break
-        end
-    end
-    local label = step * 5
-    for _, size in ipairs({ 5, 10, 20, 50, 100, 200, 500, 1000 }) do
-        if size >= step * 3 and size % step == 0 then
-            label = size
-            break
-        end
-    end
-    local from = math.floor(first / step) * step
-    local rows = {}
-    local start = from
-    while start <= last do
-        rows[#rows + 1] = { start = start, label = start % label == 0, entries = {} }
-        start = start + step
-    end
+function StatsModel.decadeRows(entries)
+    local decades = {}
     for _, entry in ipairs(entries) do
-        local row = rows[math.floor((entry.year - from) / step) + 1]
-        row.entries[#row.entries + 1] = entry
+        local start = math.floor(entry.year / 10) * 10
+        local decade = decades[#decades]
+        if not decade or decade.start ~= start then
+            decade = { start = start, years = {} }
+            decades[#decades + 1] = decade
+        end
+        local year = decade.years[#decade.years]
+        if not year or year.year ~= entry.year then
+            year = { year = entry.year, entries = {} }
+            decade.years[#decade.years + 1] = year
+        end
+        year.entries[#year.entries + 1] = entry
+    end
+    local rows = {}
+    for i, decade in ipairs(decades) do
+        local gap = i > 1 and decade.start - decades[i - 1].start > 10
+        if gap then
+            rows[#rows + 1] = { gap = true, entries = {} }
+        end
+        local middle = math.floor((#decade.years - 1) / 2) + 1
+        for k, year in ipairs(decade.years) do
+            rows[#rows + 1] = {
+                year = year.year,
+                decade = decade.start,
+                label = k == middle,
+                sep = k == 1 and i > 1 and not gap,
+                entries = year.entries,
+            }
+        end
     end
     return rows
 end

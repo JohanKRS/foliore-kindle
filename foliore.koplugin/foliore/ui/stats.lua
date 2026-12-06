@@ -1041,37 +1041,59 @@ function Stats:collection()
     end
 end
 
---- When the books came out: a row per year (or a few), a dot per book in its cover's colour.
+--- When the books came out: a row for each year with books, in their decades, a dot per book in its cover's colour.
 function Stats:timeline(entries)
     local f = self.f
-    local rows = StatsModel.yearRows(entries)
+    local rows = StatsModel.decadeRows(entries)
     self:rule()
     self:h2(I18n.t("stats.published"))
     local per_row = math.floor((CW - 52 - 11) / 18)
-    self:add(#rows * 22, function(bb, y)
+    local height = 0
+    for _, row in ipairs(rows) do
+        height = height + (row.gap and 10 or 22)
+    end
+    self:add(height, function(bb, y)
         local p = Theme.palette()
         local axis = S(PAD + 52)
-        Theme.rect(bb, axis, y, math.max(1, S(1)), S(#rows * 22), p.line)
-        for i, row in ipairs(rows) do
-            local top = (i - 1) * 22
-            if row.label then
-                local text = tostring(row.start)
-                Theme.text(bb, S(PAD + 40) - Theme.textWidth(text, f.small), y + S(base(top, 13.5, 22)), text, f.small, p.muted)
-            end
-            local count = #row.entries
-            local shown = count > per_row and per_row - 1 or count
-            for k = 1, shown do
-                local book = row.entries[k].book
-                local cx = S(PAD + 52 + 1 + 10 + (k - 1) * 18 + 7)
-                local cy = y + S(top + 11)
-                Theme.circle(bb, cx, cy, S(7), tone(book))
-                self:hit(cx - S(9), y + S(top), S(18), S(22), function()
-                    self.onOpen(book)
-                end)
-            end
-            if shown < count then
-                local text = "+" .. I18n.number(count - shown)
-                Theme.text(bb, S(PAD + 52 + 1 + 10 + shown * 18), y + S(base(top, 13, 22)), text, f.tiny, p.muted)
+        local top = 0
+        for _, row in ipairs(rows) do
+            if row.gap then
+                -- Where decades without books were left out: the line cut by two strokes, rising to the right.
+                local t = math.max(1, S(1))
+                local w = S(6)
+                for _, at in ipairs({ 3.5, 7 }) do
+                    local y0 = y + S(top + at + 1)
+                    for dx = 0, w - 1 do
+                        Theme.rect(bb, axis - math.floor(w / 2) + dx, y0 - math.floor(dx * 0.55), 1, t, p.muted)
+                    end
+                end
+                top = top + 10
+            else
+                Theme.rect(bb, axis, y + S(top), math.max(1, S(1)), S(22), p.line)
+                if row.sep then
+                    -- Between two decades in a row: a notch by the line.
+                    Theme.rect(bb, axis - S(6), y + S(top), S(6), math.max(1, S(1)), p.line)
+                end
+                if row.label then
+                    local text = tostring(row.decade)
+                    Theme.text(bb, S(PAD + 40) - Theme.textWidth(text, f.small), y + S(base(top, 13.5, 22)), text, f.small, p.muted)
+                end
+                local count = #row.entries
+                local shown = count > per_row and per_row - 1 or count
+                for k = 1, shown do
+                    local book = row.entries[k].book
+                    local cx = S(PAD + 52 + 1 + 10 + (k - 1) * 18 + 7)
+                    local cy = y + S(top + 11)
+                    Theme.circle(bb, cx, cy, S(7), tone(book))
+                    self:hit(cx - S(9), y + S(top), S(18), S(22), function()
+                        self.onOpen(book)
+                    end)
+                end
+                if shown < count then
+                    local text = "+" .. I18n.number(count - shown)
+                    Theme.text(bb, S(PAD + 52 + 1 + 10 + shown * 18), y + S(base(top, 13, 22)), text, f.tiny, p.muted)
+                end
+                top = top + 22
             end
         end
     end)
