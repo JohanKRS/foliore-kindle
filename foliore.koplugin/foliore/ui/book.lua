@@ -1,14 +1,17 @@
 --[[--
 A book's page: the cover large, with the start of its About still in view;
 the title, the author and the series, the stars (a tap gives or takes them)
-and Read beside the title; then the About. It scrolls; a tap on the cover, or
-Read in the bottom bar, opens the book.
+and Read beside the title; then the About, and after it the metadata as the
+web shows them until Edit (each field's icon, name and value, a dash when
+empty). It scrolls; a tap on the cover, or Read in the bottom bar, opens the
+book.
 ]]
 local Base = require("foliore/ui/base")
 local Chrome = require("foliore/ui/chrome")
 local Covers = require("foliore/ui/covers")
 local Geom = require("ui/geometry")
 local I18n = require("foliore/i18n")
+local Languages = require("foliore/languages")
 local Library = require("foliore/ui/library")
 local Popover = require("foliore/ui/popover")
 local Store = require("foliore/store")
@@ -53,6 +56,8 @@ local function faces()
         author = Theme.reading("body", 16),
         series = Theme.reading("body", 15),
         about = Theme.reading("text", 16.5),
+        field = Theme.reading("body", 14),
+        value = Theme.reading("body", 15),
         mark = Theme.face(Theme.SANS_BOLD, 13.5),
         k = Theme.textScale(),
     }
@@ -60,6 +65,35 @@ end
 
 function Book:onFolioreTextChanged()
     self:layout()
+end
+
+--- A list (authors, tags) as the web writes it in a field: "a, b".
+local function listed(value)
+    if type(value) == "table" then
+        return table.concat(value, ", ")
+    end
+    return value
+end
+
+--- The web's metadata rows, in its order (views/book.js): icon, the field's name, the value as text.
+local function metadata(book)
+    local index = tonumber(book.seriesIndex)
+    if index and index == math.floor(index) then
+        index = string.format("%d", index)
+    end
+    return {
+        { "read", "field.title", book.title },
+        { "short-text", "field.subtitle", book.subtitle },
+        { "person", "field.authors", listed(book.authors) },
+        { "sort", "field.sortAuthor", book.sortAuthor },
+        { "bookmark", "field.series", book.seriesName },
+        { "numbers", "field.seriesIndex", index or book.seriesIndex },
+        { "language", "field.language", book.language and Languages.name(book.language, I18n.language()) },
+        { "business", "field.publisher", book.publisher },
+        { "calendar", "field.publishedDate", book.publishedDate },
+        { "tag", "field.tags", listed(book.tags) },
+        { "description", "field.isbn", book.isbn },
+    }
 end
 
 --- Places the page's parts in what scrolls (the text is broken into lines once).
@@ -108,7 +142,42 @@ function Book:layout()
             gaps = gaps + 1
         end
     end
-    y = y + (#L.about - gaps) * L.about_line + gaps * math.floor(L.about_line * 0.5) + S(30)
+    y = y + (#L.about - gaps) * L.about_line + gaps * math.floor(L.about_line * 0.5)
+
+    -- The metadata, under the ornament: the names' column as wide as the longest word among them (at least 120),
+    -- names and values broken into lines in their columns, each row at least 40 tall with its lines in the middle.
+    L.rule_y = y + S(28)
+    y = L.rule_y + S(20)
+    L.icon = S(20 * f.k)
+    L.icon_col = S(36 * f.k)
+    L.field_line = math.floor(f.field.size * 1.25 + 0.5)
+    L.value_line = math.floor(f.value.size * 1.4 + 0.5)
+    local rows = metadata(book)
+    local names = S(120)
+    for _, row in ipairs(rows) do
+        row.name = I18n.t(row[2])
+        for word in row.name:gmatch("%S+") do
+            names = math.max(names, Theme.textWidth(word, f.field) + S(8))
+        end
+    end
+    L.names_col = names
+    local value_w = w - S(88) - L.icon_col - names
+    L.meta = {}
+    for _, row in ipairs(rows) do
+        local value = row[3] and tostring(row[3]):gsub("^%s+", ""):gsub("%s+$", "") or ""
+        local item = {
+            icon = row[1],
+            names = Theme.wrap(row.name, f.field, names - S(8)),
+            blank = value == "",
+        }
+        item.values = item.blank and { "—" } or Theme.wrap(value, f.value, value_w)
+        local inner = math.max(#item.names * L.field_line, #item.values * L.value_line, L.icon)
+        item.y = y
+        item.h = math.max(S(40 * f.k), inner + S(12))
+        L.meta[#L.meta + 1] = item
+        y = y + item.h
+    end
+    y = y + S(30)
     self.L = L
     self.content = y
 end
@@ -230,6 +299,34 @@ function Book:paintBook(bb, book, y0, p, f)
             about_y = about_y + L.about_line
         else
             about_y = about_y + about_gap
+        end
+    end
+
+    -- The metadata, as text.
+    local ry = y0 + L.rule_y
+    if ry > view_top and ry < view_bottom then
+        local half = math.floor((w - S(88)) / 2)
+        Theme.ornament(bb, x + half, ry, half)
+    end
+    local names_x = x + L.icon_col
+    local values_x = names_x + L.names_col
+    for _, item in ipairs(L.meta) do
+        local top = y0 + item.y
+        if top >= view_bottom then
+            break
+        end
+        if top + item.h > view_top then
+            local mid = top + math.floor(item.h / 2)
+            Theme.paintIcon(bb, item.icon, x, mid - math.floor(L.icon / 2), L.icon, p.hex.muted)
+            local ny = mid - math.floor(#item.names * L.field_line / 2)
+            for i, text in ipairs(item.names) do
+                Theme.text(bb, names_x, ny + (i - 1) * L.field_line + Theme.ascent(f.field) + S(1), text, f.field, p.muted)
+            end
+            local vy = mid - math.floor(#item.values * L.value_line / 2)
+            for i, text in ipairs(item.values) do
+                Theme.text(bb, values_x, vy + (i - 1) * L.value_line + Theme.ascent(f.value) + S(2), text, f.value,
+                    item.blank and p.field or p.ink)
+            end
         end
     end
 end
