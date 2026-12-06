@@ -2,6 +2,13 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.5] - 2026-12-06
+
+### Added
+
+- **Battery, in Settings › About.** The level, how many days it lasts at the last days' pace and the time in use today; whether the drain is normal; and the use of each of the last days (or weeks) in bars, each split between the sleep, the use, the light and the Wi-Fi. A bar touched shows what went to each, with the time each took and the light's level. Normal is what a Kindle Colorsoft uses (Amazon's eight weeks with half an hour a day, the light at 13 and the Wi-Fi off); a night asleep or a day in use that drained more is marked.
+- **A battery log, read over USB.** Foliore notes in foliore/battery.csv each time the Kindle sleeps, really suspends, wakes (by a person or by its alarm) and charges, each change of light and Wi-Fi, and, while awake, a line every half hour, with the level, the light, the Wi-Fi and, where the Kindle tells them, the battery's voltage, current and temperature. The lines wait in memory and are written when the Kindle goes to sleep or charges: nothing wakes the Kindle for it.
+
 ## [0.3.4] - 2026-12-06
 
 ### Fixed
