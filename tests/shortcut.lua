@@ -42,9 +42,27 @@ assert(Shortcut.update(bundled, path, temp, sync) == "same" and syncs == 2)
 write(bundled, "#!/bin/sh\necho\n")
 write(path, scriptlet("OLD"))
 assert(Shortcut.update(bundled, path, temp, sync) == "missing" and read(path) == scriptlet("OLD"))
--- Where the new one cannot be written, the old one stays.
+-- Where the swap is refused, the new one is written over the old.
 write(bundled, scriptlet("NEW"))
-assert(Shortcut.update(bundled, path, dir .. "/missing/Foliore.sh.part", sync) == "disk" and read(path) == scriptlet("OLD"))
+local result, why = Shortcut.update(bundled, path, dir .. "/missing/Foliore.sh.part", sync)
+assert(result == "written" and why and read(path) == scriptlet("NEW"))
+-- Where it cannot be written at all, the old one stays and why is told.
+write(path, scriptlet("OLD"))
+local open, failing = io.open, true
+io.open = function(file, mode)
+    if mode == "wb" and file ~= path then return nil, file .. ": Permission denied" end
+    if mode == "wb" and failing then
+        failing = false
+        local handle = open(file, mode)
+        return { write = function() handle:write("#!/bin/sh\n# Name: Fol"); return nil, "No space left on device" end,
+            flush = function() return true end, close = function() return handle:close() end }
+    end
+    return open(file, mode)
+end
+result, why = Shortcut.update(bundled, path, temp, sync)
+io.open = open
+assert(result == "disk" and why:find("Permission denied", 1, true) and why:find("No space", 1, true))
+assert(read(path) == scriptlet("OLD") and read(temp) == nil)
 
 os.execute("rm -rf " .. dir)
 print("Shortcut updates passed.")

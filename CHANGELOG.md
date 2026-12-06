@@ -2,6 +2,12 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.7] - 2026-12-06
+
+### Fixed
+
+- **The light shortcut now really takes the place of the old one.** In 0.3.6 the Kindle refused to move the new shortcut from Foliore's folder into documents/, so the old one, with its heavy cover, stayed. It is now written next to the old one and, where the Kindle refuses even that, written over it, checked by reading it back; what failed, if anything, goes to the log.
+
 ## [0.3.6] - 2026-12-06
 
 ### Changed

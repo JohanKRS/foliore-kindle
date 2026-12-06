@@ -599,11 +599,11 @@ function Updater.started()
     end)
     if not ok then logger.warn("Foliore: reading the update state failed", err) end
     -- The shortcut in the Kindle's library, when this version brought a new one.
-    local done, shortcut = pcall(function()
+    local done, shortcut, why = pcall(function()
         local Shortcut = require("foliore/shortcut")
         return Shortcut.update(Paths.plugin() .. "/shortcut.sh", Shortcut.PATH, Shortcut.TEMP, sync)
     end)
-    if shortcut ~= "same" then logger.info("Foliore: the shortcut in the Kindle's library:", done, shortcut) end
+    if shortcut ~= "same" then logger.info("Foliore: the shortcut in the Kindle's library:", done, shortcut, why) end
     Sync.listen(function(event)
         if event.phase == "done" then Updater.check() end
     end)
