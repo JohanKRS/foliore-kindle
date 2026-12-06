@@ -9,7 +9,8 @@ Read [Use it at your own risk](../README.md#use-it-at-your-own-risk) first.
   tapped. A jailbreak made with [kindlemodding.org](https://kindlemodding.org/)'s
   guide, with its hotfix, has them. If KOReader installed with KPM
   (`;kpm install koreader`) shows in your library as a book, you have them too.
-- **Foliore Web 0.28 or later**, with Settings › Devices. To count reading time only once after a lost reply and recognize an explicit remote disconnect, use a Web version that includes [foliore-web#143](https://github.com/JohanKRS/foliore-web/pull/143).
+- **Your [Foliore](https://github.com/JohanKRS/foliore-web)**, on an HTTPS address
+  with a valid certificate (see [Installing](#installing)).
 - A computer and the Kindle's USB cable. On a Mac, newer Kindles need an MTP app
   such as [OpenMTP](https://openmtp.ganeshrvel.com/) to show their files.
 

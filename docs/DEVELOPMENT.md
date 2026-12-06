@@ -13,7 +13,7 @@ built and tested.
    for a Colorsoft's full size). It links the plugin and the patches into that
    KOReader and keeps its settings in `.dev-home/`, apart from any KOReader of
    your own.
-3. Sign in with the address of a Foliore (0.28 or later, or main) and a code from
+3. Sign in with the address of a Foliore and a code from
    Settings › Devices. A local Foliore (`php -S 127.0.0.1:8123 tools/dev-router.php`
    in foliore-web) is reached as `http://127.0.0.1:8123/`.
 
@@ -94,6 +94,9 @@ for two weeks as the run's artifact.
   conversation (searches, sections, the contents, the passages it points to),
   counted in UTF-16 units and folded as the web's book tools do, and never past
   where the reader is unless the whole book is open to it.
+- `luajit tests/wrap.lua`: lines broken at spaces and, in Chinese and Japanese,
+  between characters, with no closing mark starting a line and no opening mark
+  ending one.
 - `tests/chapter-text/run.sh <luajit> [book.epub...]`: the chapter's text read
   by `locator.lua` is exactly the web reader's, for an edge case file and every
   chapter of the books given (Node and Playwright compare it with Chromium's).
