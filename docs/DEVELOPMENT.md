@@ -107,6 +107,9 @@ for two weeks as the run's artifact.
 - `luajit tests/battery.lua`: the battery's log read back (what went to what,
   per day and week, the charge left out, a night that drained) and written
   (only when the Kindle sleeps, a new light only once it settles).
+- `luajit tests/dictionary.lua`: the dictionary window's tabs and KOReader's
+  own lookup start with the definitions in the book's language, then follow
+  the reader's order.
 - `luajit tests/wrap.lua`: lines broken at spaces and, in Chinese and Japanese,
   between characters, with no closing mark starting a line and no opening mark
   ending one.
