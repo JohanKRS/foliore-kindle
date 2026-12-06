@@ -167,15 +167,10 @@ function Base:scrollBy(dy)
             mode = Refresh.FLASH
             UIManager.refresh_count = 0
         end
-        self:refreshScroll(mode, s)
+        self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
         return true
     end
     return false
-end
-
---- Refreshes the scrolled viewport (screens with a separate scrollbar strip may split it out).
-function Base:refreshScroll(mode, s)
-    self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
 end
 
 function Base:onScrolled() end

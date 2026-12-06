@@ -1,4 +1,4 @@
--- Kindle Colorsoft e-ink pipeline setup and disjoint Library cover/scrollbar refresh regions.
+-- Kindle Colorsoft e-ink pipeline setup.
 package.path = "foliore.koplugin/?.lua;" .. package.path
 
 local function loadEink(device)
@@ -70,9 +70,10 @@ do
     assert(calls[#calls].wfm == 4 and calls[#calls].dither == true and calls[#calls].hw_dither == false)
     assert(dev:canHWDither() == true, "canHWDither must be restored after refresh")
 
-    -- Non-flashing UI refresh on scrollbar/settings -> stays GL16, never promoted.
-    screen:mech_refresh(false, screen.waveform_ui, 1236, 129, 28, 1411, true)
-    assert(calls[#calls].wfm == 3 and calls[#calls].hw_dither == false)
+    -- Non-flashing UI refresh (a scroll of covers, the scrollbar, settings) -> stays GL16, never promoted,
+    -- and not dithered (as KOReader's own refresh_mtk on colour panels).
+    screen:mech_refresh(false, screen.waveform_ui, 0, 129, 1264, 1411, true)
+    assert(calls[#calls].wfm == 3 and calls[#calls].dither == nil)
     screen:mech_refresh(false, screen.waveform_ui, 0, 0, 1264, 1680, false)
     assert(calls[#calls].wfm == 3 and calls[#calls].hw_dither == true)
 
@@ -142,84 +143,4 @@ do
     assert(screen.waveform_ui == 257 and screen.waveform_color == nil and screen.mech_refresh == orig)
 end
 
--- 4. Library:refreshScroll keeps cover grid (GLRC16/GCC16) strictly disjoint from scrollbar (GL16)
---    even after 8px EPDC dither alignment on both Colorsoft (1264px) and Paperwhite (1236px).
-for _, width in ipairs({ 1264, 1236 }) do
-    local height = width == 1264 and 1680 or 1648
-    local refreshes = {}
-    local Geom = {}
-    Geom.__index = Geom
-    function Geom:new(o) return setmetatable(o or {}, self) end
-    function Geom:openIntersectWith(b)
-        return self.x <= b.x + b.w and b.x <= self.x + self.w
-           and self.y <= b.y + b.h and b.y <= self.y + self.h
-    end
-    for _, name in ipairs({ "foliore/ui/library", "foliore/ui/base", "foliore/ui/chrome", "foliore/ui/covers",
-        "foliore/ui/organize", "foliore/theme" }) do
-        package.loaded[name] = nil
-    end
-    package.loaded["device"] = {
-        screen = { getWidth = function() return width end, getHeight = function() return height end },
-        isTouchDevice = function() return true end,
-        hasKeys = function() return false end,
-        hasColorScreen = function() return width == 1264 end,
-    }
-    package.loaded["ui/geometry"] = Geom
-    package.loaded["ui/gesturerange"] = { new = function(_, o) return o end }
-    package.loaded["ui/widget/container/inputcontainer"] = {
-        extend = function(self, o)
-            o = o or {}
-            o.__index = o
-            return setmetatable(o, { __index = self })
-        end,
-    }
-    package.loaded["ui/widget/notification"] = {}
-    package.loaded["ui/uimanager"] = {
-        setDirty = function(_, _, mode, region) refreshes[#refreshes + 1] = { mode = mode, region = region } end,
-    }
-    package.loaded["ui/time"] = { to_ms = function() return 0 end }
-    package.loaded["foliore/theme"] = {
-        S = function(n) return math.floor(n * width / 632 + 0.5) end,
-    }
-    package.loaded["foliore/ui/chrome"] = { HEADER = 64, BAR = 70, MARGIN = 28 }
-    package.loaded["foliore/ui/covers"] = {}
-    package.loaded["foliore/ui/organize"] = {}
-    package.loaded["foliore/store"] = {}
-    package.loaded["foliore/sync"] = {}
-    package.loaded["foliore/updater"] = {}
-    package.loaded["foliore/i18n"] = { t = function(k) return k end }
-    package.loaded["logger"] = { err = function() end }
-
-    local Library = require("foliore/ui/library")
-    local S = package.loaded["foliore/theme"].S
-    local lib = setmetatable({
-        dimen = Geom:new{ x = 0, y = 0, w = width, h = height },
-        content = height * 3,
-        scroll = { top = S(64) + 1, height = height - S(70) - (S(64) + 1), content = height * 3 },
-    }, { __index = Library })
-
-    lib:refreshScroll("partial", lib.scroll)
-    assert(#refreshes == 2)
-    local covers, bar = refreshes[1], refreshes[2]
-    assert(covers.mode == "partial" and bar.mode == "ui")
-    assert(not covers.region:openIntersectWith(bar.region), "covers and bar must not merge in UIManager")
-    -- Covers end at width - S(28); covers region must include all covers.
-    assert(covers.region.x == 0 and covers.region.w >= width - S(28))
-    -- Even after 8px EPDC dither alignment, covers right edge must stay <= bar left edge.
-    local covers_aligned_right = math.ceil((covers.region.x + covers.region.w) / 8) * 8
-    local bar_aligned_left = math.floor(bar.region.x / 8) * 8
-    assert(covers_aligned_right <= bar_aligned_left,
-        string.format("8px-aligned overlap at width %d: %d > %d", width, covers_aligned_right, bar_aligned_left))
-    -- Scrollbar thumb itself sits strictly inside barRegion.
-    local track = lib:barTrack()
-    assert(track.x >= bar.region.x and track.x + track.w <= bar.region.x + bar.region.w)
-
-    -- When everything fits (no scrollbar), falls back to full viewport width.
-    refreshes = {}
-    lib.content = lib.scroll.height
-    lib.scroll.content = lib.scroll.height
-    lib:refreshScroll("partial", lib.scroll)
-    assert(#refreshes == 1 and refreshes[1].mode == "partial" and refreshes[1].region.w == width)
-end
-
-print("Colorsoft e-ink pipeline and disjoint scrollbar refresh passed.")
+print("Colorsoft e-ink pipeline passed.")

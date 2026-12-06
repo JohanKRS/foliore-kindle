@@ -2,6 +2,12 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **The Kindle Colorsoft's screen refreshes**, with the colour screen's own waveforms as later KOReader versions use them: the scrollbar, choices and menus no longer flash, covers are no longer dithered twice, and a screen of covers that flashes clears in colour. Scrolling stays without a flash, with one every few scrolls, and a choice in Settings refreshes only itself.
+
 ## [0.1.0] - 2026-12-06
 
 The first version: Foliore on a jailbroken Kindle (firmware 5.16.3 and later), built on KOReader v2026.07.2, which it brings along in its own folder, apart from any KOReader already on the Kindle. See the [install guide](https://github.com/JohanKRS/foliore-kindle/blob/main/docs/INSTALL.md).

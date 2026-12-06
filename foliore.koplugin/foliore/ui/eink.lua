@@ -10,7 +10,8 @@ Kindle Kaleido 3 fixes (koreader/koreader#16226, koreader-base#2557 & #2562):
      preventing the scrollbar, settings chips, menus and sliders from flashing.
   3. Skip redundant MTK Y4 hardware dithering while colour rendering is enabled
      (the Colorsoft CFA pipeline already dithers and packs per-pixel colour-info
-     bits; MDP Y4 dithering adds noise on Colorsoft and turns Scribe Colorsoft gray).
+     bits; MDP Y4 dithering adds noise on Colorsoft and turns Scribe Colorsoft gray),
+     and drop the dither hint on non-flashing updates that are not REAGL.
   4. Promote large (>= 25% screen) dithered flashui refreshes to full -> GCC16,
      so screen transitions and periodic cover refreshes clear colour ghosting.
   5. Wait for MDP framebuffer read completion after fast/a2 highlights so
@@ -74,6 +75,11 @@ function Eink.setup()
           and waveform_mode == fb.waveform_flashui
           and w and h and w * h >= KINDLE_CFA_UI_MIN_AREA * fb:getWidth() * fb:getHeight() then
             waveform_mode = fb.waveform_full
+        end
+        -- As KOReader's own refresh_mtk: on colour panels, dithering a partial update that is not
+        -- REAGL (a GL16 "ui" one) only adds artifacts.
+        if dither and not is_flashing and waveform_mode ~= fb.waveform_reagl then
+            dither = nil
         end
 
         local prev_marker = fb.marker
