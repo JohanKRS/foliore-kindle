@@ -1050,7 +1050,7 @@ function Stats:timeline(entries)
     local per_row = math.floor((CW - 52 - 11) / 18)
     local height = 0
     for _, row in ipairs(rows) do
-        height = height + (row.gap and 14 or 22)
+        height = height + (row.gap and 10 or 22)
     end
     self:add(height, function(bb, y)
         local p = Theme.palette()
@@ -1060,14 +1060,14 @@ function Stats:timeline(entries)
             if row.gap then
                 -- Where decades without books were left out: the line cut by two strokes, rising to the right.
                 local t = math.max(1, S(1))
-                local w = S(11)
-                for _, at in ipairs({ 5, 10 }) do
-                    local y0 = y + S(top + at + 2)
+                local w = S(6)
+                for _, at in ipairs({ 3.5, 7 }) do
+                    local y0 = y + S(top + at + 1)
                     for dx = 0, w - 1 do
-                        Theme.rect(bb, axis - math.floor(w / 2) + dx, y0 - math.floor(dx * 0.45), 1, t, p.muted)
+                        Theme.rect(bb, axis - math.floor(w / 2) + dx, y0 - math.floor(dx * 0.55), 1, t, p.muted)
                     end
                 end
-                top = top + 14
+                top = top + 10
             else
                 Theme.rect(bb, axis, y + S(top), math.max(1, S(1)), S(22), p.line)
                 if row.sep then
