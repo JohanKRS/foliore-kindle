@@ -8,6 +8,7 @@ Kindle's home without restarting it.
 ]]
 local Chrome = require("foliore/ui/chrome")
 local Base = require("foliore/ui/base")
+local Geom = require("ui/geometry")
 local I18n = require("foliore/i18n")
 local Paths = require("foliore/paths")
 local Event = require("ui/event")
@@ -134,10 +135,14 @@ function SettingsScreen:paint(bb)
     row(I18n.t("settings.synced"), ago(Store.get("synced_at")))
 
     section(I18n.t("settings.sleep"))
+    local sleep_y = y
     chips({ { false, I18n.t("settings.sleepCover") }, { true, I18n.t("settings.sleepProgress") } },
         Settings.get("sleep_progress") == true, function(value)
+            if value == (Settings.get("sleep_progress") == true) then
+                return
+            end
             Settings.set("sleep_progress", value)
-            self:refresh()
+            self:refresh("ui", Geom:new{ x = left, y = sleep_y, w = right - left, h = S(CHIPS) })
         end)
 
     section(I18n.t("settings.theme"))
@@ -157,6 +162,7 @@ function SettingsScreen:paint(bb)
     Theme.text(bb, left, y + S(26), I18n.t("settings.textSize"), label_face, p.muted, half)
     Theme.text(bb, second, y + S(26), I18n.t("settings.textWeight"), label_face, p.muted, half)
     y = y + S(SECTION)
+    local text_y = y
     local function samples(x, width, choices, current, choose)
         local cw = math.floor(width / #choices)
         for i, choice in ipairs(choices) do
@@ -173,9 +179,12 @@ function SettingsScreen:paint(bb)
     end
     local chosen_size = Settings.get("text_size") or "normal"
     samples(left, half, sizes, chosen_size, function(key)
+        if key == (Settings.get("text_size") or "normal") then
+            return
+        end
         Settings.set("text_size", key)
         UIManager:broadcastEvent(Event:new("FolioreTextChanged"))
-        UIManager:setDirty("all", "ui")
+        self:refresh("ui", Geom:new{ x = left, y = text_y, w = half, h = S(CHIPS) })
     end)
     local weights = {
         { key = "normal", face = Theme.face(Theme.SANS, 17) },
@@ -183,9 +192,12 @@ function SettingsScreen:paint(bb)
         { key = "strong", face = Theme.face(Theme.SANS_SEMIBOLD, 17) },
     }
     samples(second, half, weights, Theme.textWeight(), function(key)
+        if key == Theme.textWeight() then
+            return
+        end
         Settings.set("text_weight", key)
         UIManager:broadcastEvent(Event:new("FolioreTextChanged"))
-        UIManager:setDirty("all", "ui")
+        self:refresh("ui", Geom:new{ x = second, y = text_y, w = half, h = S(CHIPS) })
     end)
     y = y + S(CHIPS)
 
@@ -257,7 +269,7 @@ function SettingsScreen:showLicenses()
             end
         end,
     }
-    self.licenses:show("ui")
+    self.licenses:show(Refresh.SCREEN)
 end
 
 --- Leaves Foliore (and KOReader) for the Kindle's home, everything kept.
