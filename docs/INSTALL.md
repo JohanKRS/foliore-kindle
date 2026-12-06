@@ -43,8 +43,8 @@ PIN the power button puts the reader to sleep as usual.
 
 Use the HTTPS address of your server with a trusted certificate matching its
 name. On a first test, use a small library and check opening, leaving, offline
-reading, sleep and wake. A second pull to sync while a transfer is running
-cancels it. Low free space pauses downloads and keeps previous copies.
+reading, sleep and wake. Low free space pauses downloads and keeps previous
+copies.
 
 
 ## Updating

@@ -103,7 +103,7 @@ function Base:isTap(ges)
     if down and inScroll(self, down.y) then
         local dx, dy = pos.x - down.x, pos.y - down.y
         if math.abs(dy) >= S(SLOP) and math.abs(dy) >= math.abs(dx) then
-            -- As a swipe moves it (but no pull at the top: a slid tap shouldn't sync).
+            -- As a swipe moves it.
             if self:scrollBy(self:fingerStep(-dy, true)) then
                 self.scrolled_at = ges.time
             end
@@ -216,12 +216,7 @@ function Base:onFolioreSwipe(_, ges)
     if direction == "north" or direction == "northeast" or direction == "northwest" then
         moved = self:scrollBy(self:fingerStep(math.abs(travel), true))
     elseif direction == "south" or direction == "southeast" or direction == "southwest" then
-        if self.offset == 0 and self.onPullDown then
-            -- Pulled down at the top: the screen's refresh (the library syncs).
-            self:onPullDown()
-        else
-            moved = self:scrollBy(self:fingerStep(-math.abs(travel), true))
-        end
+        moved = self:scrollBy(self:fingerStep(-math.abs(travel), true))
     elseif self.onSideSwipe then
         self:onSideSwipe(direction)
     end

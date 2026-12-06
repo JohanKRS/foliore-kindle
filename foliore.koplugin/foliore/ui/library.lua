@@ -1061,10 +1061,6 @@ function Library:headerButtonRegion(which)
     return Geom:new{ x = x - S(12), y = 0, w = icon + S(24), h = S(Chrome.HEADER) }
 end
 
-function Library:onPullDown()
-    if Sync.running then Sync.cancel() else require("foliore/wifi").syncNow() end
-end
-
 function Library:toTop()
     if self.offset ~= 0 or self.query ~= "" then
         local before = self:coverPlaces()

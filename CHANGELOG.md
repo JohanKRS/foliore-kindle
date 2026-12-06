@@ -2,6 +2,16 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-06
+
+### Changed
+
+- **Searching on Enter.** The library's search and the search in a book run when Enter is tapped on the keyboard (in the library, a tap outside the field too), not at each letter typed, so the screen no longer refreshes while typing.
+
+### Removed
+
+- **Pulling the library down to sync**, too easy to do by accident. Sync now, in the account's window, does it.
+
 ## [0.2.1] - 2026-12-06
 
 ### Changed
