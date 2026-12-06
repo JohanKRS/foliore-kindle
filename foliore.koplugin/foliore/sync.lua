@@ -331,8 +331,8 @@ local function fetch(task)
 end
 
 --[[--
-Starts a sync, unless one is running. opts.quiet: no "offline" event when the
-server can't be reached (a sync in the background).
+Starts a sync, unless one is running. opts.quiet: a sync in the background,
+whose "offline" event (the server out of reach) says so, for no message.
 ]]
 function Sync.start(opts)
     opts = opts or {}
@@ -357,9 +357,7 @@ function Sync.start(opts)
         if Sync.generation ~= generation then return end
         if list.error == "network" then
             Sync.running = false
-            if not opts.quiet then
-                emit({ phase = "offline" })
-            end
+            emit({ phase = "offline", quiet = opts.quiet })
             return
         end
         if list.status == 401 then
