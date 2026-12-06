@@ -355,7 +355,10 @@ function Wifi.event(name)
         local ui = require("apps/reader/readerui").instance
         if not (ui and ui.document) and Settings.signedIn() then
             UIManager:scheduleIn(1, function()
-                require("foliore/sync").start({ quiet = true })
+                -- Not when the Wi-Fi went off again meanwhile (a sync of its own just over).
+                if Wifi.isConnected() and not job then
+                    require("foliore/sync").start({ quiet = true })
+                end
             end)
         end
     end
