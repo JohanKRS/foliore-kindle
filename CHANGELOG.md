@@ -4,8 +4,6 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [0.1.0] - 2026-12-06
 
-## [0.1.0] - 2026-12-05
-
 The first version: Foliore on a jailbroken Kindle (firmware 5.16.3 and later), built on KOReader v2026.07.2, which it brings along in its own folder, apart from any KOReader already on the Kindle. Needs Foliore Web 0.28 or later. See the [install guide](https://github.com/JohanKRS/foliore-kindle/blob/main/docs/INSTALL.md).
 
 - **Foliore in the Kindle's library.** Foliore shows among the Kindle's books with its own cover, and a tap opens it. While it is open it is the Kindle's interface: the power button puts it to sleep and wakes it (with a passcode set on the Kindle, sleep closes Foliore so that the Kindle asks for it as usual), and Back to the Kindle, on the sign-in screen and in Settings, returns to the Kindle's home without a restart.
