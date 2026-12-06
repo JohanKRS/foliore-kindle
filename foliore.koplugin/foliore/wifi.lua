@@ -253,6 +253,7 @@ end
 --- The Kindle woke for the sync due.
 function Wifi.wake()
     local due = Wifi.due()
+    logger.info("Foliore: woke for a sync of its own, asleep:", Device.screen_saver_mode == true, "due in", due and due - now())
     if due and due <= now() + 90 then
         Wifi.run("due")
     else
@@ -274,7 +275,9 @@ function Wifi.plan()
         return
     end
     local seconds = math.max(60, due - now())
-    if Device.screen_saver_mode and Device.wakeup_mgr then
+    local asleep = Device.screen_saver_mode and Device.wakeup_mgr ~= nil
+    logger.info("Foliore: next sync of its own in", seconds, "s,", asleep and "with the Kindle's alarm" or "with a timer")
+    if asleep then
         Device.wakeup_mgr:addTask(seconds, Wifi.wake)
     else
         UIManager:scheduleIn(seconds, Wifi.wake)
