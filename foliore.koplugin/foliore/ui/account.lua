@@ -1,7 +1,8 @@
 --[[--
 The account's window, over its tab in the bottom bar (mockup 10): the
-account, Sync now, the Wi-Fi, the light and its warmth (where the Kindle has
-them), the statistics and the settings. A tap anywhere else closes it.
+account, Sync now, the Wi-Fi (off, automatic or on: foliore/wifi.lua), the
+light and its warmth (where the Kindle has them), the statistics and the
+settings. A tap anywhere else closes it.
 ]]
 local Device = require("device")
 local Chrome = require("foliore/ui/chrome")
@@ -13,6 +14,7 @@ local Store = require("foliore/store")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
 local Refresh = require("foliore/ui/refresh")
+local Wifi = require("foliore/wifi")
 local logger = require("logger")
 local Screen = Device.screen
 
@@ -39,13 +41,11 @@ local function hasWarmth()
 end
 
 local function hasWifi()
-    return Device:hasWifiToggle()
+    return Wifi.available()
 end
 
-local function network()
-    local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    return ok and NetworkMgr or nil
-end
+-- The Wi-Fi's ways, in order.
+local MODES = { "off", "auto", "on" }
 
 --- Account:new{ onSync, onStats, onSettings, onClose }.
 function Account:init()
@@ -58,7 +58,7 @@ function Account:init()
         { kind = "row", icon = "sync", label = I18n.t("account.sync"), action = self.onSync },
     }
     if hasWifi() then
-        items[#items + 1] = { kind = "row", icon = "wifi", label = I18n.t("account.wifi"), toggle = "wifi" }
+        items[#items + 1] = { kind = "modes", icon = "wifi", height = S(ROW) }
     end
     if hasLight() then
         items[#items + 1] = { kind = "label", icon = "light", label = I18n.t("account.light") }
@@ -128,23 +128,43 @@ function Account:set(key, fraction)
     end
 end
 
-function Account:wifiOn()
-    local NetworkMgr = network()
-    return NetworkMgr and NetworkMgr:isWifiOn() or false
+--- Chooses the Wi-Fi's way; the row shows it at once, the Wi-Fi follows.
+function Account:chooseWifi(mode)
+    self.wifi_mode = mode
+    local place = self.modes_place
+    if place then
+        self:refreshRow(place)
+    end
+    UIManager:nextTick(function()
+        Wifi.choose(mode, function()
+            if not self.closed then
+                self.wifi_mode = nil
+                UIManager:setDirty(self, "ui", self.box)
+            end
+        end)
+    end)
 end
 
-function Account:toggleWifi()
-    local NetworkMgr = network()
-    if not NetworkMgr then
-        return
+--- The Wi-Fi's ways side by side from x to right, the chosen one in brass (underlined without colour).
+function Account:paintModes(bb, x, right, y, hgt)
+    local chosen = self.wifi_mode or Wifi.mode()
+    local face = Theme.face(Theme.SANS, 15.5)
+    local bold = Theme.face(Theme.SANS_BOLD, 15.5)
+    local labels, widths, total = {}, {}, 0
+    for i, mode in ipairs(MODES) do
+        labels[i] = I18n.t("wifi." .. mode)
+        widths[i] = Theme.textWidth(labels[i], bold) + S(16)
+        total = total + widths[i]
     end
-    local function done()
-        UIManager:setDirty(self, "ui", self.box)
-    end
-    if self:wifiOn() then
-        NetworkMgr:toggleWifiOff(done, true)
-    else
-        NetworkMgr:toggleWifiOn(done, nil, true)
+    -- What room is left goes between them; the first starts at x, the last ends at right.
+    local gap = #MODES > 1 and math.max(0, math.floor((right - x - total) / (#MODES - 1))) or 0
+    local cx = x - S(8)
+    self.mode_spans = {}
+    for i, mode in ipairs(MODES) do
+        local w = widths[i]
+        Theme.choice(bb, cx, y + math.floor((hgt - S(42)) / 2), w, S(42), labels[i], chosen == mode, face, bold)
+        self.mode_spans[i] = { x0 = cx - math.floor(gap / 2), x1 = cx + w + math.ceil(gap / 2), mode = mode }
+        cx = cx + w + gap
     end
 end
 
@@ -187,20 +207,16 @@ function Account:paint(bb)
         elseif item.kind == "row" or item.kind == "label" then
             Theme.paintIcon(bb, item.icon, left, y + math.floor((hgt - icon) / 2), icon, p.hex.ink)
             Theme.text(bb, text_x, y + math.floor(hgt / 2) + S(6), item.label, face, p.ink, box.x + box.w - text_x - S(80))
-            if item.toggle == "wifi" then
-                local tw, th = S(44), S(24)
-                local tx, ty = box.x + box.w - S(18) - tw, y + math.floor((hgt - th) / 2)
-                if self:wifiOn() then
-                    Theme.roundRect(bb, tx, ty, tw, th, p.brass, math.floor(th / 2))
-                    Theme.circle(bb, tx + tw - math.floor(th / 2), ty + math.floor(th / 2), S(9), p.bg)
-                else
-                    Theme.roundRect(bb, tx, ty, tw, th, p.track, math.floor(th / 2))
-                    Theme.circle(bb, tx + math.floor(th / 2), ty + math.floor(th / 2), S(9), p.bg)
-                end
-            end
             if item.kind == "row" then
                 self.places[#self.places + 1] = { y = y, h = hgt, item = item }
             end
+        elseif item.kind == "modes" then
+            if item.icon then
+                Theme.paintIcon(bb, item.icon, left, y + math.floor((hgt - icon) / 2), icon, p.hex.ink)
+            end
+            self:paintModes(bb, text_x, box.x + box.w - S(18), y, hgt)
+            self.modes_place = { y = y, h = hgt, item = item }
+            self.places[#self.places + 1] = self.modes_place
         elseif item.kind == "slider" then
             local x0, x1, ty = self:track(y)
             local value = self.dragging and self.dragging.key == item.key and self.dragging.value or self:value(item.key)
@@ -279,8 +295,15 @@ function Account:onTapAccount(_, ges)
     if item.kind == "slider" then
         self:set(item.key, math.max(0, math.min(1, fractionAt(place, pos.x))))
         self:refreshRow(place)
-    elseif item.toggle == "wifi" then
-        self:toggleWifi()
+    elseif item.kind == "modes" then
+        for _, span in ipairs(self.mode_spans or {}) do
+            if pos.x >= span.x0 and pos.x < span.x1 then
+                if span.mode ~= (self.wifi_mode or Wifi.mode()) then
+                    self:chooseWifi(span.mode)
+                end
+                break
+            end
+        end
     elseif item.action then
         self:close()
         item.action()

@@ -56,6 +56,23 @@ require("foliore/reader/koreader").setup()
 -- The sleep screen: the cover of the book being read (and how much was read, when chosen).
 require("foliore/sleep").setup()
 
+-- The Wi-Fi as Foliore runs it (off, automatic or on), on KOReader's sleep, wake and network events,
+-- with or without a book open; and a sync whenever the Wi-Fi connects.
+do
+    local Wifi = require("foliore/wifi")
+    Wifi.setup()
+    local UIManager = require("ui/uimanager")
+    local broadcast = UIManager.broadcastEvent
+    function UIManager:broadcastEvent(event)
+        local handled = broadcast(self, event)
+        if event and (event.handler == "onSuspend" or event.handler == "onResume" or event.handler == "onNetworkConnected") then
+            local ok, err = pcall(Wifi.event, event.handler:sub(3))
+            if not ok then logger.warn("Foliore: the Wi-Fi could not follow", event.handler, err) end
+        end
+        return handled
+    end
+end
+
 local FileManager = require("apps/filemanager/filemanager")
 FileManager.showFiles = function()
     app().showHome()

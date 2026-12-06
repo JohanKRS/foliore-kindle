@@ -2,6 +2,18 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Wi-Fi off, automatic or on**, in one line of the account's window. Automatic is for reading with the Wi-Fi off: it turns the Wi-Fi on by itself, syncs and turns it off again, when the Kindle goes to sleep with reading not yet sent and as often as Settings › Sync every says. Wi-Fi turned on in Foliore stays on: Automatic turns off only what it turned on itself.
+- **Sync every 6, 12 or 24 hours, or Off**, in Settings › Library on the Kindle. The Kindle wakes from sleep for it, syncs and sleeps again, with the sleep screen as it was; with the Wi-Fi off, nothing wakes it.
+- **A sync whenever the Wi-Fi connects**, on any screen, not only in the reader.
+
+### Changed
+
+- **The reader asks before going back to a place read elsewhere.** When the newer place from the phone, the web or another Kindle is behind the page open here (read further on the Kindle with its Wi-Fi off), the book no longer jumps back to it: a note at the foot says "On your phone you stopped at 42%", with Stay at 58% and Go to 42%, and stays until one is chosen. A place further on still moves the book, as before. Foliore Web 0.32.0 and later name the kind of device; earlier versions show "On another device".
+
 ## [0.1.1] - 2026-12-06
 
 ### Changed
