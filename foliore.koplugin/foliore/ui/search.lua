@@ -1,8 +1,8 @@
 --[[--
 Searching the library: the header's pill becomes a field with the Kindle's
-keyboard under the screen, and the grid follows each letter typed. The
-keyboard's Enter, or a tap anywhere else, puts the keyboard away and keeps
-what was found.
+keyboard under the screen. The grid changes only with the keyboard's Enter,
+or a tap anywhere else, which put the keyboard away: no refresh at each
+letter typed.
 ]]
 local Device = require("device")
 local Geom = require("ui/geometry")
@@ -16,7 +16,6 @@ local Refresh = require("foliore/ui/refresh")
 local Screen = Device.screen
 
 local S = Theme.S
-local WAIT = 0.35
 
 local Overlay = InputContainer:extend{
     name = "foliore_search",
@@ -30,22 +29,6 @@ function Overlay:init()
     self.dimen = Geom:new{ x = 0, y = 0, w = w, h = Screen:getHeight() }
     local x, y, pw, ph = Chrome.searchBox(w)
     self.pill = Geom:new{ x = x, y = y, w = pw, h = ph }
-    self.header_bottom = S(Chrome.HEADER) + 1
-    self.apply_later = function()
-        if self.closed or not self.input then
-            return
-        end
-        local kb = self.input.keyboard
-        local kb_h = kb and kb:isVisible() and kb.dimen and kb.dimen.h or 0
-        local region
-        if kb_h > 0 then
-            local h = self.dimen.h - kb_h - self.header_bottom
-            if h > 0 then
-                region = Geom:new{ x = 0, y = self.header_bottom, w = self.dimen.w, h = h }
-            end
-        end
-        self.onChange(self.input:getText(), region)
-    end
     self.input = InputText:new{
         text = self.text or "",
         hint = I18n.t("search.placeholder"),
@@ -57,12 +40,6 @@ function Overlay:init()
         focused = true,
         parent = self,
         scroll = false,
-        strike_callback = function()
-            if self.input then
-                UIManager:unschedule(self.apply_later)
-                UIManager:scheduleIn(WAIT, self.apply_later)
-            end
-        end,
         enter_callback = function()
             self:done()
         end,
@@ -98,7 +75,6 @@ function Overlay:done()
         return
     end
     self.closed = true
-    UIManager:unschedule(self.apply_later)
     local kb = self.input.keyboard
     local kb_region = kb and kb:isVisible() and kb.dimen
     self.onChange(self.input:getText())
@@ -111,7 +87,7 @@ end
 
 local Search = {}
 
---- Opens the search over the library's header; onChange gets the text as it is typed.
+--- Opens the search over the library's header; onChange gets the text once it is done.
 function Search.open(_, query, onChange)
     local overlay = Overlay:new{ text = query, onChange = onChange }
     UIManager:show(overlay, "ui", overlay.pill)

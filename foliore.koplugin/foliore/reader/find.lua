@@ -1,14 +1,13 @@
 --[[--
 Searching the book, as the web's reader does: a word or a phrase, typed with
-the Kindle's keyboard, found everywhere in the book (up to 250 places, case
-and accents aside), each with its chapter and the words around it. A tap
-goes there, the words found marked on the page.
+the Kindle's keyboard and searched with its Enter, found everywhere in the
+book (up to 250 places, case and accents aside), each with its chapter and
+the words around it. A tap goes there, the words found marked on the page.
 ]]
 local I18n = require("foliore/i18n")
 local InputText = require("ui/widget/inputtext")
 local Panel = require("foliore/reader/panel")
 local Theme = require("foliore/theme")
-local UIManager = require("ui/uimanager")
 local logger = require("logger")
 
 local S = Theme.S
@@ -16,8 +15,6 @@ local S = Theme.S
 local MAX = 250
 -- Case and accents aside, as KOReader's own search does by default.
 local FLAGS = 0x01FF
--- After the last key, the search waits this long for the next.
-local WAIT = 1
 
 local Find = Panel:extend{
     name = "foliore_find",
@@ -32,10 +29,6 @@ function Find:prepare()
     local query = self.state.query
     self.results = {}
     self.list = {}
-    -- Named before the field, which calls back already while it is made.
-    self.search_later = function()
-        self:search()
-    end
     self.input = InputText:new{
         text = query or "",
         hint = I18n.t("reader.searchHint"),
@@ -47,9 +40,6 @@ function Find:prepare()
         focused = true,
         parent = self,
         scroll = false,
-        strike_callback = function()
-            self:later()
-        end,
         enter_callback = function()
             self:search()
             self.input:onCloseKeyboard()
@@ -95,14 +85,8 @@ function Find:rows()
     return self.list
 end
 
-function Find:later()
-    UIManager:unschedule(self.search_later)
-    UIManager:scheduleIn(WAIT, self.search_later)
-end
-
 --- Searches the book for the text typed (two letters at least).
 function Find:search()
-    UIManager:unschedule(self.search_later)
     if self.closed then
         return
     end
@@ -229,7 +213,6 @@ function Find:show()
 end
 
 function Find:onClosing()
-    UIManager:unschedule(self.search_later)
     self.input:onCloseKeyboard()
 end
 
