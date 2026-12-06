@@ -98,6 +98,40 @@ function Footer.shows()
         scope = prefs.line_scope }
 end
 
+--[[--
+The progress, as the options count it: the page, its pages and how far (0 to
+1), of the book (the page in its section, and the book's percent, as the
+web's) or, with scope "chapter", of the chapter of the contents; and whether
+it is the chapter's.
+]]
+function Footer.progress(where, scope)
+    if scope == "chapter" and where.toc_pages then
+        return where.toc_page, where.toc_pages, where.toc_page / where.toc_pages, true
+    end
+    return where.chapter_page, where.chapter_pages, where.percent / 100, false
+end
+
+--[[--
+The progress in words, with the page, the percent or both: "Page 9 of 26 ·
+4%", or the chapter's "Page 3 of 20 · 15% of the chapter". The reading line
+and the reader's bar say it the same way. Also how far (0 to 1), for a bar.
+]]
+function Footer.progressText(where, scope, pages, percent)
+    local page, count, fraction, chapter = Footer.progress(where, scope)
+    local parts = {}
+    if pages then
+        parts[#parts + 1] = I18n.t("reader.page", { page = page, pages = count })
+    end
+    if percent then
+        parts[#parts + 1] = I18n.t("reader.percent", { percent = math.floor(fraction * 100) })
+    end
+    local text = table.concat(parts, " · ")
+    if chapter and text ~= "" then
+        text = I18n.t("reader.ofChapter", { text = text })
+    end
+    return text, fraction
+end
+
 --- Whether the line shows anything (a tap on it swaps the book's progress and the chapter's).
 function Footer.showing()
     local shows = Footer.shows()
@@ -121,23 +155,7 @@ function Footer:paint(bb)
     local side = Footer.side()
     local baseline = h - S(15)
     -- The book's progress, as the web's; or the chapter's (the page shown counted through).
-    local page, pages, fraction = where.chapter_page, where.chapter_pages, where.percent / 100
-    local chapter = shows.scope == "chapter" and where.toc_pages
-    if chapter then
-        page, pages = where.toc_page, where.toc_pages
-        fraction = page / pages
-    end
-    local parts = {}
-    if shows.pages then
-        parts[#parts + 1] = I18n.t("reader.page", { page = page, pages = pages })
-    end
-    if shows.percent then
-        parts[#parts + 1] = I18n.t("reader.percent", { percent = math.floor(fraction * 100) })
-    end
-    local right = table.concat(parts, " · ")
-    if chapter and right ~= "" then
-        right = I18n.t("reader.ofChapter", { text = right })
-    end
+    local right, fraction = Footer.progressText(where, shows.scope, shows.pages, shows.percent)
     local right_w = right ~= "" and Theme.textWidth(right, face) or 0
     if right ~= "" then
         Theme.text(bb, w - side - right_w, baseline, right, face, p.muted)
