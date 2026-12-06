@@ -167,14 +167,18 @@ function Base:scrollBy(dy)
             mode = Refresh.FLASH
             UIManager.refresh_count = 0
         end
-        self.scroll_mode = mode
-        self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
+        self:scrollRefresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
         return true
     end
     return false
 end
 
 function Base:onScrolled() end
+
+--- The refresh of what scrolls after it moved (a screen may refresh it otherwise).
+function Base:scrollRefresh(mode, region)
+    self:refresh(mode, region)
+end
 
 --[[--
 How far a swipe moves what scrolls: a page, as the Kindle's own library turns

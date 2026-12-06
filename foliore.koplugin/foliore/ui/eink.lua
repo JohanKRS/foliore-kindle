@@ -129,31 +129,40 @@ function Eink.setup()
     return true
 end
 
+--- Whether the colour screen's own waveforms are in use (set up here, or by a newer KOReader).
+function Eink.active()
+    return active
+end
+
 --[[--
-Refreshes the places of covers (screen rectangles that do not overlap) with the
-colour page turn's waveform (GLRC16), a stronger refresh than the "ui" one the
-rest of the screen gets, as the Kindle's own library does. Each place is its own
-update, all sent together without waiting for the one before (KOReader would
-wait for each to end, one after the other); then only the driver's reading of
-the screen for the last one is waited for, so nothing paints over the covers
-before it. Does nothing (false) without the colour screen's waveforms.
+Refreshes a part of the screen just painted in one burst, each pixel once: the
+places of covers with the colour page turn's waveform (GLRC16), a stronger
+refresh than the "ui" one, as the Kindle's own library gives its covers, and
+the rest (rectangles that overlap none of them) with the "ui" one (GL16). All
+are sent together, without waiting for the one before (KOReader would wait for
+each REAGL one to end, one after the other); then only the driver's reading of
+the screen for the last one is waited for, so nothing paints over them before
+it. Does nothing (false) without the colour screen's waveforms.
 ]]
-function Eink.covers(rects)
+function Eink.refresh(covers, rest)
     local Screen = Device.screen
-    if not active or not Screen or #rects == 0 then
+    if not active or not Screen or #covers + #(rest or {}) == 0 then
         return false
     end
     local before = Screen.marker
     local wait = Screen.mech_wait_update_complete
     Screen.mech_wait_update_complete = nil
     local ok, err = pcall(function()
-        for _, r in ipairs(rects) do
+        for _, r in ipairs(covers) do
             Screen:refreshPartial(r.x, r.y, r.w, r.h, true)
+        end
+        for _, r in ipairs(rest or {}) do
+            Screen:refreshUI(r.x, r.y, r.w, r.h)
         end
     end)
     Screen.mech_wait_update_complete = wait
     if not ok then
-        logger.warn("Foliore: cover refresh failed", err)
+        logger.warn("Foliore: refresh failed", err)
         return false
     end
     if Screen.marker ~= before then

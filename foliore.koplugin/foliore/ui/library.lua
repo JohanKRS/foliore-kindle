@@ -243,38 +243,107 @@ function Library.merged(rects)
     return out
 end
 
---[[--
-After the grid's light refresh, a stronger one (on the colour screen) where the
-covers were before and where they are now, as the Kindle's own library does:
-what a cover leaves behind is where it was, whatever shows there now.
-]]
-function Library:refreshCovers(before)
-    local places = {}
-    for _, r in ipairs(before or {}) do
-        places[#places + 1] = r
+--- The rectangles inside region (all its width, at most) that none of rects (inside it, not overlapping) covers.
+function Library.rest(region, rects)
+    local ys = { region.y, region.y + region.h }
+    for _, r in ipairs(rects) do
+        ys[#ys + 1] = r.y
+        ys[#ys + 1] = r.y + r.h
     end
-    for _, r in ipairs(self:coverPlaces()) do
-        places[#places + 1] = r
-    end
-    places = Library.merged(places)
-    -- Two ticks on, once the grid is painted and its refresh sent.
-    UIManager:tickAfterNext(function()
-        if not self.closed then
-            Eink.covers(places)
+    table.sort(ys)
+    local out, x_end = {}, region.x + region.w
+    for i = 1, #ys - 1 do
+        local y0, y1 = ys[i], ys[i + 1]
+        if y1 > y0 then
+            local spans = {}
+            for _, r in ipairs(rects) do
+                if r.y <= y0 and r.y + r.h >= y1 then
+                    spans[#spans + 1] = { r.x, r.x + r.w }
+                end
+            end
+            table.sort(spans, function(a, b) return a[1] < b[1] end)
+            local free, x = {}, region.x
+            for _, span in ipairs(spans) do
+                if span[1] > x then
+                    free[#free + 1] = { x, span[1] }
+                end
+                x = math.max(x, span[2])
+            end
+            if x < x_end then
+                free[#free + 1] = { x, x_end }
+            end
+            for _, f in ipairs(free) do
+                -- The same span right under one already taken makes it taller.
+                local grown = false
+                for _, o in ipairs(out) do
+                    if o.x == f[1] and o.w == f[2] - f[1] and o.y + o.h == y0 then
+                        o.h = o.h + y1 - y0
+                        grown = true
+                        break
+                    end
+                end
+                if not grown then
+                    out[#out + 1] = { x = f[1], y = y0, w = f[2] - f[1], h = y1 - y0 }
+                end
+            end
         end
+    end
+    return out
+end
+
+--[[--
+Refreshes the grid after it moved or changed (mode, region: as Base:refresh). On
+the colour screen, the places where covers were before (before) and where they
+are now get the stronger refresh of the Kindle's own library, and everything
+else the light one, all at once and each pixel once (a second pass over the
+covers shows as a blink). Elsewhere, the grid's own refresh.
+]]
+function Library:refreshGrid(mode, region, before)
+    if mode ~= "ui" or not Eink.active() then
+        return self:refresh(mode, region)
+    end
+    region = region or Geom:new{ x = 0, y = 0, w = self.dimen.w, h = self.dimen.h }
+    -- Once painted: the places are where the grid now is.
+    UIManager:setDirty(self, function()
+        local places = {}
+        for _, r in ipairs(before or {}) do
+            places[#places + 1] = r
+        end
+        for _, r in ipairs(self:coverPlaces()) do
+            places[#places + 1] = r
+        end
+        local inside = {}
+        for _, r in ipairs(Library.merged(places)) do
+            local x0, y0 = math.max(r.x, region.x), math.max(r.y, region.y)
+            local x1, y1 = math.min(r.x + r.w, region.x + region.w), math.min(r.y + r.h, region.y + region.h)
+            if x1 > x0 and y1 > y0 then
+                inside[#inside + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
+            end
+        end
+        local rest = Library.rest(region, inside)
+        if #inside == 0 or #rest == 0 then
+            return mode, region
+        end
+        -- A repaint that leaves UIManager no refresh gets one of the whole screen: the last light part goes through it.
+        local last = table.remove(rest)
+        if not Eink.refresh(inside, rest) then
+            return mode, region
+        end
+        return mode, Geom:new(last)
     end)
 end
 
 function Library:scrollBy(dy)
-    local before = self:coverPlaces()
-    if not Base.scrollBy(self, dy) then
-        return false
+    self.places_before = self:coverPlaces()
+    return Base.scrollBy(self, dy)
+end
+
+function Library:scrollRefresh(mode, region)
+    -- A scroll that flashes clears everything.
+    if mode ~= Refresh.SCROLL then
+        return self:refresh(mode, region)
     end
-    -- A scroll that flashes already clears everything.
-    if self.scroll_mode == Refresh.SCROLL then
-        self:refreshCovers(before)
-    end
-    return true
+    self:refreshGrid(mode, region, self.places_before)
 end
 
 -- The scrollbar: a thin bar at the screen's edge, in the margin, so it pushes
@@ -998,8 +1067,7 @@ function Library:toTop()
         self.offset = 0
         self.query = ""
         self:layout()
-        self:refresh("ui")
-        self:refreshCovers(before)
+        self:refreshGrid("ui", nil, before)
     end
 end
 
@@ -1009,8 +1077,7 @@ function Library:organize(options)
     self.options = options
     self.offset = 0
     self:layout()
-    self:refresh("ui")
-    self:refreshCovers(before)
+    self:refreshGrid("ui", nil, before)
 end
 
 --- The filters off (the line over the grid's Show all), as the web's.
@@ -1037,9 +1104,10 @@ function Library:setQuery(query, region)
     self.query = query
     self.offset = 0
     self:layout()
-    self:refresh("ui", region)
     if before then
-        self:refreshCovers(before)
+        self:refreshGrid("ui", nil, before)
+    else
+        self:refresh("ui", region)
     end
 end
 
