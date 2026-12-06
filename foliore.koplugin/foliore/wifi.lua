@@ -60,14 +60,64 @@ function Wifi.available()
     return Device:hasWifiToggle()
 end
 
+--[[--
+On a Kindle, wifid's own word (lipc): whether its Wi-Fi is enabled, and its
+connection manager's state ("CONNECTED", "READY", "PENDING", "NA"...).
+KOReader looks at the network interface instead, which on the Colorsoft can
+be there, with an address, while the Wi-Fi is off. Nil where lipc does not
+answer (not a Kindle, or wifid busy while the Kindle suspends).
+]]
+function Wifi.wifid()
+    if not (Device.isKindle and Device:isKindle()) then
+        return nil
+    end
+    local ok, lipc = pcall(require, "liblipclua")
+    if not ok or type(lipc) ~= "table" then
+        return nil
+    end
+    local handle = lipc.init("com.github.koreader.foliore")
+    if not handle then
+        return nil
+    end
+    local got_enable, enable = pcall(handle.get_int_property, handle, "com.lab126.wifid", "enable")
+    local got_state, state = pcall(handle.get_string_property, handle, "com.lab126.wifid", "cmState")
+    handle:close()
+    if not got_enable and not got_state then
+        return nil
+    end
+    return {
+        enabled = got_enable and type(enable) == "number" and enable == 1 or nil,
+        known = got_enable and type(enable) == "number",
+        state = got_state and type(state) == "string" and state or nil,
+    }
+end
+
 function Wifi.isOn()
+    local wifid = Wifi.wifid()
+    if wifid and wifid.known then
+        return wifid.enabled == true
+    end
     local NetworkMgr = network()
     return NetworkMgr ~= nil and NetworkMgr:isWifiOn() == true
 end
 
+--- Connected: wifid says so (on a Kindle), and the interface has an address.
 function Wifi.isConnected()
+    local wifid = Wifi.wifid()
+    if wifid and ((wifid.known and not wifid.enabled) or (wifid.state and wifid.state ~= "CONNECTED")) then
+        return false
+    end
     local NetworkMgr = network()
     return NetworkMgr ~= nil and NetworkMgr:isWifiOn() == true and NetworkMgr:isConnected() == true
+end
+
+--- The Wi-Fi's state as each side tells it, for the log.
+function Wifi.describe()
+    local wifid = Wifi.wifid()
+    local NetworkMgr = network()
+    return string.format("wifid enable %s, %s; interface on %s, address %s",
+        wifid and wifid.known and (wifid.enabled and 1 or 0) or "?", wifid and wifid.state or "?",
+        tostring(NetworkMgr and NetworkMgr:isWifiOn()), tostring(NetworkMgr and NetworkMgr:isWifiOn() and NetworkMgr:isConnected()))
 end
 
 --- The way chosen: "auto", or the Wi-Fi as it is now ("on", "off").
@@ -150,7 +200,7 @@ local function finish(why)
         unlisten()
         unlisten = nil
     end
-    logger.info("Foliore: sync of its own over", current.reason, why)
+    logger.info("Foliore: sync of its own over", current.reason, why, "-", Wifi.describe())
     failed_at = why ~= "done" and now() or nil
     -- Asked for (Sync now, pulling the library): the library's line goes, and says when there was no network.
     if current.reason == "now" and why == "no network" then
@@ -227,6 +277,7 @@ function Wifi.run(reason)
         return false
     end
     job = { reason = reason, started = now(), update = reason == "update" or nil }
+    logger.info("Foliore: a sync of its own,", reason, "-", Wifi.describe())
     UIManager:scheduleIn(Wifi.LIMIT, Wifi.timeout)
     -- Should the Kindle suspend before it is over, it wakes again for it.
     if Device.wakeup_mgr then
@@ -320,7 +371,7 @@ function Wifi.poll()
         if ok then
             sync()
         else
-            logger.info("Foliore: connected, the network not answering yet")
+            logger.info("Foliore: connected, the network not answering yet -", Wifi.describe())
             again()
         end
     end)
@@ -332,6 +383,7 @@ off and Automatic chosen, it is turned on for it and off after.
 ]]
 function Wifi.syncNow()
     local Sync = require("foliore/sync")
+    logger.info("Foliore: Sync now,", Settings.get("wifi_mode") or "manual", "-", Wifi.describe())
     if Settings.get("wifi_mode") == "auto" and Wifi.available() and not Wifi.isConnected() then
         if job then
             return true
@@ -349,6 +401,7 @@ Wi-Fi off and Automatic chosen: it is turned on for it, and off once the
 check (and a download it starts) is over. Returns whether it took it.
 ]]
 function Wifi.forUpdate()
+    logger.info("Foliore: a check for updates,", Settings.get("wifi_mode") or "manual", "-", Wifi.describe())
     if Settings.get("wifi_mode") ~= "auto" or not Wifi.available() or Wifi.isConnected() then
         return false
     end
