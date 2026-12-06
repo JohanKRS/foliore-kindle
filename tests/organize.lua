@@ -100,6 +100,21 @@ check("the defaults are the defaults", tostring(Organize.isDefault(d)), "true")
 d.size = "large"
 check("a change is not", tostring(Organize.isDefault(d)), "false")
 
+-- What a book's page offers (its bottom bar), as the web's book page.
+local function action(reading)
+    return Organize.readAction({ reading = reading })
+end
+check("not opened: start", action(nil), "start")
+check("marked unread: start", action({ fraction = nil }), "start")
+check("opened: continue", action({ fraction = 0.3, lastReadAt = H }), "continue")
+check("read to its end: again", action({ fraction = 1, finishedAt = 2 * H, lastReadAt = 2 * H }), "again")
+check("marked read, not opened since: again", action({ fraction = 0.4, finishedAt = 3 * H, lastReadAt = 2 * H }), "again")
+check("read again since: continue", action({ fraction = 0.1, finishedAt = 2 * H, lastReadAt = 3 * H }), "continue")
+check("read again to its end: again", action({ fraction = 1, finishedAt = 2 * H, lastReadAt = 3 * H }), "again")
+check("abandoned after it was opened: continue", action({ fraction = 0.2, lastReadAt = H, abandonedAt = 2 * H }), "continue")
+check("abandoned, never opened: start", action({ abandonedAt = 2 * H }), "start")
+check("abandoned after it was read: continue", action({ fraction = 1, finishedAt = H, lastReadAt = H, abandonedAt = 2 * H }), "continue")
+
 if failed > 0 then
     print(failed .. " failed")
     os.exit(1)

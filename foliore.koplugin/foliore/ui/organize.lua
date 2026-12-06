@@ -110,6 +110,22 @@ local function beingRead(book)
         and (not finished(book) or reread(book)) and not abandoned(book) and true or false
 end
 
+--[[--
+What a book's page offers, as the web's: "continue" for a book opened and
+not at its end (read again since it was read, or abandoned after it was
+opened), "again" for one read to its end and not opened since (it opens at
+its start), "start" for one not opened yet.
+]]
+function Organize.readAction(book)
+    local r = book.reading
+    local resumable = r and r.fraction ~= nil
+        and (abandoned(book) and (r.lastReadAt or 0) > 0 or not abandoned(book) and (not finished(book) or reread(book)))
+    if resumable then
+        return "continue"
+    end
+    return finished(book) and not abandoned(book) and "again" or "start"
+end
+
 function Organize.hasSeries(book)
     return type(book.seriesName) == "string" and book.seriesName:match("%S") ~= nil
 end

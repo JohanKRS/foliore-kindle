@@ -59,9 +59,30 @@ function Reading.open(ui)
     }, Reading)
     o.save_later = function() o:report(true) end
     o.check_later = function() o:check() end
-    o:catchUp(true)
+    if Store.have(id).start then
+        o:fromStart()
+    else
+        o:catchUp(true)
+    end
     o.ready = true
     return o
+end
+
+--[[--
+Read again: the book opens at its first page, not where it was left at its
+end. That place, the server's, counts as known, so that it is not gone to
+when the device wakes; the first page turned is the new reading's place.
+]]
+function Reading:fromStart()
+    local have = Store.have(self.id)
+    local book = Store.book(self.id)
+    local position = book and book.position
+    if position and type(position.clock) == "number" then
+        have.clock = math.max(have.clock or 0, position.clock)
+    end
+    have.start, have.restart = nil, nil
+    Store.save()
+    self:jump(1)
 end
 
 --- Goes to a page as the reader's own move would not: no place to send for it.

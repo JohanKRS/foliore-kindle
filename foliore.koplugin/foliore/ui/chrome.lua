@@ -193,8 +193,9 @@ function Chrome.bottomBar(screen, bb, opts)
         else
             Covers.paint(bb, book, cx0, cy, cw, ch, false, S(3))
         end
-        local fraction = book.reading and book.reading.fraction
-        if fraction and fraction > 0 and not (book.reading.finishedAt or book.reading.abandonedAt) then
+        -- How far it was read, as under the covers of the library (a book read again too).
+        local fraction = require("foliore/ui/library").progress(book)
+        if fraction then
             Chrome.progress(bb, cx0, cy + ch - S(3), cw, S(3), fraction)
         end
         active = opts.active == "book"

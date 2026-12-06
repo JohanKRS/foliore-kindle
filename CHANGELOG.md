@@ -2,6 +2,13 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-06
+
+### Changed
+
+- **A book's page says how it will be read, as on the web.** The book in the middle of the bottom bar no longer says Read: it says Start reading for a book not opened yet, Continue reading for one being read (also one read again since it was read, now with how far it went under its cover) and Read again for one already read.
+- **Read again starts at the first page.** A book read to its end, opened from its page (the bottom bar or its cover), opened at its last page; it now opens at its start, and the place it was left at its end is not gone to when the Kindle wakes. From the first page turned, the book shows Continue reading.
+
 ## [0.3.1] - 2026-12-06
 
 ### Changed
