@@ -62,6 +62,7 @@ Tap **Read** and the book opens where you stopped, on whichever device you read 
 - It signs in with a six-digit code from your Foliore and keeps a token of its own, never your password. Disconnect it on the web and it erases its copy of the library.
 - It lives only in the Kindle’s user storage, with its own KOReader. A KOReader you already have is left alone.
 - It speaks the eight languages of Foliore, following your account.
+- It updates itself from the releases here, in the background, and goes back by itself if a new version does not start.
 
 ## Requirements
 
@@ -87,8 +88,10 @@ Tap **Read** and the book opens where you stopped, on whichever device you read 
 6. The first sync brings the covers, then the books, which can be read as soon as
    they arrive, and then the dictionaries.
 
-To update, copy the new `foliore` folder over the old one. To remove it, delete
-`documents/Foliore.sh` and the `foliore` folder. The [install guide](docs/INSTALL.md)
+Foliore updates itself: once a day, after a sync, it downloads the new release in
+the background, and the library shows **Update**. By hand, copy the new `foliore`
+folder over the old one. To remove it, delete `documents/Foliore.sh` and the
+`foliore` folder. The [install guide](docs/INSTALL.md)
 has the details, development builds, and what to do if something goes wrong;
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how to run it on a computer.
 
@@ -221,6 +224,7 @@ Toque em **Ler** e o livro abre onde você parou, em qualquer aparelho que tenha
 - Ele entra com um código de seis dígitos do seu Foliore e guarda um token próprio, nunca a sua senha. Desconecte na web e ele apaga a cópia da biblioteca.
 - Ele fica só no armazenamento do usuário do Kindle, com o próprio KOReader. Um KOReader que você já tenha fica intocado.
 - Ele fala os oito idiomas do Foliore, seguindo a sua conta.
+- Ele se atualiza sozinho pelos releases daqui, em segundo plano, e volta sozinho para a versão anterior se a nova não abrir.
 
 ### Do que você precisa
 
@@ -244,8 +248,10 @@ Toque em **Ler** e o livro abre onde você parou, em qualquer aparelho que tenha
 6. A primeira sincronização traz as capas, depois os livros, que já podem ser lidos assim
    que chegam, e por fim os dicionários.
 
-Para atualizar, copie a pasta `foliore` nova por cima da antiga. Para remover, apague
-`documents/Foliore.sh` e a pasta `foliore`. O [guia de instalação](docs/INSTALL.md), em
+O Foliore se atualiza sozinho: uma vez por dia, depois de sincronizar, ele baixa o
+release novo em segundo plano, e a biblioteca mostra **Atualizar**. À mão, copie a
+pasta `foliore` nova por cima da antiga. Para remover, apague `documents/Foliore.sh`
+e a pasta `foliore`. O [guia de instalação](docs/INSTALL.md), em
 inglês, tem os detalhes e o que fazer se algo der errado.
 
 ### Use por sua conta e risco
