@@ -1,31 +1,97 @@
-# Foliore for Kindle
+<p align="center">
+  <img src="docs/images/icon.png" width="88" height="88" alt="">
+</p>
 
-A reading app for jailbroken Kindles that keeps the Kindle in step with your own
-[Foliore](https://github.com/JohanKRS/foliore-web) server: the whole library offline,
-the covers and details as you edited them, your reading position going both ways with
-the web reader, ratings, statistics and the AI conversations about your library and
-your books.
+<h1 align="center">Foliore for Kindle</h1>
 
-It is built on [KOReader](https://github.com/koreader/koreader), which it bundles in a
-fixed version, with the Foliore look on top: the library grid, the book page, the
-reader, statistics and settings. While it is open it is the Kindle's interface; the
-reader returns to Amazon on sleep if a PIN is enabled. **Back to Kindle** is
-available before sign-in and in Settings.
+<p align="center">
+  <strong>Your whole library, on your Kindle.</strong><br>
+  A reading app for jailbroken Kindles, in step with your own Foliore.
+</p>
 
-> Status: in development. See [docs/PLAN.md](docs/PLAN.md).
+<p align="center">
+  <img src="https://img.shields.io/badge/Kindle-jailbroken%2C%205.16.3%2B-684216" alt="For jailbroken Kindles on firmware 5.16.3 or later">
+  <img src="https://img.shields.io/badge/Foliore%20Web-0.28%2B-684216" alt="Foliore Web 0.28 or later">
+  <img src="https://img.shields.io/badge/KOReader-v2026.07.2-684216" alt="Built on KOReader v2026.07.2">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-684216" alt="License: GPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="https://foliore.johankrs.com/en/">Website</a> ·
+  <a href="docs/INSTALL.md">Install</a> ·
+  <a href="https://github.com/JohanKRS/foliore-web">Foliore Web</a> ·
+  <a href="#português">Leia em português</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/hero-en.webp" width="680" alt="Foliore for Kindle: the library with its covers on a Kindle, and a book open with a word’s definition">
+</p>
+
+Foliore for Kindle brings your [Foliore](https://github.com/JohanKRS/foliore-web) library to a jailbroken Kindle. Every book comes along, with the covers and details just as you edited them, and stays on the Kindle to read without internet. Your place goes both ways: start a chapter on the Kindle at night and carry on on your phone the next day, on the same page.
+
+It opens as an app of its own, built on [KOReader](https://github.com/koreader/koreader), with Foliore’s look on top. The rest of the Kindle stays as it was: Foliore lives in a folder of its own, and **Back to the Kindle**, in its Settings, takes you home to Amazon’s screens whenever you like.
+
+> **Status:** new and growing. Read [Use it at your own risk](#use-it-at-your-own-risk) before you install it.
+
+## What it does
+
+### The library, as you made it
+
+The covers in a grid, in colour on a Kindle Colorsoft and in shades of grey on the others, with search, filters, sorting and, if you like, each series in a stack. A book’s page has its cover, its About text and its stars. Mark a book read, unread or abandoned on the Kindle, and the web knows it too.
+
+### A reader that remembers
+
+Tap **Read** and the book opens where you stopped, on whichever device you read last. Text size, font, spacing, margins and theme are yours to choose, and the contents, bookmarks and search are a tap away.
+
+- **Hold a finger on a word** to see what it means. The dictionaries come from your Foliore server, in the languages it has, and stay on the Kindle, so they work offline too.
+- **Ask the AI** about the book, a passage or your whole library, when your account has an AI key. **Up to where I am** keeps it from spoiling what comes next.
+
+<p align="center">
+  <img src="docs/images/book-en.webp" width="680" alt="A book’s page in Foliore for Kindle, with its cover and stars, and the Statistics with the books being read">
+</p>
+
+### Everything in step with the web
+
+- **Statistics** count the pages you read on the Kindle as well: the books of each year, your reading rhythm, ratings, authors and more.
+- **Your place, ratings, books read or abandoned and reading time** go to your Foliore whenever the Kindle is online, and the changes made on the web come back.
+- **The AI’s ideas wait for you.** What it suggests for the library is kept as changes to apply on the web; the Kindle changes no book on its own.
+
+### Easy on the eyes and on the Kindle
+
+- Larger and heavier text for the whole app, in Settings, and the light and warm light at hand. The battery is always in sight.
+- The sleep screen can show the cover of the book you are reading, with how far you are.
+- It signs in with a six-digit code from your Foliore and keeps a token of its own, never your password. Disconnect it on the web and it erases its copy of the library.
+- It lives only in the Kindle’s user storage, with its own KOReader. A KOReader you already have is left alone.
+- It speaks the eight languages of Foliore, following your account.
 
 ## Requirements
 
 - A jailbroken Kindle on firmware 5.16.3 or later that runs scriptlets (see
-  [kindlemodding.org](https://kindlemodding.org/)).
-- A Foliore server (Foliore Web 0.28 or later, with Settings › Devices).
+  [kindlemodding.org](https://kindlemodding.org/)). This project doesn’t teach
+  jailbreaking.
+- A Foliore server: Foliore Web 0.28 or later, with Settings › Devices, on HTTPS
+  with a valid certificate.
+- A computer and the Kindle’s USB cable.
 
 ## Installing
 
-Use a published [release](https://github.com/JohanKRS/foliore-kindle/releases)
-or, for a development version, the artifact from a successful CI run. Copy
-`foliore/` and the single `Foliore.sh` scriptlet as described in the guide.
-The [install guide](docs/INSTALL.md) has the steps, how to update and how to remove it.
+1. Download the ZIP from [Releases](https://github.com/JohanKRS/foliore-kindle/releases)
+   and unzip it: inside are a folder, `foliore`, and a file, `Foliore.sh`.
+2. Connect the Kindle to the computer and copy its `documents` folder somewhere
+   safe.
+3. Copy `foliore` to the Kindle’s root, beside `documents`, and only the file
+   `Foliore.sh` into `documents`.
+4. Eject the Kindle and look for Foliore in the Library, with its cover. Tap it.
+5. With Wi-Fi on, type your Foliore’s address and the code from
+   **Settings › Devices › Connect a device** on the web (or your user name and
+   password, once).
+6. The first sync brings the covers, then the books, which can be read as soon as
+   they arrive, and then the dictionaries.
+
+To update, copy the new `foliore` folder over the old one. To remove it, delete
+`documents/Foliore.sh` and the `foliore` folder. The [install guide](docs/INSTALL.md)
+has the details, development builds, and what to do if something goes wrong;
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how to run it on a computer.
 
 ## Use it at your own risk
 
@@ -100,3 +166,126 @@ Amazon.com, Inc. or its affiliates.
 - Wiktionary's contributors, for the definitions, and
   [xxyzz](https://github.com/xxyzz/wiktionary_stardict), for building them into
   dictionaries KOReader reads.
+
+---
+
+## Português
+
+<p align="center">
+  <strong>A sua biblioteca inteira, no seu Kindle.</strong><br>
+  Um app de leitura para Kindles com jailbreak, em sintonia com o seu Foliore.
+</p>
+
+<p align="center">
+  <a href="https://foliore.johankrs.com/">Site</a> ·
+  <a href="docs/INSTALL.md">Instalar (em inglês)</a> ·
+  <a href="https://github.com/JohanKRS/foliore-web">Foliore Web</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/hero-pt.webp" width="680" alt="O Foliore para Kindle: a biblioteca com as capas num Kindle, e um livro aberto com a definição de uma palavra">
+</p>
+
+O Foliore para Kindle leva a sua biblioteca do [Foliore](https://github.com/JohanKRS/foliore-web) para um Kindle com jailbreak. Todos os livros vão junto, com as capas e os dados do jeito que você editou, e ficam no Kindle para ler sem internet. O ponto de leitura vai e volta: comece um capítulo no Kindle à noite e continue no celular no dia seguinte, na mesma página.
+
+Ele abre como um app próprio, feito sobre o [KOReader](https://github.com/koreader/koreader), com a cara do Foliore. O resto do Kindle fica como estava: o Foliore mora numa pasta só dele, e **Voltar ao Kindle**, nas Configurações do app, leva de volta às telas da Amazon quando você quiser.
+
+> **Situação:** novo e crescendo. Leia [Use por sua conta e risco](#use-por-sua-conta-e-risco) antes de instalar.
+
+### O que ele faz
+
+#### A biblioteca do seu jeito
+
+As capas em grade, coloridas no Kindle Colorsoft e em tons de cinza nos outros, com busca, filtros, ordem e, se você quiser, cada série numa pilha. A página do livro tem a capa, o Sobre e as estrelas. Marque um livro como lido, não lido ou abandonado no Kindle, e a web fica sabendo.
+
+#### Um leitor que lembra
+
+Toque em **Ler** e o livro abre onde você parou, em qualquer aparelho que tenha lido por último. Tamanho do texto, fonte, espaçamento, margens e tema ficam do seu gosto, e o sumário, os marcadores e a busca estão a um toque.
+
+- **Segure o dedo numa palavra** para ver o significado. Os dicionários vêm do seu servidor do Foliore, nos idiomas que ele tem, e ficam no Kindle, então funcionam sem internet também.
+- **Pergunte à IA** sobre o livro, um trecho ou a biblioteca inteira, quando a sua conta tem uma chave de IA. **Até onde li** não deixa ela estragar o que vem depois.
+
+<p align="center">
+  <img src="docs/images/book-pt.webp" width="680" alt="A página de um livro no Foliore para Kindle, com a capa e as estrelas, e as Estatísticas com os livros em leitura">
+</p>
+
+#### Tudo em sintonia com a web
+
+- **As Estatísticas** contam também as páginas lidas no Kindle: os livros de cada ano, o seu ritmo de leitura, notas, autores e mais.
+- **O ponto de leitura, as notas, os livros lidos ou abandonados e o tempo de leitura** vão para o seu Foliore sempre que o Kindle está online, e o que muda na web volta.
+- **As ideias da IA esperam por você.** O que ela sugere para a biblioteca fica como mudanças para aplicar na web; o Kindle não muda nenhum livro sozinho.
+
+#### Leve para os olhos e para o Kindle
+
+- Texto maior e mais forte no app inteiro, nas Configurações, e a luz e a luz quente à mão. A bateria fica sempre à vista.
+- A tela de descanso pode mostrar a capa do livro que você está lendo, com o quanto já leu.
+- Ele entra com um código de seis dígitos do seu Foliore e guarda um token próprio, nunca a sua senha. Desconecte na web e ele apaga a cópia da biblioteca.
+- Ele fica só no armazenamento do usuário do Kindle, com o próprio KOReader. Um KOReader que você já tenha fica intocado.
+- Ele fala os oito idiomas do Foliore, seguindo a sua conta.
+
+### Do que você precisa
+
+- Um Kindle com jailbreak, no firmware 5.16.3 ou mais novo, rodando scriptlets (veja o
+  [kindlemodding.org](https://kindlemodding.org/)). Este projeto não ensina o jailbreak.
+- Um servidor do Foliore: Foliore Web 0.28 ou mais novo, com Configurações › Aparelhos,
+  em HTTPS com um certificado válido.
+- Um computador e o cabo USB do Kindle.
+
+### Instalação
+
+1. Baixe o ZIP em [Releases](https://github.com/JohanKRS/foliore-kindle/releases) e
+   descompacte: dentro há uma pasta, `foliore`, e um arquivo, `Foliore.sh`.
+2. Ligue o Kindle no computador e copie a pasta `documents` dele para um lugar seguro.
+3. Copie a pasta `foliore` para a raiz do Kindle, ao lado de `documents`, e só o arquivo
+   `Foliore.sh` para dentro de `documents`.
+4. Ejete o Kindle e procure o Foliore na Biblioteca, com a capa dele. Toque para abrir.
+5. Com o Wi-Fi ligado, digite o endereço do seu Foliore e o código de
+   **Configurações › Aparelhos › Conectar um aparelho** na web (ou o usuário e a senha,
+   uma vez).
+6. A primeira sincronização traz as capas, depois os livros, que já podem ser lidos assim
+   que chegam, e por fim os dicionários.
+
+Para atualizar, copie a pasta `foliore` nova por cima da antiga. Para remover, apague
+`documents/Foliore.sh` e a pasta `foliore`. O [guia de instalação](docs/INSTALL.md), em
+inglês, tem os detalhes e o que fazer se algo der errado.
+
+### Use por sua conta e risco
+
+Fazer o jailbreak de um Kindle e rodar um software que a Amazon não fez é uma escolha sua,
+no seu aparelho, e pode anular a garantia dele. Este app foi feito para morar só no
+armazenamento do usuário do Kindle, como o KOReader, e não mudar nenhum arquivo de sistema
+do Kindle. Mesmo assim:
+
+- **Ele vem sem garantia nenhuma.** Como diz a GPL-3.0 (seções 15 e 16), ele é fornecido
+  "no estado em que se encontra", e ninguém que o escreveu ou compartilha responde por
+  qualquer dano que ele cause: um Kindle que não liga mais ("brickado"), livros, notas,
+  destaques ou pontos de leitura perdidos, uma atualização de firmware que não funciona
+  mais, ou qualquer outra coisa.
+- Faça um backup dos documentos do Kindle antes de instalar, e mantenha os seus livros no
+  Foliore, que é de onde este app os copia.
+- A Amazon pode mudar o software do Kindle a qualquer momento de um jeito que faça este
+  app, ou o jailbreak, parar de funcionar.
+
+Se você não se sente à vontade com isso, não instale.
+
+### Licenças e agradecimentos
+
+O Foliore para Kindle é software livre sob a GNU General Public License, versão 3
+([LICENSE](LICENSE)), como o resto do Foliore. O ZIP também leva o trabalho de outras
+pessoas, cada um com a própria licença: o [KOReader](https://github.com/koreader/koreader)
+(AGPL-3.0), a Cormorant Garamond e a Noto Sans (SIL Open Font License 1.1) e os Material
+Icons (Apache 2.0). Os dicionários não vêm no ZIP: cada Kindle recebe os do próprio servidor
+do Foliore, e eles são do [Wikcionário](https://www.wiktionary.org/), pelos seus
+colaboradores (CC BY-SA 4.0), montados pelo
+[xxyzz/wiktionary_stardict](https://github.com/xxyzz/wiktionary_stardict). Os detalhes estão
+em [Licenses](#licenses), e o app mostra todas em Configurações › Sobre › Licenças e
+agradecimentos.
+
+Obrigado ao [KOReader](https://koreader.rocks/) e a todos que o constroem, ao
+[KindleModding](https://github.com/KindleModding) e ao
+[kindlemodding.org](https://kindlemodding.org/), pelos jailbreaks, pelo hotfix e pelos
+guias, aos desenvolvedores do [MobileRead](https://www.mobileread.com/forums/), ao projeto
+Cormorant, ao Google, aos colaboradores do Wikcionário e ao xxyzz.
+
+O Foliore é um projeto independente, sem ligação com a Amazon nem com o projeto KOReader.
+Kindle é uma marca registrada da Amazon.com, Inc. ou de suas afiliadas.
