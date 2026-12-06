@@ -142,6 +142,10 @@ end
 
 --- Repaints the screen: mode is KOReader's refresh ("ui" by default).
 function Base:refresh(mode, region)
+    -- Asleep (a sync of its own while the sleep screen shows): nothing to show; the wake repaints everything.
+    if require("device").screen_saver_mode then
+        return
+    end
     UIManager:setDirty(self, mode or "ui", region)
 end
 

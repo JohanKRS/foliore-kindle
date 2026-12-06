@@ -7,8 +7,12 @@ book closes, or kept (with the device asleep, without a network) for the
 next sync. The time counts from turn to turn, up to five minutes a page, as
 the web counts it. A place read elsewhere since (newer than the last this
 device knows) is where the book opens, and where it goes when the device
-wakes, with the web's note "Picked up where you left off · Undo".
+wakes, with the web's note "Picked up where you left off · Undo". When that
+place is behind the page open here (read further here, before it came), the
+reader asks instead (ask.lua): "On your phone you stopped at 42%", "Stay at
+58%" or "Go to 42%".
 ]]
+local Ask = require("foliore/reader/ask")
 local Device = require("device")
 local Event = require("ui/event")
 local I18n = require("foliore/i18n")
@@ -73,10 +77,26 @@ function Reading:jump(page)
     return from
 end
 
+--- How far into the book a page is, as the line under it says it ("42%").
+function Reading:percentAt(page)
+    local ok, section = pcall(self.locator.at, self.locator, page)
+    local fraction = ok and section and section.fraction
+    if not fraction then
+        local pages = self.ui.document:getPageCount()
+        fraction = pages > 1 and (page - 1) / (pages - 1) or 1
+    end
+    return math.max(0, math.min(100, math.floor(fraction * 100))) .. "%"
+end
+
+-- Where the place came from, for the question: the server names the kind of device.
+local FROM = { phone = true, tablet = true, computer = true, kindle = true }
+
 --[[--
 Goes to the place read elsewhere, when the server's is newer than the last
 this device knew and this device has no newer place waiting to be sent.
-A book marked unread elsewhere starts again from its first page.
+A book marked unread elsewhere starts again from its first page. A place
+behind the page open here is asked about instead, and the question stays
+until it is answered.
 ]]
 function Reading:catchUp(announce)
     local book = Store.book(self.id)
@@ -86,12 +106,28 @@ function Reading:catchUp(announce)
     local have = Store.have(self.id)
     local position = book.position
     if position and type(position.clock) == "number" and position.clock > (have.clock or 0) then
+        if self.asked == position.clock then
+            return
+        end
         local ok, page = pcall(self.locator.page, self.locator, position.locator)
         if not ok then
             logger.warn("Foliore: the place read elsewhere could not be found", page)
             return
         end
         if not page then return end
+        local here = self.ui.document:getCurrentPage()
+        if page < here and have.clock then
+            if self:percentAt(page) ~= self:percentAt(here) then
+                self:ask(position, page)
+                return
+            end
+            -- The same place, as the line under it says: this page stays, and is sent as the newest.
+            have.clock, have.restart = position.clock, nil
+            Store.save()
+            self.dirty = true
+            self:report(true)
+            return
+        end
         local from = self:jump(page)
         if self.ui.document:getCurrentPage() ~= page then return end
         have.clock, have.restart = position.clock, nil
@@ -108,6 +144,37 @@ function Reading:catchUp(announce)
         Store.save()
         self:jump(1)
     end
+end
+
+--[[--
+The place read elsewhere is behind this page: stay (and this page becomes
+the newest place, sent now or at the next sync) or go there.
+]]
+function Reading:ask(position, page)
+    self.asked = position.clock
+    Snackbar.hide()
+    local from = FROM[position.from] and position.from or "other"
+    local there = self:percentAt(page)
+    local function settle()
+        self.asked = nil
+        local have = Store.have(self.id)
+        have.clock, have.restart = math.max(have.clock or 0, position.clock), nil
+        Store.save()
+    end
+    Ask.show(self.ui, I18n.t("reader.elsewhere." .. from, { percent = there }),
+        { function()
+            -- The page open now: it may have turned since the question came.
+            return I18n.t("reader.stayAt", { percent = self:percentAt(self.ui.document:getCurrentPage()) })
+        end, function()
+            settle()
+            -- This page is the place to keep: reported again, as new.
+            self.dirty = true
+            self:report(true)
+        end },
+        { I18n.t("reader.goTo", { percent = there }), function()
+            settle()
+            self:jump(page)
+        end })
 end
 
 --- A page turned (or the text laid out again): the time to it counts, the place is sent soon.
@@ -196,11 +263,15 @@ function Reading:check()
     if not self.ready then
         return
     end
-    Sync.check(function()
+    local started = Sync.check(function()
         if self.ready and not self.dirty then
             self:catchUp(true)
         end
     end)
+    -- Without the network: the list the last sync kept (it may have come while the Kindle slept).
+    if not started and not Sync.running and not self.dirty then
+        self:catchUp(true)
+    end
 end
 
 function Reading:close()
@@ -212,6 +283,7 @@ function Reading:close()
     UIManager:unschedule(self.save_later)
     UIManager:unschedule(self.check_later)
     Snackbar.hide()
+    Ask.hide()
 end
 
 function Reading:suspend()

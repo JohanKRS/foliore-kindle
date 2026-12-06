@@ -1,0 +1,387 @@
+--[[--
+The Wi-Fi as Foliore runs it, for a person who reads with it off.
+
+Three ways, chosen in the account's window:
+- "off": off, until it is turned on again;
+- "on": on (the Kindle's own, kept as it is);
+- "auto": off, but turned on by itself, briefly, to sync: when the Kindle goes
+  to sleep with reading not yet sent, and once in the interval chosen in
+  Settings (6, 12 or 24 hours since the last sync, or never), waking the Kindle
+  for it while it sleeps. It goes off again once the sync is over, unless the
+  person turned it on in the meantime.
+
+The interval also counts with the Wi-Fi "on": the Kindle wakes, syncs and
+sleeps again. With "off", nothing wakes it.
+
+While the Kindle sleeps, nothing shows: the sleep screen stays as it is, and
+the Wi-Fi is turned on without KOReader's messages. The wake is KOReader's own
+(Device.wakeup_mgr: powerd's rtcWakeup, set while it gets ready to suspend);
+until the sync is over, the Kindle is kept from suspending again.
+]]
+local Device = require("device")
+local Settings = require("foliore/settings")
+local Store = require("foliore/store")
+local UIManager = require("ui/uimanager")
+local logger = require("logger")
+
+local Wifi = {
+    -- The hours one may choose between syncs (0: never).
+    EVERY = { 0, 6, 12, 24 },
+    -- How long a sync of its own may keep the Wi-Fi on, at most.
+    LIMIT = 180,
+    -- How long the Wi-Fi may take to connect.
+    CONNECT = 45,
+}
+
+-- The job running now: { reason, ours (the Wi-Fi was turned on for it), started }.
+local job
+local unlisten
+
+local function network()
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    return ok and NetworkMgr or nil
+end
+
+local function now()
+    return os.time()
+end
+
+--- Whether this device has a Wi-Fi Foliore can turn on and off.
+function Wifi.available()
+    return Device:hasWifiToggle()
+end
+
+function Wifi.isOn()
+    local NetworkMgr = network()
+    return NetworkMgr ~= nil and NetworkMgr:isWifiOn() == true
+end
+
+function Wifi.isConnected()
+    local NetworkMgr = network()
+    return NetworkMgr ~= nil and NetworkMgr:isWifiOn() == true and NetworkMgr:isConnected() == true
+end
+
+--- The way chosen: "auto", or the Wi-Fi as it is now ("on", "off").
+function Wifi.mode()
+    if Settings.get("wifi_mode") == "auto" then
+        return "auto"
+    end
+    if job and job.ours then
+        return "off"
+    end
+    return Wifi.isOn() and "on" or "off"
+end
+
+--- The hours between syncs (0: never).
+function Wifi.every()
+    local hours = Settings.get("sync_every")
+    for _, h in ipairs(Wifi.EVERY) do
+        if hours == h then
+            return h
+        end
+    end
+    return 0
+end
+
+function Wifi.setEvery(hours)
+    Settings.set("sync_every", hours)
+    Wifi.plan()
+end
+
+--- When the next sync of its own is due (nil: none).
+function Wifi.due()
+    local hours = Wifi.every()
+    if hours == 0 or not Settings.signedIn() or Wifi.mode() == "off" then
+        return nil
+    end
+    local last = Store.get("synced_at") or 0
+    return math.max(last + hours * 3600, now() + 60)
+end
+
+--- Turns the Wi-Fi off now, quietly, when it was turned on for a sync of its own.
+local function finish(why)
+    local current = job
+    if not current then
+        return
+    end
+    job = nil
+    UIManager:unschedule(Wifi.timeout)
+    UIManager:unschedule(Wifi.poll)
+    if unlisten then
+        unlisten()
+        unlisten = nil
+    end
+    logger.info("Foliore: sync of its own over", current.reason, why)
+    if current.ours and Settings.get("wifi_mode") == "auto" then
+        local NetworkMgr = network()
+        if NetworkMgr then
+            NetworkMgr:turnOffWifi()
+            NetworkMgr.wifi_was_on = false
+            G_reader_settings:makeFalse("wifi_was_on")
+            NetworkMgr:setWifiState(false)
+            NetworkMgr:setConnectionState(false)
+        end
+    end
+    if Device.wakeup_mgr then
+        Device.wakeup_mgr:removeTasks(nil, Wifi.retry)
+    end
+    -- Awake with a book open: a place read elsewhere that came with this sync (asleep, it waits for the wake).
+    if not Device.screen_saver_mode then
+        local ui = require("apps/reader/readerui").instance
+        local reading = ui and ui.foliore and ui.foliore.reading
+        if reading and reading.ready and not reading.dirty then
+            UIManager:nextTick(function() reading:catchUp(true) end)
+        end
+    end
+    Wifi.plan()
+end
+
+function Wifi.timeout()
+    finish("timeout")
+end
+
+--- Syncs now (the Wi-Fi being connected), and finishes when the sync does.
+local function sync()
+    local Sync = require("foliore/sync")
+    if not job or job.syncing then
+        return
+    end
+    job.syncing = true
+    unlisten = Sync.listen(function(event)
+        local phase = event.phase
+        if phase == "done" or phase == "offline" or phase == "error" or phase == "cancelled"
+            or phase == "signed_out" then
+            -- On the next tick: the listeners are being called.
+            UIManager:nextTick(function() finish(phase) end)
+        end
+    end)
+    if not Sync.start({ quiet = true }) then
+        -- One is running already: it is the one to wait for.
+        if not Sync.running then
+            UIManager:nextTick(function() finish("not started") end)
+        end
+    end
+end
+
+--[[--
+Turns the Wi-Fi on for a sync, syncs and turns it off again. reason:
+"read" (the Kindle went to sleep with reading to send), "due" (the interval
+passed), "chosen" (Automatic was just chosen).
+]]
+function Wifi.run(reason)
+    if job or not Settings.signedIn() or not Wifi.available() then
+        return false
+    end
+    local mode = Settings.get("wifi_mode")
+    if mode ~= "auto" and not (reason == "due" and Wifi.isOn()) then
+        return false
+    end
+    job = { reason = reason, started = now() }
+    UIManager:scheduleIn(Wifi.LIMIT, Wifi.timeout)
+    -- Should the Kindle suspend before it is over, it wakes again for it.
+    if Device.wakeup_mgr then
+        Device.wakeup_mgr:removeTasks(nil, Wifi.retry)
+        Device.wakeup_mgr:addTask(90, Wifi.retry)
+    end
+    if Wifi.isConnected() then
+        sync()
+        return true
+    end
+    if not Wifi.isOn() then
+        local NetworkMgr = network()
+        job.ours = true
+        logger.info("Foliore: turning the Wi-Fi on to sync", reason)
+        -- Without KOReader's messages (they would paint over the sleep screen); the Kindle
+        -- connects to the networks it knows, and the check announces NetworkConnected.
+        NetworkMgr:restoreWifiAsync()
+        NetworkMgr:scheduleConnectivityCheck()
+    end
+    -- Connected, it syncs (NetworkConnected may not come when the Kindle reconnects by itself).
+    job.waiting = 0
+    UIManager:scheduleIn(1, Wifi.poll)
+    return true
+end
+
+--- Waits for the connection, a second at a time, up to CONNECT.
+function Wifi.poll()
+    if not job or job.syncing then
+        return
+    end
+    if Wifi.isConnected() then
+        sync()
+        return
+    end
+    job.waiting = (job.waiting or 0) + 1
+    if job.waiting >= Wifi.CONNECT then
+        finish("no network")
+        return
+    end
+    UIManager:scheduleIn(1, Wifi.poll)
+end
+
+--[[--
+Sync now, as asked (Sync now, pulling the library, Try again): with the Wi-Fi
+off and Automatic chosen, it is turned on for it and off after.
+]]
+function Wifi.syncNow()
+    local Sync = require("foliore/sync")
+    if Settings.get("wifi_mode") == "auto" and Wifi.available() and not Wifi.isConnected() then
+        if job then
+            return true
+        end
+        if Wifi.run("now") then
+            return true
+        end
+    end
+    return Sync.start()
+end
+
+--- The Kindle woke for a sync that had not ended: it goes on.
+function Wifi.retry()
+    if job then
+        if job.syncing then return end
+        job.waiting = 0
+        UIManager:unschedule(Wifi.poll)
+        Wifi.poll()
+        return
+    end
+    if #Store.queue() > 0 then
+        Wifi.run("read")
+    end
+end
+
+--- The Kindle woke for the sync due.
+function Wifi.wake()
+    local due = Wifi.due()
+    if due and due <= now() + 90 then
+        Wifi.run("due")
+    else
+        Wifi.plan()
+    end
+end
+
+--[[--
+Sets the next wake for a sync: the Kindle's alarm while it sleeps, a timer
+while it is awake.
+]]
+function Wifi.plan()
+    UIManager:unschedule(Wifi.wake)
+    if Device.wakeup_mgr then
+        Device.wakeup_mgr:removeTasks(nil, Wifi.wake)
+    end
+    local due = Wifi.due()
+    if not due then
+        return
+    end
+    local seconds = math.max(60, due - now())
+    if Device.screen_saver_mode and Device.wakeup_mgr then
+        Device.wakeup_mgr:addTask(seconds, Wifi.wake)
+    else
+        UIManager:scheduleIn(seconds, Wifi.wake)
+    end
+end
+
+--[[--
+Chooses a way ("off", "on", "auto"). On and off take effect at once, with
+KOReader's own messages (as the switch did); Automatic syncs now.
+]]
+function Wifi.choose(mode, done)
+    local NetworkMgr = network()
+    if not NetworkMgr then
+        return
+    end
+    if mode == "auto" then
+        Settings.set("wifi_mode", "auto")
+        if job then
+            job.ours = job.ours or Wifi.isOn()
+        elseif Wifi.isOn() then
+            -- The Wi-Fi the person had on goes off after this sync.
+            job = { reason = "chosen", started = now(), ours = true, waiting = 0 }
+            UIManager:scheduleIn(Wifi.LIMIT, Wifi.timeout)
+            if Wifi.isConnected() then sync() else UIManager:scheduleIn(1, Wifi.poll) end
+        else
+            Wifi.run("chosen")
+        end
+        if done then done() end
+        return
+    end
+    Settings.set("wifi_mode", "manual")
+    -- The person's choice: a sync running keeps the Wi-Fi as chosen when it ends.
+    if job then
+        job.ours = false
+    end
+    if mode == "on" then
+        if Wifi.isOn() then
+            if done then done() end
+        else
+            NetworkMgr:toggleWifiOn(done, nil, true)
+        end
+    else
+        if Wifi.isOn() then
+            NetworkMgr:toggleWifiOff(done, true)
+        elseif done then
+            done()
+        end
+    end
+    Wifi.plan()
+end
+
+--- KOReader's events, as broadcast (see patches/2-foliore.lua).
+function Wifi.event(name)
+    if name == "Suspend" then
+        -- Reading not sent yet goes now (reading.lua queued it on this same Suspend).
+        UIManager:nextTick(function()
+            if Settings.get("wifi_mode") == "auto" and #Store.queue() > 0 then
+                Wifi.run("read")
+            end
+            Wifi.plan()
+        end)
+    elseif name == "Resume" then
+        Wifi.plan()
+        local due = Wifi.due()
+        if due and due <= now() then
+            Wifi.run("due")
+        end
+    elseif name == "NetworkConnected" then
+        if job then
+            sync()
+            return
+        end
+        -- The Wi-Fi connected (turned on here, or the Kindle reconnected): a sync, on any screen.
+        -- With a book open, the reader asks for its place itself (reading.lua) and the rest waits.
+        local ui = require("apps/reader/readerui").instance
+        if not (ui and ui.document) and Settings.signedIn() then
+            UIManager:scheduleIn(1, function()
+                require("foliore/sync").start({ quiet = true })
+            end)
+        end
+    end
+end
+
+--[[--
+Keeps the Kindle from suspending while a sync of its own runs (powerd asks,
+in its last state before suspending; abortSuspend starts that state's count
+again). Up to LIMIT: then the job is over anyway.
+]]
+function Wifi.setup()
+    local powerd = Device.powerd
+    if not Device:isKindle() or not powerd or not powerd.readyToSuspend then
+        return
+    end
+    local ready = powerd.readyToSuspend
+    powerd.readyToSuspend = function(self, delay)
+        if job and powerd.lipc_handle then
+            local ok, err = pcall(powerd.lipc_handle.set_int_property, powerd.lipc_handle,
+                "com.lab126.powerd", "abortSuspend", 1)
+            logger.info("Foliore: kept awake for the sync", ok, err)
+        end
+        return ready(self, delay)
+    end
+end
+
+--- Whether a sync of its own is running (for tests and the account's window).
+function Wifi.busy()
+    return job ~= nil
+end
+
+return Wifi

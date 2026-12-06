@@ -894,7 +894,7 @@ function Library:headerButtonRegion(which)
 end
 
 function Library:onPullDown()
-    if Sync.running then Sync.cancel() else Sync.start() end
+    if Sync.running then Sync.cancel() else require("foliore/wifi").syncNow() end
 end
 
 function Library:toTop()
@@ -954,7 +954,7 @@ label and function.
 ]]
 function Library:topLine()
     if self.status then
-        return self.status, self.retry and I18n.t("sync.retry") or nil, function() Sync.start() end
+        return self.status, self.retry and I18n.t("sync.retry") or nil, function() require("foliore/wifi").syncNow() end
     end
     return Updater.line()
 end
@@ -1070,8 +1070,9 @@ function Library:onSync(event)
             self.status = nil
         end
     elseif phase == "offline" or phase == "error" or phase == "cancelled" then
-        if phase == "error" then Notification:notify(I18n.error(event.error), Notification.SOURCE_ALWAYS_SHOW) end
-        if phase == "offline" then
+        local asleep = require("device").screen_saver_mode
+        if phase == "error" and not asleep then Notification:notify(I18n.error(event.error), Notification.SOURCE_ALWAYS_SHOW) end
+        if phase == "offline" and not asleep then
             Notification:notify(I18n.t("sync.offline"), Notification.SOURCE_ALWAYS_SHOW)
         end
         self.sync_progress = nil

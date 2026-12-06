@@ -1,6 +1,7 @@
 --[[--
 Settings (mockup 11): the account and its server, the library kept on the
-Kindle and its last sync, the sleep screen (the cover, or the cover and how
+Kindle and its last sync, how often it syncs by itself (foliore/wifi.lua),
+the sleep screen (the cover, or the cover and how
 much was read), the app's light or dark (the reading has its own, in Tт),
 the version (and its updates: foliore/updater.lua) and the licenses and
 acknowledgements; and "Back to the Kindle", which leaves Foliore for the
@@ -18,13 +19,14 @@ local UIManager = require("ui/uimanager")
 local Refresh = require("foliore/ui/refresh")
 local Updater = require("foliore/updater")
 local Version = require("foliore/version")
+local Wifi = require("foliore/wifi")
 local lfs = require("libs/libkoreader-lfs")
 
 local S = Theme.S
 
-local SECTION = 38
+local SECTION = 36
 local ROW = 42
-local CHIPS = 58
+local CHIPS = 52
 
 local SettingsScreen = Base:extend{
     name = "foliore_settings",
@@ -132,6 +134,30 @@ function SettingsScreen:paint(bb)
     section(I18n.t("settings.library"))
     row(I18n.t("settings.books"), self.kept)
     row(I18n.t("settings.synced"), ago(Store.get("synced_at")))
+
+    if Wifi.available() then
+        -- How often it syncs by itself: the label, and the choices on the same line, at its right.
+        Theme.text(bb, left, y + S(27), I18n.t("settings.syncEvery"), face, p.ink)
+        local small, bold = Theme.face(Theme.SANS, 15.5), Theme.face(Theme.SANS_BOLD, 15.5)
+        local chosen = Wifi.every()
+        local cx = right
+        for i = #Wifi.EVERY, 1, -1 do
+            local hours = Wifi.EVERY[i]
+            local label = hours == 0 and I18n.t("wifi.off") or I18n.t("settings.hours", { n = hours })
+            local cw = Theme.textWidth(label, bold) + S(16)
+            cx = cx - cw
+            Theme.choice(bb, cx + S(8), y, cw, S(ROW), label, chosen == hours, small, bold)
+            self:tap(cx, y, cw + S(8), S(ROW), function()
+                if hours ~= Wifi.every() then
+                    Wifi.setEvery(hours)
+                    self:refresh()
+                end
+            end)
+            cx = cx - S(6)
+        end
+        Theme.rect(bb, left, y + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
+        y = y + S(ROW)
+    end
 
     section(I18n.t("settings.sleep"))
     chips({ { false, I18n.t("settings.sleepCover") }, { true, I18n.t("settings.sleepProgress") } },

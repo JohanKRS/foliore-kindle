@@ -317,7 +317,7 @@ function App.showAccount()
     end
     local Account = require("foliore/ui/account")
     App.account = Account:new{
-        onSync = function() Sync.start() end,
+        onSync = function() require("foliore/wifi").syncNow() end,
         onStats = function() App.showStats() end,
         onSettings = function() App.showSettings() end,
         onClose = function() App.account = nil end,
