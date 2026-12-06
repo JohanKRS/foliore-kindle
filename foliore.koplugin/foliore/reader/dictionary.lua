@@ -53,8 +53,9 @@ end
 --[[--
 What KOReader found, as the window shows it: the dictionaries of the book's
 language when they have the word (else all), grouped by the language of the
-definitions, each group { label, words (Wiktionary's code, or nil), entries =
-{ { word, html, css, res, dict } } }.
+definitions, those in the book's language first (an English word explained in
+English, then translated), each group { label, words (Wiktionary's code, or
+nil), definitions (the same, or nil), entries = { { word, html, css, res, dict } } }.
 ]]
 function Lookup.group(results, book_words)
     local known = {}
@@ -83,6 +84,7 @@ function Lookup.group(results, book_words)
                 group = {
                     label = entry and languageName(entry.definitions) or item.result.dict,
                     words = entry and entry.words or nil,
+                    definitions = entry and entry.definitions or nil,
                     entries = {},
                 }
                 by_key[key] = group
@@ -99,7 +101,16 @@ function Lookup.group(results, book_words)
             }
         end
     end
-    return groups
+    -- The book's own language first; the others keep the order they came in.
+    local own, others = {}, {}
+    for _, group in ipairs(groups) do
+        local list = group.definitions and wanted[group.definitions] and own or others
+        list[#list + 1] = group
+    end
+    for _, group in ipairs(others) do
+        own[#own + 1] = group
+    end
+    return own
 end
 
 --[[--
@@ -610,7 +621,8 @@ end
 
 --[[--
 The dictionaries of the book's language first, in KOReader's own lookup too
-(a book's preferred dictionaries), in the order of the definitions' languages.
+(a book's preferred dictionaries): those defined in the book's language, then
+in the order of the definitions' languages.
 ]]
 function Lookup.prefer(ui)
     local plugin = ui and ui.foliore
@@ -618,13 +630,20 @@ function Lookup.prefer(ui)
     if not plugin or not plugin.reading or not dictionary then
         return
     end
+    local words = bookWords(plugin)
     local wanted = {}
-    for _, code in ipairs(bookWords(plugin)) do
+    for _, code in ipairs(words) do
         wanted[code] = true
     end
-    local rank = {}
-    for i, code in ipairs(Dictionaries.order()) do
-        rank[code] = i
+    -- Defined in the book's own language first, then as the reader orders them.
+    local rank, count = {}, 0
+    for _, list in ipairs({ words, Dictionaries.order() }) do
+        for _, code in ipairs(list) do
+            if not rank[code] then
+                count = count + 1
+                rank[code] = count
+            end
+        end
     end
     local mine = {}
     for _, entry in pairs(Dictionaries.known()) do
