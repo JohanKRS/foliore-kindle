@@ -82,6 +82,8 @@ Tap **Read** and the book opens where you stopped, on whichever device you read 
 3. Copy `foliore` to the Kindle’s root, beside `documents`, and only the file
    `Foliore.sh` into `documents`.
 4. Eject the Kindle and look for Foliore in the Library, with its cover. Tap it.
+   After the cable, the Kindle indexes its files again, and Foliore can take a few
+   minutes to show up: wait for it.
 5. With Wi-Fi on, type your Foliore’s address and the code from
    **Settings › Devices › Connect a device** on the web (or your user name and
    password, once).
@@ -90,7 +92,8 @@ Tap **Read** and the book opens where you stopped, on whichever device you read 
 
 Foliore updates itself: once a day, after a sync, it downloads the new release in
 the background, and the library shows **Update**. By hand, copy the new `foliore`
-folder over the old one. To remove it, delete `documents/Foliore.sh` and the
+folder over the old one; after you eject the Kindle, Foliore can again take a few
+minutes to come back to the Library. To remove it, delete `documents/Foliore.sh` and the
 `foliore` folder. The [install guide](docs/INSTALL.md)
 has the details, development builds, and what to do if something goes wrong;
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how to run it on a computer.
@@ -242,6 +245,8 @@ Toque em **Ler** e o livro abre onde você parou, em qualquer aparelho que tenha
 3. Copie a pasta `foliore` para a raiz do Kindle, ao lado de `documents`, e só o arquivo
    `Foliore.sh` para dentro de `documents`.
 4. Ejete o Kindle e procure o Foliore na Biblioteca, com a capa dele. Toque para abrir.
+   Depois do cabo, o Kindle indexa os arquivos de novo, e o Foliore pode levar alguns
+   minutos para aparecer: é só esperar.
 5. Com o Wi-Fi ligado, digite o endereço do seu Foliore e o código de
    **Configurações › Aparelhos › Conectar um aparelho** na web (ou o usuário e a senha,
    uma vez).
@@ -250,7 +255,8 @@ Toque em **Ler** e o livro abre onde você parou, em qualquer aparelho que tenha
 
 O Foliore se atualiza sozinho: uma vez por dia, depois de sincronizar, ele baixa o
 release novo em segundo plano, e a biblioteca mostra **Atualizar**. À mão, copie a
-pasta `foliore` nova por cima da antiga. Para remover, apague `documents/Foliore.sh`
+pasta `foliore` nova por cima da antiga; depois de ejetar o Kindle, o Foliore pode
+levar de novo alguns minutos para voltar à Biblioteca. Para remover, apague `documents/Foliore.sh`
 e a pasta `foliore`. O [guia de instalação](docs/INSTALL.md), em
 inglês, tem os detalhes e o que fazer se algo der errado.
 
