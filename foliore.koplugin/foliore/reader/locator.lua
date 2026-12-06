@@ -418,6 +418,50 @@ local function sections(document)
     return list
 end
 
+--[[--
+How much of the book each section is: as much as its file (its bytes in the
+EPUB, unpacked), as Readium counts its positions and as the web's reader
+counts (assets/js/reader/progress-model.js in foliore-web), so that both show
+the same percent. Counting sections made a cover, a copyright page or a
+dedication weigh as much as a chapter: a book of 38 sections with seven before
+its prologue showed 24% a few pages into its second chapter. Read once, when
+first asked.
+]]
+function Locator:weights()
+    if not self.starts then
+        local starts, sizes, total = {}, {}, 0
+        for i, path in ipairs(self.sections) do
+            local ok, content = pcall(self.document.getDocumentFileContent, self.document, path)
+            local size = ok and type(content) == "string" and #content or 0
+            starts[i], sizes[i] = total, size
+            total = total + size
+        end
+        self.starts, self.sizes, self.total = starts, sizes, total
+    end
+    return self.starts, self.sizes, self.total
+end
+
+--[[--
+How far through the book (0 to 1) a place progression (0 to 1) into a section
+(its index, from 1) is. Without sizes (none could be read), each section
+weighs the same.
+]]
+function Locator:fraction(index, progression)
+    local count = #self.sections
+    if not index or index < 1 or index > count then
+        return nil
+    end
+    local part = math.max(0, math.min(1, tonumber(progression) or 0))
+    local starts, sizes, total = self:weights()
+    local fraction
+    if total > 0 then
+        fraction = (starts[index] + sizes[index] * part) / total
+    else
+        fraction = (index - 1 + part) / count
+    end
+    return math.max(0, math.min(1, fraction))
+end
+
 --- A Locator for the book open in the reader (its CreDocument).
 function Locator:new(document)
     local o = { document = document, sources = {}, chapter = nil }
@@ -499,8 +543,8 @@ end
 --[[--
 A page's section, as the web's reader counts it: its fragment, its first and
 last pages, how far through it the page is, and how far through the book (the
-web's percent: sections done and the part of this one, over the sections).
-nil when the page is in no section.
+web's percent: the sections done and the part of this one, each weighing as
+much as its file; see weights). nil when the page is in no section.
 ]]
 function Locator:at(page)
     local n = fragmentOf(self.document:getPageXPointer(page))
@@ -512,10 +556,7 @@ function Locator:at(page)
     local progression = pages > 1 and math.max(0, math.min(1, (page - first) / (pages - 1))) or 1
     local href = self:source(n)
     local index = href and self.index[href]
-    local fraction
-    if index then
-        fraction = math.max(0, math.min(1, (index - 1 + progression) / #self.sections))
-    end
+    local fraction = index and self:fraction(index, progression)
     return { fragment = n, first = first, last = last, progression = progression, fraction = fraction }
 end
 
@@ -549,9 +590,8 @@ end
 
 --[[--
 Where the reader is, as the web names it: { href, progression, textOffset,
-quote }, and how far through the book (the web's measure: chapters done and
-the part of this one, over the chapters). nil when the page is in no section
-the web knows.
+quote }, and how far through the book (the web's measure, as at gives it).
+nil when the page is in no section the web knows.
 ]]
 function Locator:here()
     local document = self.document
@@ -582,8 +622,7 @@ function Locator:here()
         locator.textOffset = units
         locator.quote = slice(raw.text, i, 100)
     end
-    local fraction = math.max(0, math.min(1, (index - 1 + progression) / #self.sections))
-    return locator, fraction
+    return locator, self:fraction(index, progression)
 end
 
 --[[--

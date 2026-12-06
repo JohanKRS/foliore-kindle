@@ -2,7 +2,8 @@
 The reader's bars, over the book, as the web's reader has them: on top, back
 to the library, the book's title, the conversation about the book (✦, with
 the AI's key), search, the reading options (Tт) and the battery; at
-the foot, the chapter and "Page 1 of 3 · 1%", then the contents, the page
+the foot, the chapter and "Page 1 of 3 · 1%" (or the chapter's progress, as the
+reading options count it), then the contents, the page
 before, the chapter's progress (a slider), the page after and the bookmarks.
 A tap in the middle of the page opens them; a tap on the page closes them.
 ]]
@@ -12,7 +13,6 @@ local Event = require("ui/event")
 local Footer = require("foliore/reader/footer")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
-local I18n = require("foliore/i18n")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
@@ -107,8 +107,8 @@ function Controls:paint(bb)
     Theme.rect(bb, 0, y0, w, S(BOTTOM), p.bg)
     Theme.rect(bb, 0, y0, w, line, p.ink)
     local face = Theme.face(Theme.SANS, 13.5)
-    local info = I18n.t("reader.page", { page = where.chapter_page, pages = where.chapter_pages })
-        .. " · " .. I18n.t("reader.percent", { percent = where.percent })
+    -- The book's progress or the chapter's, as the reading options (Tт) count it, the same as the line under the page.
+    local info = Footer.progressText(where, Footer.shows().scope, true, true)
     local info_w = Theme.textWidth(info, face)
     local info_y = y0 + S(23)
     Theme.text(bb, w - S(22) - info_w, info_y, info, face, p.ink)
@@ -169,6 +169,11 @@ function Controls:seek(progression)
     else
         UIManager:setDirty(self, "ui", self.slider_region)
     end
+end
+
+--- The height of the bar at the foot, which a change of what it says has to refresh.
+function Controls.bottomHeight()
+    return S(BOTTOM)
 end
 
 function Controls:refreshBottom()

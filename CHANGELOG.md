@@ -8,6 +8,11 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 - **The dictionary opens on the book's own language.** A word of an English book now shows its English definition first, then the translation in your language; before, the tab in your language came first.
 
+### Fixed
+
+- **The percent read counts the book's text, not its parts.** Every part of an EPUB (the cover, the copyright page, the dedication, the contents, each chapter) counted the same, so a book with many short pages before its first chapter showed far too much read: a book of 38 parts, seven of them before the prologue, was at 24% a few pages into its second chapter, where it really is at 4%. Each part now weighs as much as its file in the EPUB, as Foliore Web counts it from its next version, so the Kindle and the web show the same percent. A book being read shows its new percent once a page is turned.
+- **The reader's bar says the progress Tт chooses.** With Progress set to Chapter, the line under the page said the chapter's progress but the bar at the foot, when open, still said the book's. It now says the same as the line ("Page 3 of 20 · 15% of the chapter"), and changes with it at once.
+
 ## [0.3.7] - 2026-12-06
 
 ### Fixed

@@ -205,7 +205,8 @@ function Typography.apply(ui, what)
     elseif what == "dark" then
         Typography.night(ui, prefs.dark)
     elseif what:match("^line") then
-        local h = require("foliore/reader/footer").height()
+        -- The line under the page, and the bar at the foot when it is open over the line (it says the progress too).
+        local h = math.max(require("foliore/reader/footer").height(), require("foliore/reader/controls").bottomHeight())
         require("ui/uimanager"):setDirty(ui, "ui", require("ui/geometry"):new{
             x = 0, y = Screen:getHeight() - h, w = Screen:getWidth(), h = h })
     end
