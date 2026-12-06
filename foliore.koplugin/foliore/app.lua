@@ -9,6 +9,7 @@ local Paths = require("foliore/paths")
 local Settings = require("foliore/settings")
 local Store = require("foliore/store")
 local Sync = require("foliore/sync")
+local Updater = require("foliore/updater")
 local UIManager = require("ui/uimanager")
 local Refresh = require("foliore/ui/refresh")
 local I18n = require("foliore/i18n")
@@ -380,6 +381,7 @@ quiet sync with it.
 ]]
 function App.showHome()
     if App.leaving or App.locking then return end
+    Updater.started()
     if Sync.needsRemoval() and not Sync.clearAccount() then
         App.showSignIn("storage")
         return
@@ -398,7 +400,8 @@ function App.showHome()
     Sync.start({ quiet = true })
 end
 
-function App.leave(for_native_lock)
+--- Leaves Foliore (and KOReader) with everything saved; restart starts KOReader again (on an update, its new version).
+function App.leave(for_native_lock, restart)
     if App.leaving and not for_native_lock then return end
     App.leaving = true
     local reader = require("apps/reader/readerui").instance
@@ -410,18 +413,22 @@ function App.leave(for_native_lock)
         end
         return Sync.needsRemoval() or Store.save()
     end)
+    local function quit()
+        if restart then UIManager:restartKOReader() else UIManager:quit() end
+    end
     if ok and saved or for_native_lock then
-        UIManager:quit()
+        quit()
         return
     end
     App.leaving = false
+    Updater.applying = false
     local _ = require("gettext")
     UIManager:show(require("ui/widget/confirmbox"):new{
         text = I18n.t("settings.unsaved"),
         cancel_text = _("Retry"),
-        cancel_callback = function() UIManager:nextTick(function() App.leave() end) end,
+        cancel_callback = function() UIManager:nextTick(function() App.leave(false, restart) end) end,
         ok_text = I18n.t("settings.leaveUnsaved"),
-        ok_callback = function() App.leaving = true; UIManager:quit() end,
+        ok_callback = function() App.leaving = true; quit() end,
         dismissable = false,
     })
 end

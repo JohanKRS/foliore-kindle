@@ -6,8 +6,9 @@
 #   tools/build.sh [version]
 #
 # The version is the plugin's (foliore/version.lua) unless given. Writes
-# dist/foliore-kindle-<version>.zip, its SHA-256 and the release notes (the
-# version's section of CHANGELOG.md, dist/notes.md). The zip is
+# dist/foliore-kindle-<version>.zip, the app alone for the Kindle's own updates
+# (dist/foliore-kindle-<version>-app.tar.gz), their SHA-256 and the release
+# notes (the version's section of CHANGELOG.md, dist/notes.md). The zip is
 # laid out as the Kindle's own storage, so installing is copying its two
 # folders over:
 #
@@ -49,6 +50,7 @@ KO=$STAGE/foliore/koreader
 # Keep the native PIN and restore only the services this private launcher stopped.
 patch --fuzz=0 -d "$KO" -p1 < tools/kindle-launcher.patch
 sh -n "$KO/koreader.sh"
+sh tools/launcher-test.sh "$KO/koreader.sh"
 
 # Foliore: the plugin (its version written in) and the patch.
 cp -R foliore.koplugin "$KO/plugins/foliore.koplugin"
@@ -75,6 +77,14 @@ NAME=foliore-kindle-${VERSION}.zip
 rm -f "dist/$NAME"
 (cd "$STAGE" && zip -qr9X "$REPO/dist/$NAME" foliore documents)
 (cd dist && sha256sum "$NAME" >"$NAME.sha256")
+
+# The app alone, for the Kindle's own updates (foliore/updater.lua): the plugin,
+# the patches and the KOReader version they go with, paths from KOReader's folder.
+APP=foliore-kindle-${VERSION}-app.tar.gz
+printf '%s\n' "$KOREADER_VERSION" >build/koreader.version
+tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - \
+    -C "$KO" plugins/foliore.koplugin patches -C "$REPO/build" koreader.version | gzip -9n >"dist/$APP"
+(cd dist && sha256sum "$APP" >"$APP.sha256")
 
 # Release notes: the CHANGELOG section for this version. A version given must
 # have one; a test build falls back to the Unreleased section.

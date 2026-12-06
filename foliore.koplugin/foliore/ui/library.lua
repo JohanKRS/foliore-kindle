@@ -22,6 +22,7 @@ local Organize = require("foliore/ui/organize")
 local Store = require("foliore/store")
 local Sync = require("foliore/sync")
 local Theme = require("foliore/theme")
+local Updater = require("foliore/updater")
 local UIManager = require("ui/uimanager")
 
 local S = Theme.S
@@ -545,7 +546,7 @@ function Library:layout()
 
     local cards = {}
     local rows = {}
-    local y = S(17) + (self.status and S(30) or 0) + (self.filters and S(30) or 0)
+    local y = S(17) + (self:topLine() and S(30) or 0) + (self.filters and S(30) or 0)
     local row = {}
     local row_first = 1
     local function closeRow()
@@ -774,33 +775,34 @@ function Library:paint(bb)
     self.offset = math.max(0, math.min(self.offset, self.content - self.scroll.height))
     Theme.rect(bb, 0, top, w, bottom - top, p.bg)
 
-    if self.status then
+    local line, action, act = self:topLine()
+    if line then
         local face = Theme.face(Theme.SANS, 13.5)
         local ly = top + S(28) - self.offset
         if ly > top - S(30) and ly < bottom + S(30) then
-            if self.retry then
+            if action then
                 -- "Not downloaded: Dom Casmurro · Try again", centred, Try again in brass.
                 local bold = Theme.face(Theme.SANS_BOLD, 13.5)
-                local again, sep = I18n.t("sync.retry"), "  ·  "
-                local sw, aw = Theme.textWidth(sep, face), Theme.textWidth(again, bold)
+                local sep = "  ·  "
+                local sw, aw = Theme.textWidth(sep, face), Theme.textWidth(action, bold)
                 local room = w - S(36) - sw - aw
-                local tw = math.min(Theme.textWidth(self.status, face), room)
+                local tw = math.min(Theme.textWidth(line, face), room)
                 local x = math.floor((w - tw - sw - aw) / 2)
-                x = x + Theme.text(bb, x, ly, self.status, face, p.muted, room)
+                x = x + Theme.text(bb, x, ly, line, face, p.muted, room)
                 x = x + Theme.text(bb, x, ly, sep, face, p.muted)
-                Theme.text(bb, x, ly, again, bold, p.brass_ink)
+                Theme.text(bb, x, ly, action, bold, p.brass_ink)
                 if ly > top then
-                    self:tap(x - S(10), ly - S(24), aw + S(20), S(36), function() Sync.start() end)
+                    self:tap(x - S(10), ly - S(24), aw + S(20), S(36), act)
                 end
             else
-                local tw = Theme.textWidth(self.status, face)
-                Theme.text(bb, math.floor((w - tw) / 2), ly, self.status, face, p.muted)
+                local tw = Theme.textWidth(line, face)
+                Theme.text(bb, math.floor((w - tw) / 2), ly, line, face, p.muted)
             end
         end
     end
     if self.filters then
         -- "Showing only: Reading · Show all", centred, Show all in brass.
-        local ly = top + S(28) + (self.status and S(30) or 0) - self.offset
+        local ly = top + S(28) + (line and S(30) or 0) - self.offset
         if ly > top - S(30) and ly < bottom + S(30) then
             local face = Theme.face(Theme.SANS, 13.5)
             local bold = Theme.face(Theme.SANS_BOLD, 13.5)
@@ -838,7 +840,7 @@ function Library:paint(bb)
 
     self:paintBar(bb, p)
 
-    if #self.cards == 0 and not self.status then
+    if #self.cards == 0 and not line then
         local face = Theme.face(Theme.SERIF, 22)
         local none = self.query ~= "" or self.filters or #Store.books() > 0
         local text = I18n.t(none and "library.noMatch" or "library.empty")
@@ -943,6 +945,18 @@ function Library:search()
     Search.open(self, self.query, function(query, region)
         self:setQuery(query, region)
     end)
+end
+
+--[[--
+The line above the books: the sync's (with Try again when it can be tried
+again), else an update's (foliore/updater.lua). Its text, and an action's
+label and function.
+]]
+function Library:topLine()
+    if self.status then
+        return self.status, self.retry and I18n.t("sync.retry") or nil, function() Sync.start() end
+    end
+    return Updater.line()
 end
 
 --- Repaints soon, once for a burst of changes (covers arriving one by one).
