@@ -42,6 +42,13 @@ end
 if Device:hasColorScreen() and not G_reader_settings:has("color_rendering") then
     G_reader_settings:makeTrue("color_rendering")
 end
+-- Kindle Colorsoft / Scribe Colorsoft: Kaleido waveforms (GL16/GLRC16/GCC16) and clean UI updates.
+local ok_eink, err_eink = pcall(function()
+    require("foliore/ui/eink").setup()
+end)
+if not ok_eink then
+    logger.warn("Foliore: e-ink display setup failed", err_eink)
+end
 
 -- KOReader's reader made Foliore's: its menus, status bar and gestures give way to Foliore's bars.
 require("foliore/reader/koreader").setup()

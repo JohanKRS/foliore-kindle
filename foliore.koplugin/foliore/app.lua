@@ -355,7 +355,7 @@ function App.showStats()
         onRead = function(book) App.read(book) end,
         onAccount = function() App.showAccount() end,
     }
-    App.stats:show("ui")
+    App.stats:show(Refresh.SCREEN)
 end
 
 function App.showSettings()
@@ -371,7 +371,7 @@ function App.showSettings()
             end
         end,
     }
-    App.settings:show("ui")
+    App.settings:show(Refresh.SCREEN)
 end
 
 --[[--

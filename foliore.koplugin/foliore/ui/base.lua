@@ -165,17 +165,24 @@ function Base:scrollBy(dy)
         -- UIManager already promotes every FULL_REFRESH_COUNT "partial" refresh to a flash;
         -- only flash manually here when Refresh.SCROLL is not auto-promoted, avoiding back-to-back flashes.
         local mode = Refresh.SCROLL
-        local auto_flash = mode == "partial" and (UIManager.FULL_REFRESH_COUNT or 0) > 0
+        local rate = UIManager.FULL_REFRESH_COUNT or 0
+        local auto_flash = mode == "partial" and rate > 0 and rate <= Refresh.FLASH_EVERY
         if not auto_flash and self.scrolls % Refresh.FLASH_EVERY == 0 then
             mode = Refresh.FLASH
+            UIManager.refresh_count = 0
         end
-        self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
+        self:scrollRefresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
         return true
     end
     return false
 end
 
 function Base:onScrolled() end
+
+--- The refresh of what scrolls after it moved (a screen may refresh it otherwise).
+function Base:scrollRefresh(mode, region)
+    self:refresh(mode, region)
+end
 
 --[[--
 How far a swipe moves what scrolls: a page, as the Kindle's own library turns

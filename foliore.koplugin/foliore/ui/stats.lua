@@ -321,6 +321,96 @@ function Stats:layout()
     self.content = S(self.y)
 end
 
+--[[--
+Where a page down from offset goes: the next section's title comes to the top
+when it shows on this screen; in a section taller than the screen, the first
+block that did not fit whole does. Nothing is skipped either way.
+]]
+function Stats:pageDown(offset)
+    local height = self.scroll.height
+    for _, block in ipairs(self.blocks) do
+        local at = S(block.y)
+        if block.section and at > offset then
+            if at <= offset + height then
+                return at
+            end
+            break
+        end
+    end
+    for _, block in ipairs(self.blocks) do
+        local at = S(block.y)
+        if at > offset and S(block.y + block.h) > offset + height then
+            return at
+        end
+    end
+end
+
+--[[--
+A page: down to the next section (see pageDown); up, back where the page down
+came from, so a page up undoes one. Coming from elsewhere, up goes to the title
+of a section that starts within a screen above, or else to the first block a
+page down from which comes back here.
+]]
+function Stats:pageStep(dir)
+    local s = self.scroll
+    if not s or not self.blocks then
+        return Base.pageStep(self, dir)
+    end
+    local max = math.max(0, s.content - s.height)
+    local offset, target = self.offset, nil
+    self.trail = self.trail or {}
+    local trail = self.trail
+    if dir > 0 then
+        target = self:pageDown(offset)
+        target = target and math.min(target, max)
+        if target and target ~= offset then
+            trail[#trail + 1] = { from = offset, to = target }
+        end
+    else
+        local last = trail[#trail]
+        if last and last.to == offset then
+            trail[#trail] = nil
+            target = last.from
+        else
+            self.trail = {}
+            for _, block in ipairs(self.blocks) do
+                local at = S(block.y)
+                if at >= offset then
+                    break
+                end
+                if block.section and at >= offset - s.height then
+                    target = at
+                end
+            end
+            if not target then
+                for _, block in ipairs(self.blocks) do
+                    local at = S(block.y)
+                    if at >= offset then
+                        break
+                    end
+                    local down = at >= offset - s.height and self:pageDown(at)
+                    if down and math.min(down, max) >= offset then
+                        target = at
+                        break
+                    end
+                end
+            end
+        end
+    end
+    if not target or target == offset then
+        return Base.pageStep(self, dir)
+    end
+    return target - offset
+end
+
+--- Every gesture up or down turns a page, as in the library.
+function Stats:fingerStep(dy)
+    if math.abs(dy) < S(12) then
+        return 0
+    end
+    return self:pageStep(dy > 0 and 1 or -1)
+end
+
 function Stats:rule()
     self:add(23, function(bb, y)
         Theme.ornament(bb, S(PAD) + math.floor(S(CW) / 2), y + S(22), math.floor(S(CW) / 2))
@@ -336,6 +426,8 @@ function Stats:h2(text, aside)
             aside(bb, y)
         end
     end)
+    -- A section's title: where a page down stops.
+    self.blocks[#self.blocks].section = true
 end
 
 function Stats:h3(text)
@@ -363,7 +455,8 @@ function Stats:figures()
         figures[#figures + 1] = { "hours", math.floor(stats.time.total / 3600 + 0.5) }
     end
     -- In rows of four at most, as even as they can be (four and three, three and three), each
-    -- row's figures sharing its whole width: no row ends with a gap.
+    -- row's figures sharing its whole width (so the blocks are centred on the page): no row ends
+    -- with a gap.
     local rows = math.ceil(#figures / 4)
     local laid, first = {}, 1
     for row = 1, rows do
@@ -382,10 +475,14 @@ function Stats:figures()
                 if col > 0 then
                     Theme.rect(bb, S(x), y + S(top), math.max(1, S(1)), S(70), p.line)
                 end
-                local tx = S(x + (col == 0 and 2 or 16))
-                Theme.text(bb, tx, y + S(base(top, 44, 44, "serif")), I18n.number(figure[2]), f.number, p.ink)
-                Theme.text(bb, tx, y + S(base(top + 50, 14.5)), I18n.t("stats.figure." .. figure[1], { count = figure[2] }),
-                    f.label, p.muted, S(col_w - 20))
+                -- Number and label centred in their block.
+                local cx = S(x + col_w / 2)
+                local number = I18n.number(figure[2])
+                local label = I18n.t("stats.figure." .. figure[1], { count = figure[2] })
+                local lw = math.min(Theme.textWidth(label, f.label), S(col_w - 20))
+                Theme.text(bb, cx - math.floor(Theme.textWidth(number, f.number) / 2), y + S(base(top, 44, 44, "serif")),
+                    number, f.number, p.ink)
+                Theme.text(bb, cx - math.floor(lw / 2), y + S(base(top + 50, 14.5)), label, f.label, p.muted, S(col_w - 20))
             end
         end
     end)

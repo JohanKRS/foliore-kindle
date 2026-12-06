@@ -653,7 +653,7 @@ function Menu:repaint(before)
     local box = self.box
     local region = Geom:new{ x = math.min(before.x, box.x), y = math.min(before.y, box.y), w = math.max(before.w, box.w),
         h = math.max(before.y + before.h, box.y + box.h) - math.min(before.y, box.y) }
-    UIManager:setDirty(self, "ui", region)
+    UIManager:setDirty(box.h < before.h and "all" or self, "ui", region)
 end
 
 --- Opens a section's choices (i), or comes back to the lines (nil).
