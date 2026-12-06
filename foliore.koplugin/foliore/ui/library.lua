@@ -36,6 +36,8 @@ local Library = Base:extend{
 }
 
 local FINISHED = 0.995
+-- The line under the header while a sync runs and nothing has come yet (a share of the width).
+Library.SYNCING = 0.06
 
 --- The book being read: opened and not at its end, the last one read first (as the web's Continue reading).
 function Library.current()
@@ -1204,10 +1206,13 @@ function Library:onSync(event)
     local had_progress = self.sync_progress ~= nil
     local prev_retry = self.retry
     self.retry = nil
-    if phase == "list" then
-        if #Store.books() == 0 then
+    if phase == "list" or phase == "connecting" then
+        if phase == "list" and #Store.books() == 0 then
             self.status = I18n.t("sync.first")
             self.first = true
+        elseif not self.first and not self.sync_progress then
+            -- A sync under way: a short line under the header, until it ends or brings something.
+            self.sync_progress = Library.SYNCING
         end
     elseif phase == "covers" then
         Covers.forget(event.id)
@@ -1258,9 +1263,11 @@ function Library:onSync(event)
         self.status = nil
     end
     local status_changed = had_status ~= (self.status ~= nil)
-    if phase == "list" then
+    if phase == "list" or phase == "connecting" then
         if self.status ~= prev_status then
             self:soon(true)
+        elseif not had_progress and self.sync_progress then
+            self:soon(false, Geom:new{ x = 0, y = 0, w = self.dimen.w, h = S(Chrome.HEADER + 38) })
         end
     elseif phase == "books" or phase == "dictionaries" then
         if status_changed then

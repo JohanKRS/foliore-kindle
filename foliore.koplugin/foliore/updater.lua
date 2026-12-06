@@ -477,6 +477,8 @@ function Updater.check(force)
     if not Updater.base() or http.PROXY then return end
     if running_since and os.time() - running_since < 3600 then return end
     if Updater.state and Updater.state.kind == "ready" then return end
+    -- Asked for with the Wi-Fi off in Automatic: wifi.lua turns it on, and asks again once connected.
+    if force and require("foliore/wifi").forUpdate() then return end
     local last = Settings.get("update_checked")
     if not force and type(last) == "number" and last <= os.time() and os.time() - last < DAY then return end
     running_since = os.time()
@@ -489,6 +491,11 @@ function Updater.check(force)
             Updater.set(force and { kind = "offline" } or nil, force and 10 or nil)
         end
     end)
+end
+
+--- Whether a check (or its download) is under way: the Wi-Fi it needs stays on (wifi.lua).
+function Updater.busy()
+    return running_since ~= nil and os.time() - running_since < 3600
 end
 
 --- Restarts KOReader on the downloaded version, showing what it does meanwhile.
