@@ -75,13 +75,19 @@ Api.deviceName = deviceName
 -- Leave room for KOReader settings and the offline queue even with an unknown Content-Length.
 local RESERVE = 16 * 1024 * 1024
 
+--[[--
+Whether a downloaded file is a whole EPUB: a ZIP that reads to its end, says
+it is an EPUB and has its container. Some books end the mimetype with a line
+break ("application/epub+zip\r\n"); readers open them, so this does too.
+]]
 local function validEpub(path)
     local archive = require("ffi/archiver").Reader:new()
     if not archive:open(path) then return false end
     local mime, container
     for entry in archive:iterate() do
-        if entry.path == "mimetype" and entry.size == 20 then
-            mime = archive:extractToMemory(entry.index) == "application/epub+zip"
+        if entry.path == "mimetype" and entry.mode == "file" and entry.size >= 20 and entry.size <= 64 then
+            local text = archive:extractToMemory(entry.index)
+            mime = text ~= nil and text:match("^%s*(.-)%s*$") == "application/epub+zip"
         elseif entry.path == "META-INF/container.xml" and entry.mode == "file" and entry.size > 0 then
             container = true
         end
@@ -90,6 +96,8 @@ local function validEpub(path)
     archive:close()
     return valid
 end
+
+Api.validEpub = validEpub
 
 local function sameOrigin(a, b)
     local x, y = url.parse(a), url.parse(b)
