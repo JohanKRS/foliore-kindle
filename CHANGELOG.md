@@ -21,6 +21,12 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 - **A book's details on its page**, after the About, as the web shows them until Edit: title, subtitle, authors, author for sorting, series and number in it, language, publisher, date of publication, tags and ISBN, each with its icon and name, and a dash where there is nothing.
 
+## [0.2.4] - 2026-12-06
+
+### Fixed
+
+- **Automatic on the Kindle Colorsoft.** Foliore asked KOReader whether the Wi-Fi was on and connected, and KOReader looks at the network interface, which on the Colorsoft can stay there, with an address, while the Wi-Fi is off: Foliore took the Wi-Fi as connected, did not turn it on, and a check for updates or a sync said "Offline" at once (and the sync when the Kindle goes to sleep did not happen). It now asks the Kindle's own Wi-Fi service first, and writes what each side said in the log, for anything still amiss.
+
 ## [0.2.3] - 2026-12-06
 
 ### Fixed
