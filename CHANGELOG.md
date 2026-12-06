@@ -2,6 +2,12 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-06
+
+### Changed
+
+- **The year of publication leaves out the decades without books**, as on the web. One book much older than the rest pressed the others into a few rows at the end of a long, empty chart. Statistics now show a row for each year with books, in their decades, each decade named beside its middle row and marked off from the next by a notch; where decades without any book were left out, two strokes cut the line.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
