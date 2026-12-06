@@ -2,6 +2,12 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-06
+
+### Added
+
+- **A book's details on its page**, after the About, as the web shows them until Edit: title, subtitle, authors, author for sorting, series and number in it, language, publisher, date of publication, tags and ISBN, each with its icon and name, and a dash where there is nothing.
+
 ## [0.2.3] - 2026-12-06
 
 ### Fixed
