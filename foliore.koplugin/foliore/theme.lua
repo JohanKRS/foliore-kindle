@@ -577,59 +577,130 @@ function Theme.lineHeight(face, factor)
     return floor(face.size * (factor or 1.3) + 0.5)
 end
 
+-- Chinese and Japanese have no spaces: a line may break between any two of their characters, except
+-- before a closing mark or a small kana (、。」っー…) and after an opening one (「（), as books there do.
+local function isCJK(code)
+    return (code >= 0x3000 and code <= 0x30FF) or (code >= 0x31F0 and code <= 0x31FF)
+        or (code >= 0x3400 and code <= 0x4DBF) or (code >= 0x4E00 and code <= 0x9FFF)
+        or (code >= 0xF900 and code <= 0xFAFF) or (code >= 0xFF00 and code <= 0xFFEF)
+        or (code >= 0x20000 and code <= 0x2FA1F)
+end
+
+local function codeSet(text)
+    local set, i, n = {}, 1, #text
+    while i <= n do
+        local code
+        code, i = nextCodepoint(text, i, n)
+        set[code] = true
+    end
+    return set
+end
+
+local NO_START = codeSet("、。，．・：；？！」』）】〕〉》〙〗〟’”ーゝゞヽヾ々〻ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ…‥！），．：；？］｝｣､。)]},.;:!?%")
+local NO_END = codeSet("「『（【〔〈《〘〖〝‘“（［｛｢")
+
 --[[--
-Text broken into lines no wider than width, at spaces (no hyphenation). A
-last line of one short word takes the word before it along, so no paragraph
-ends on a word alone. max_lines cuts the rest with an ellipsis.
+The pieces a line can break between: the words between spaces, and each character of Chinese and
+Japanese (with the marks that may not start or end a line kept on their side). Each piece says
+whether a space came before it.
+]]
+function Theme.pieces(text)
+    local out = {}
+    local piece, space, glue, cjk = nil, false, false, false
+    local i, n = 1, #text
+    while i <= n do
+        local code, j = nextCodepoint(text, i, n)
+        local char = text:sub(i, j - 1)
+        if code == 32 or code == 9 or code == 10 or code == 13 then
+            if piece then
+                out[#out + 1] = { text = piece, space = space }
+                piece = nil
+            end
+            space, glue = #out > 0, false
+        else
+            local this_cjk = isCJK(code)
+            if piece and (glue or NO_START[code] or (not this_cjk and not cjk)) then
+                piece = piece .. char
+            else
+                if piece then
+                    out[#out + 1] = { text = piece, space = space }
+                    space = false
+                end
+                piece = char
+            end
+            glue, cjk = NO_END[code] or false, this_cjk
+        end
+        i = j
+    end
+    if piece then
+        out[#out + 1] = { text = piece, space = space }
+    end
+    return out
+end
+
+local function joined(pieces, from, to)
+    local parts = {}
+    for k = from, to do
+        parts[#parts + 1] = (k > from and pieces[k].space and " " or "") .. pieces[k].text
+    end
+    return table.concat(parts)
+end
+
+--[[--
+Text broken into lines no wider than width, at spaces and, in Chinese and Japanese, between
+characters (no hyphenation). A last line of one short piece takes the piece before it along, so no
+paragraph ends on a word alone. max_lines cuts the rest with an ellipsis.
 ]]
 function Theme.wrap(text, face, width, max_lines, bold)
-    local words = {}
-    for word in text:gmatch("%S+") do
-        words[#words + 1] = word
-    end
-    local count = #words
+    local pieces = Theme.pieces(text)
+    local count = #pieces
     if count == 0 then
         return {}
     end
     if count == 1 then
-        return words
+        return { pieces[1].text }
     end
-    local lines = {}
     local space = Theme.textWidth(" ", face, bold)
-    local line, line_width = nil, 0
+    local lines = {} -- each line: the first and last piece
+    local first, line_width = nil, 0
     for idx = 1, count do
-        local word = words[idx]
-        local w = Theme.textWidth(word, face, bold)
-        if not line then
-            line, line_width = word, w
-        elseif line_width + space + w <= width then
-            line, line_width = line .. " " .. word, line_width + space + w
+        local piece = pieces[idx]
+        local w = Theme.textWidth(piece.text, face, bold)
+        local gap = piece.space and space or 0
+        if not first then
+            first, line_width = idx, w
+        elseif line_width + gap + w <= width then
+            line_width = line_width + gap + w
         else
-            lines[#lines + 1] = line
+            lines[#lines + 1] = { first, idx - 1 }
             if max_lines and #lines == max_lines then
-                local rest = line .. " " .. table.concat(words, " ", idx)
-                lines[max_lines] = Theme.fit(rest, face, width, bold)
-                if lines[max_lines] == rest then
-                    lines[max_lines] = rest .. "…"
+                local rest = joined(pieces, first, count)
+                local cut = Theme.fit(rest, face, width, bold)
+                local out = {}
+                for k = 1, max_lines - 1 do
+                    out[k] = joined(pieces, lines[k][1], lines[k][2])
                 end
-                return lines
+                out[max_lines] = cut == rest and rest .. "…" or cut
+                return out
             end
-            line, line_width = word, w
+            first, line_width = idx, w
         end
     end
-    if line then
-        lines[#lines + 1] = line
-    end
+    lines[#lines + 1] = { first, count }
     local n = #lines
-    if n >= 2 and not lines[n]:find(" ") then
-        local before, moved = lines[n - 1]:match("^(.*) (%S+)$")
-        -- A word goes down only when the line above keeps two: "O / Primeiro Mapa" is no better.
-        if before and before:find(" ") and Theme.textWidth(moved .. " " .. lines[n], face, bold) <= width then
-            lines[n - 1] = before
-            lines[n] = moved .. " " .. lines[n]
+    if n >= 2 and lines[n][1] == lines[n][2] then
+        local above = lines[n - 1]
+        -- A piece goes down only when the line above keeps two: "O / Primeiro Mapa" is no better.
+        if above[2] - above[1] >= 2 and Theme.textWidth(joined(pieces, above[2], count), face, bold) <= width then
+            above[2] = above[2] - 1
+            lines[n][1] = lines[n][1] - 1
         end
     end
-    return lines
+    local out = {}
+    for k, line in ipairs(lines) do
+        out[k] = joined(pieces, line[1], line[2])
+    end
+    return out
 end
 
 local ENTITIES = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = " " }
