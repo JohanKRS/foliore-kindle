@@ -7,7 +7,10 @@ and the two files an update can take, each with the SHA-256 GitHub gives for it.
   package   foliore-kindle-<version>.zip: everything, KOReader too, for a
             release built on another KOReader
 ]]
-local Release = {}
+local Release = {
+    -- Where the releases are; releases/latest/download/<file> is the latest one's file.
+    REPO = "https://github.com/JohanKRS/foliore-kindle",
+}
 
 --- "0.2.0", "v0.2.0" or "0.2.0-dev" as { 0, 2, 0, pre = "dev" }; nil when it is none of those.
 function Release.parse(text)
@@ -66,6 +69,36 @@ function Release.read(answer)
     for _, entry in ipairs(type(answer.assets) == "table" and answer.assets or {}) do
         local kind = type(entry) == "table" and names[entry.name]
         if kind then release[kind] = asset(entry) end
+    end
+    return release.app and release or nil
+end
+
+--[[--
+The latest release's release.json (tools/build.sh writes it), as an update:
+the same as Release.read, the files' addresses made from the version. Nil
+for anything else.
+]]
+function Release.manifest(answer)
+    if type(answer) ~= "table" or type(answer.version) ~= "string" then
+        return nil
+    end
+    local version = answer.version
+    local parsed = Release.parse(version)
+    if not parsed or parsed.pre or version:sub(1, 1) == "v" then return nil end
+    local release = { version = version }
+    local names = {
+        app = "foliore-kindle-" .. version .. "-app.tar.gz",
+        package = "foliore-kindle-" .. version .. ".zip",
+    }
+    for kind, name in pairs(names) do
+        local entry = answer[kind]
+        if type(entry) == "table" and entry.name == name then
+            release[kind] = asset({
+                name = name, size = entry.size,
+                digest = type(entry.sha256) == "string" and "sha256:" .. entry.sha256 or nil,
+                browser_download_url = Release.REPO .. "/releases/download/v" .. version .. "/" .. name,
+            })
+        end
     end
     return release.app and release or nil
 end

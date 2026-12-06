@@ -2,6 +2,14 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.4] - 2026-12-06
+
+### Fixed
+
+- **The place read on the Kindle now reaches Foliore.** The Kindle sends the time of each place read in milliseconds, and its 32-bit system wrote that number as a decimal ("1796588296000.0"), which the server refused: since the first version, the place, the progress and the reading time the Kindle sent never arrived, so the web and the phone never knew where the Kindle had stopped. Whole numbers now go as such.
+- **Checking for updates no longer depends on GitHub's API**, which answers only 60 times an hour for each internet connection without a sign-in, shared by every device at home: past that, the check said "Offline". Each release now carries a small release.json, read from the latest release's downloads, which have no such limit; GitHub's API stays only for a release made before it. What made a check fail is now written to the log.
+- **The log says where a sync of its own stops**, each step once, for a sync that does not end before the Wi-Fi goes off again.
+
 ## [0.3.3] - 2026-12-06
 
 ### Fixed

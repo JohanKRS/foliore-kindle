@@ -52,4 +52,24 @@ assert(not Release.read(answer))
 answer.assets[3] = asset("foliore-kindle-0.1.9-app.tar.gz")
 assert(not Release.read(answer))
 assert(not Release.read(nil) and not Release.read({ tag_name = "v0.2.0" }))
+
+-- release.json (tools/build.sh), read from releases/latest/download without GitHub's API.
+local manifest = {
+    version = "0.3.4",
+    app = { name = "foliore-kindle-0.3.4-app.tar.gz", size = 2048, sha256 = sha },
+    package = { name = "foliore-kindle-0.3.4.zip", size = 4096, sha256 = string.upper(sha) },
+}
+local read = Release.manifest(manifest)
+assert(read.version == "0.3.4" and read.app.size == 2048 and read.app.sha256 == sha and read.package.sha256 == sha)
+assert(read.app.url == "https://github.com/JohanKRS/foliore-kindle/releases/download/v0.3.4/foliore-kindle-0.3.4-app.tar.gz")
+assert(read.package.url == "https://github.com/JohanKRS/foliore-kindle/releases/download/v0.3.4/foliore-kindle-0.3.4.zip")
+manifest.package = nil
+assert(Release.manifest(manifest).app and not Release.manifest(manifest).package)
+manifest.app.sha256 = "abc"
+assert(not Release.manifest(manifest))
+manifest.app.sha256, manifest.app.name = sha, "foliore-kindle-0.3.3-app.tar.gz"
+assert(not Release.manifest(manifest))
+manifest.app.name, manifest.version = "foliore-kindle-0.3.4-dev-app.tar.gz", "0.3.4-dev"
+assert(not Release.manifest(manifest))
+assert(not Release.manifest(nil) and not Release.manifest({ version = "v0.3.4" }))
 print("Releases: versions, files and checksums passed.")
