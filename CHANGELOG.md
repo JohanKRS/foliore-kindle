@@ -2,7 +2,7 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-06
 
 The first version: Foliore on a jailbroken Kindle (firmware 5.16.3 and later), built on KOReader v2026.07.2, which it brings along in its own folder, apart from any KOReader already on the Kindle. Needs Foliore Web 0.28 or later. See the [install guide](https://github.com/JohanKRS/foliore-kindle/blob/main/docs/INSTALL.md).
 
