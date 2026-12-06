@@ -19,6 +19,7 @@ local Geom = require("ui/geometry")
 local I18n = require("foliore/i18n")
 local Notification = require("ui/widget/notification")
 local Organize = require("foliore/ui/organize")
+local Refresh = require("foliore/ui/refresh")
 local Store = require("foliore/store")
 local Sync = require("foliore/sync")
 local Theme = require("foliore/theme")
@@ -203,7 +204,9 @@ end
 
 -- The scrollbar: a thin bar at the screen's edge, in the margin, so it pushes
 -- nothing aside. A finger anywhere in the margin drags it; a tap there jumps.
-local BAR_W, BAR_ZONE = 4, 26
+-- BAR_STRIP is narrower than the touch zone so scrollbar repaints stay strictly
+-- disjoint from the cover grid (even after 8px EPDC dither alignment).
+local BAR_W, BAR_ZONE, BAR_STRIP = 4, 26, 14
 
 --- Where the bar runs and how long its thumb is (nil when everything fits).
 function Library:barTrack()
@@ -268,7 +271,27 @@ end
 
 function Library:barRegion()
     local s = self.scroll
-    return Geom:new{ x = self.dimen.w - S(BAR_ZONE), y = s.top, w = S(BAR_ZONE), h = s.height }
+    return Geom:new{ x = self.dimen.w - S(BAR_STRIP), y = s.top, w = S(BAR_STRIP), h = s.height }
+end
+
+--- Refreshes covers with mode (GLRC16/GCC16) and the scrollbar strip separately with non-flashing ui (GL16).
+function Library:refreshScroll(mode, s)
+    if self:barTrack() then
+        -- Covers first so the bar's partial GL16 doesn't stall a FULL REAGL/GCC16 wait;
+        -- an S(8) gap in the right white margin keeps UIManager from merging the two regions.
+        self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w - S(BAR_STRIP + 8), h = s.height })
+        self:refresh("ui", self:barRegion())
+    else
+        Base.refreshScroll(self, mode, s)
+    end
+end
+
+function Library:refreshGrid(mode)
+    if self.scroll then
+        self:refreshScroll(mode, self.scroll)
+    else
+        self:refresh(mode)
+    end
 end
 
 --- The finger moves on the bar: only the thumb follows it, the covers wait for the finger to lift.
@@ -285,11 +308,12 @@ end
 function Library:dropBar(y, ges)
     self.on_bar, self.touch, self.pan_from = nil, nil, nil
     local target = self:barOffset(y)
+    local had_preview = self.bar_preview ~= nil
     self.bar_preview = nil
     self.scrolled_at = ges.time
     if target ~= self.offset then
         self:scrollBy(target - self.offset)
-    else
+    elseif had_preview then
         self:refresh("ui", self:barRegion())
     end
     return true
@@ -645,6 +669,9 @@ function Library:layout()
     self.cards = cards
     self.row_list = rows
     self.content = y + S(10)
+    if self.scroll then
+        self.scroll.content = self.content
+    end
 end
 
 --[[--
@@ -899,10 +926,14 @@ end
 
 function Library:toTop()
     if self.offset ~= 0 or self.query ~= "" then
+        local had_query = self.query ~= ""
         self.offset = 0
         self.query = ""
         self:layout()
-        self:refresh("ui")
+        self:refreshGrid(Refresh.SCROLL)
+        if had_query then
+            self:refresh("ui", Geom:new{ x = 0, y = 0, w = self.dimen.w, h = S(Chrome.HEADER) })
+        end
     end
 end
 
@@ -911,7 +942,7 @@ function Library:organize(options)
     self.options = options
     self.offset = 0
     self:layout()
-    self:refresh("ui")
+    self:refreshGrid(Refresh.SCROLL)
 end
 
 --- The filters off (the line over the grid's Show all), as the web's.
@@ -937,7 +968,12 @@ function Library:setQuery(query, region)
     self.query = query
     self.offset = 0
     self:layout()
-    self:refresh("ui", region)
+    if region then
+        self:refresh("ui", region)
+    else
+        self:refreshGrid(Refresh.SCROLL)
+        self:refresh("ui", Geom:new{ x = 0, y = 0, w = self.dimen.w, h = S(Chrome.HEADER) })
+    end
 end
 
 function Library:search()
@@ -984,7 +1020,18 @@ function Library:soon(relayout, region)
             self.relayout = false
             self:layout()
         end
-        self:refresh("ui", target_region)
+        if target_region then
+            self:refresh("ui", target_region)
+        elseif self.scroll then
+            self:refreshGrid(Refresh.SCROLL)
+            self:refresh("ui", Geom:new{ x = 0, y = 0, w = self.dimen.w, h = S(Chrome.HEADER) })
+            local bar_y = self.scroll.top + self.scroll.height + 1
+            if bar_y < self.dimen.h then
+                self:refresh("ui", Geom:new{ x = 0, y = bar_y, w = self.dimen.w, h = self.dimen.h - bar_y })
+            end
+        else
+            self:refresh(Refresh.SCROLL)
+        end
     end)
 end
 
