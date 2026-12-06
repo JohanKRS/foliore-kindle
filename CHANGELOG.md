@@ -7,7 +7,7 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 ### Added
 
 - **Wi-Fi off, automatic or on**, in one line of the account's window. Automatic is for reading with the Wi-Fi off: it turns the Wi-Fi on by itself, syncs and turns it off again, when the Kindle goes to sleep with reading not yet sent and as often as Settings › Sync every says. Wi-Fi turned on in Foliore stays on: Automatic turns off only what it turned on itself.
-- **Sync every 6, 12 or 24 hours, or Off**, in Settings › Kindle library. The Kindle wakes from sleep for it, syncs and sleeps again, with the sleep screen as it was; with the Wi-Fi off, nothing wakes it.
+- **Sync every 6, 12 or 24 hours, or Off**, in Settings › Library on the Kindle. The Kindle wakes from sleep for it, syncs and sleeps again, with the sleep screen as it was; with the Wi-Fi off, nothing wakes it.
 - **A sync whenever the Wi-Fi connects**, on any screen, not only in the reader.
 
 ### Changed
