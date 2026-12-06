@@ -43,6 +43,11 @@ local function emit(event)
     end
 end
 
+--- Tells the listeners about a sync on its way that is not running yet ("connecting": the Wi-Fi being turned on for it).
+function Sync.announce(event)
+    emit(event)
+end
+
 local removal_required = false
 
 function Sync.needsRemoval()

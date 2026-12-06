@@ -2,6 +2,17 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-06
+
+### Changed
+
+- **The library shows every sync**: a short line under the header while it runs, which runs to the end for a moment when the sync went through. The line, as when books and covers arrive, parts at the diamond in the middle of the header, follows both its sides and meets again past it.
+
+### Fixed
+
+- **Updates with the Wi-Fi on Automatic.** Tapping the version in Settings › About, or Try again, turns the Wi-Fi on for the check and off once it is over, instead of saying there is no connection. After a sync with the Wi-Fi turned on by Foliore, the Wi-Fi now stays on until the day's check for updates and its download are over (ten minutes at most), so a new version arrives on its own in Automatic too.
+- **Sync now with the Wi-Fi on Automatic shows it is working**: the line under the header while the Wi-Fi connects and the sync runs, and "Offline" when no network is in reach, as with the Wi-Fi on.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

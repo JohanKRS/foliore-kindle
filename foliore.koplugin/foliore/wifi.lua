@@ -34,6 +34,8 @@ local Wifi = {
     CONNECT = 45,
     -- After a sync of its own that did not get through (no network in reach), how long until the next.
     REST = 3600,
+    -- How long the Wi-Fi may stay on for an update being checked or downloaded after the sync.
+    UPDATE_LIMIT = 600,
 }
 
 -- The job running now: { reason, ours (the Wi-Fi was turned on for it), started }.
@@ -108,10 +110,35 @@ local function resting()
     return failed_at ~= nil and now() < failed_at + Wifi.REST
 end
 
---- Turns the Wi-Fi off now, quietly, when it was turned on for a sync of its own.
+--- Whether an update is being checked or downloaded (updater.lua), which needs the Wi-Fi.
+local function updating()
+    local ok, Updater = pcall(require, "foliore/updater")
+    return ok and Updater.busy() or false
+end
+
+--[[--
+Turns the Wi-Fi off now, quietly, when it was turned on for a sync of its own.
+A check for updates asked meanwhile goes first, and the Wi-Fi waits for the
+one under way (the check after each sync, and its download).
+]]
 local function finish(why)
     local current = job
     if not current then
+        return
+    end
+    if current.update then
+        current.update = nil
+        local Updater = require("foliore/updater")
+        if why == "done" then
+            Updater.check(true)
+        else
+            Updater.set({ kind = "offline" }, 10)
+        end
+    end
+    if current.ours and updating() and now() - current.started < Wifi.UPDATE_LIMIT then
+        UIManager:scheduleIn(2, function()
+            if job == current then finish(why) end
+        end)
         return
     end
     job = nil
@@ -123,6 +150,10 @@ local function finish(why)
     end
     logger.info("Foliore: sync of its own over", current.reason, why)
     failed_at = why ~= "done" and now() or nil
+    -- Asked for (Sync now, pulling the library): the library's line goes, and says when there was no network.
+    if current.reason == "now" and why == "no network" then
+        require("foliore/sync").announce({ phase = "offline" })
+    end
     if current.ours and Settings.get("wifi_mode") == "auto" then
         local NetworkMgr = network()
         if NetworkMgr then
@@ -151,13 +182,17 @@ function Wifi.timeout()
     finish("timeout")
 end
 
---- Syncs now (the Wi-Fi being connected), and finishes when the sync does.
+--- Syncs now (the Wi-Fi being connected), and finishes when the sync does; for "update", only the check.
 local function sync()
     local Sync = require("foliore/sync")
     if not job or job.syncing then
         return
     end
     job.syncing = true
+    if job.reason == "update" then
+        UIManager:nextTick(function() finish("done") end)
+        return
+    end
     unlisten = Sync.listen(function(event)
         local phase = event.phase
         if phase == "done" or phase == "offline" or phase == "error" or phase == "cancelled"
@@ -166,7 +201,8 @@ local function sync()
             UIManager:nextTick(function() finish(phase) end)
         end
     end)
-    if not Sync.start({ quiet = true }) then
+    -- Asked for: its messages show, as with the Wi-Fi on.
+    if not Sync.start({ quiet = job.reason ~= "now" }) then
         -- One is running already: it is the one to wait for.
         if not Sync.running then
             UIManager:nextTick(function() finish("not started") end)
@@ -177,7 +213,8 @@ end
 --[[--
 Turns the Wi-Fi on for a sync, syncs and turns it off again. reason:
 "read" (the Kindle went to sleep with reading to send), "due" (the interval
-passed), "chosen" (Automatic was just chosen).
+passed), "chosen" (Automatic was just chosen), "now" (asked for), "update"
+(a check for updates asked for, without a sync).
 ]]
 function Wifi.run(reason)
     if job or not Settings.signedIn() or not Wifi.available() then
@@ -187,7 +224,7 @@ function Wifi.run(reason)
     if mode ~= "auto" and not (reason == "due" and Wifi.isOn()) then
         return false
     end
-    job = { reason = reason, started = now() }
+    job = { reason = reason, started = now(), update = reason == "update" or nil }
     UIManager:scheduleIn(Wifi.LIMIT, Wifi.timeout)
     -- Should the Kindle suspend before it is over, it wakes again for it.
     if Device.wakeup_mgr then
@@ -202,6 +239,10 @@ function Wifi.run(reason)
         local NetworkMgr = network()
         job.ours = true
         logger.info("Foliore: turning the Wi-Fi on to sync", reason)
+        if reason == "now" then
+            -- The library shows a sync under way while the Wi-Fi connects.
+            require("foliore/sync").announce({ phase = "connecting" })
+        end
         -- Without KOReader's messages (they would paint over the sleep screen); the Kindle
         -- connects to the networks it knows, and the check announces NetworkConnected.
         NetworkMgr:restoreWifiAsync()
@@ -245,6 +286,24 @@ function Wifi.syncNow()
         end
     end
     return Sync.start()
+end
+
+--[[--
+A check for updates asked for (the version in Settings, Try again) with the
+Wi-Fi off and Automatic chosen: it is turned on for it, and off once the
+check (and a download it starts) is over. Returns whether it took it.
+]]
+function Wifi.forUpdate()
+    if Settings.get("wifi_mode") ~= "auto" or not Wifi.available() or Wifi.isConnected() then
+        return false
+    end
+    if job then
+        job.update = true
+    elseif not Wifi.run("update") then
+        return false
+    end
+    require("foliore/updater").set({ kind = "checking" })
+    return true
 end
 
 --- The Kindle woke for a sync that had not ended: it goes on.

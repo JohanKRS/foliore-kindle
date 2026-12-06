@@ -777,6 +777,41 @@ function Theme.ornament(bb, cx, y, half, color, diamond_color)
     end
 end
 
+--[[--
+A progress along the header's rule (Theme.rule at y), from the left to the
+fraction of the width: a line that parts at the diamond, follows both its
+sides and meets again past it, never over it.
+]]
+function Theme.ruleProgress(bb, y, fraction, color)
+    local w = bb:getWidth()
+    local stop = math.floor(w * math.max(0, math.min(1, fraction)))
+    if stop <= 0 then
+        return
+    end
+    color = color or Theme.palette().brass
+    local cx = math.floor(w / 2)
+    local t = math.max(1, S(1))
+    local thick = math.max(t + 1, S(2))
+    local out = thick - t
+    local r = S(6.4)
+    -- Pixels x0..x1 of row y0 (h tall), only those before the stop.
+    local function span(x0, x1, y0, h)
+        x1 = math.min(x1, stop - 1)
+        if x1 >= x0 then
+            Theme.rect(bb, x0, y0, x1 - x0 + 1, h, color)
+        end
+    end
+    -- Along the rule, the line as thick as before, its hairline at the bottom.
+    span(0, cx - r - 1, y - out, thick)
+    for dy = -r, r do
+        local side = r - math.abs(dy)
+        -- Both sides of the diamond, each over its hairline and out of it.
+        span(cx - side - out, cx - side + t - 1, y + dy, 1)
+        span(cx + side - t + 1, cx + side + out, y + dy, 1)
+    end
+    span(cx + r + 1, w - 1, y - out, thick)
+end
+
 local icon_cache = {}
 
 --[[--
