@@ -2,6 +2,12 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **The dictionary opens on the book's own language.** A word of an English book now shows its English definition first, then the translation in your language; before, the tab in your language came first.
+
 ## [0.3.7] - 2026-12-06
 
 ### Fixed
