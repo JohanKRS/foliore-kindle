@@ -2,6 +2,16 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.6] - 2026-12-06
+
+### Changed
+
+- **The shortcut in the Kindle's library is much lighter, and comes with the updates.** Its cover, kept inside documents/Foliore.sh, is now 300 × 400 with 64 colours: the shortcut goes from 465 KB to 51 KB. After the Kindle has been on a computer's USB it lists its documents again and writes each one's cover, and Foliore was back in the library only after two minutes or more. The app now carries the shortcut too and, when Foliore starts, puts it in place of an older one of Foliore's; the Kindle shows the new cover once its library comes back. It is never written again when it is the same, and none is made where there is none.
+
+### Fixed
+
+- **No "Something went wrong" on opening Foliore after an update.** When what waited to be sent (the place read, the reading time) could not go because the Wi-Fi was off, the sync ended as an error; it is now out of reach, which a sync in the background does not mention. A sync that finds another send under way waits for it instead of failing. What could not be sent, and why, is written to the log.
+
 ## [0.3.5] - 2026-12-06
 
 ### Added

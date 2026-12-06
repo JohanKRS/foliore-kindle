@@ -94,6 +94,12 @@ assert(Sync.start() and Sync.progress.phase == "error" and not deleted and Store
 Store.enqueueReading({id="book", at=9000000, seconds=37})
 assert(not Sync.sendQueued() and #Store.queue() == 1 and #attempts[1] == 32)
 local report_id = attempts[1]
+-- What waits and cannot go (the Wi-Fi just off after an update) is out of reach, not "something went wrong".
+assert(Sync.start({ quiet = true }) and Sync.progress.phase == "offline" and Sync.progress.quiet and not Sync.running)
+assert(Sync.check() and Sync.progress.phase == "offline" and not Sync.running and #Store.queue() == 1)
+post = {status=500,error="http_500"}
+assert(Sync.start() and Sync.progress.phase == "error" and Sync.progress.error == "http_500" and not Sync.running)
+post = {error="network"}
 for _, ambiguous in ipairs({ {status=200}, {status=200,json={}}, {status=200,json={saved=true,clock="yesterday"}},
     {status=502,error="book_not_found"} }) do
     post = ambiguous

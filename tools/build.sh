@@ -12,7 +12,7 @@
 # laid out as the Kindle's own storage, so installing is copying its two
 # folders over:
 #
-#   foliore/koreader/      KOReader, with plugins/foliore.koplugin (its LICENSE in it) and patches/
+#   foliore/koreader/      KOReader, with plugins/foliore.koplugin (its LICENSE and a copy of the scriptlet in it) and patches/
 #   documents/Foliore.sh   the scriptlet, its cover inside it
 #
 # Foliore's KOReader lives apart from any KOReader already on the Kindle
@@ -71,6 +71,8 @@ while IFS= read -r line; do
     fi
 done <launcher/Foliore.sh >"$STAGE/documents/Foliore.sh"
 head -c 4096 "$STAGE/documents/Foliore.sh" | head -n 6 | grep -q '^# Icon: data:image/png;base64,' || { echo "the scriptlet has no icon" >&2; exit 1; }
+# The same in the plugin, for the updates to bring (foliore/shortcut.lua).
+cp "$STAGE/documents/Foliore.sh" "$KO/plugins/foliore.koplugin/shortcut.sh"
 
 mkdir -p dist
 NAME=foliore-kindle-${VERSION}.zip

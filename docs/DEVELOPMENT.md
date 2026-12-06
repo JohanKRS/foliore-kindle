@@ -84,6 +84,10 @@ from KOReader's own server and checked against its SHA-256, with the plugin in
 `documents/Foliore.sh`, made from `launcher/Foliore.sh` with `launcher/cover.png`
 written into its `# Icon:` line. The Kindle reads a scriptlet's header from its
 first six lines only.
+Keep the cover light (300 × 400, 64 colours, `pngquant 64`): after each USB
+connection the Kindle writes it out again, and the shortcut is back in the
+library only then. A copy goes in the plugin as `shortcut.sh`, so the updates
+bring it too (`foliore/shortcut.lua`, when Foliore starts).
 
 The version is the one in `foliore/version.lua`. One with a suffix
 (`0.1.0-dev`) is never released; when a version without one reaches main, the
