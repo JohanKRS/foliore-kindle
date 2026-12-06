@@ -3,9 +3,10 @@ Settings (mockup 11): the account and its server, the library kept on the
 Kindle and its last sync, how often it syncs by itself (foliore/wifi.lua),
 the sleep screen (the cover, or the cover and how
 much was read), the app's light or dark (the reading has its own, in Tт),
-the version (and its updates: foliore/updater.lua) and the licenses and
-acknowledgements; and "Back to the Kindle", which leaves Foliore for the
-Kindle's home without restarting it.
+the battery (its page: foliore/ui/battery.lua), the version (and its
+updates: foliore/updater.lua) and the licenses and acknowledgements; and
+"Back to the Kindle", which leaves Foliore for the Kindle's home without
+restarting it.
 ]]
 local Chrome = require("foliore/ui/chrome")
 local Base = require("foliore/ui/base")
@@ -25,9 +26,10 @@ local lfs = require("libs/libkoreader-lfs")
 
 local S = Theme.S
 
-local SECTION = 36
+-- A little tighter than the windows' (36, 52): the battery's row fits above "Back to the Kindle".
+local SECTION = 34
 local ROW = 42
-local CHIPS = 52
+local CHIPS = 46
 
 local SettingsScreen = Base:extend{
     name = "foliore_settings",
@@ -238,6 +240,21 @@ function SettingsScreen:paint(bb)
     y = y + S(CHIPS)
 
     section(I18n.t("settings.about"))
+    -- Battery  82% ›
+    local battery = require("device"):hasBattery() and Chrome.batteryLevel()
+    if battery then
+        local by_ = y
+        local chevron = S(22)
+        local value = I18n.t("reader.percent", { percent = battery })
+        Theme.text(bb, left, by_ + S(27), I18n.t("battery.title"), face, p.ink)
+        Theme.text(bb, right - chevron - S(4) - Theme.textWidth(value, face), by_ + S(27), value, face, p.ink)
+        Theme.paintIcon(bb, "chevron-right", right - chevron, by_ + math.floor((S(ROW) - chevron) / 2), chevron, p.hex.muted)
+        Theme.rect(bb, left, by_ + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
+        self:tap(left, by_, right - left, S(ROW), function()
+            self:showBattery()
+        end)
+        y = y + S(ROW)
+    end
     -- The version; while an update has news, "Version 0.2.0" with the news on the right
     -- ("0.3.0 ready · Update"). A tap asks GitHub now (foliore/updater.lua).
     local news, action, act = Updater.row()
@@ -306,6 +323,33 @@ function SettingsScreen:showLicenses()
         end,
     }
     self.licenses:show(Refresh.SCREEN)
+end
+
+--- The battery's page, over Settings.
+function SettingsScreen:showBattery()
+    if self.battery then
+        return
+    end
+    self.battery = require("foliore/ui/battery"):new{
+        onBack = function()
+            if self.battery then
+                UIManager:close(self.battery, Refresh.SCREEN)
+                self.battery = nil
+            end
+        end,
+    }
+    self.battery:show(Refresh.SCREEN)
+end
+
+--- Settings closed from elsewhere (a sign-out, the library called back): the pages over it go too.
+function SettingsScreen:onCloseWidget()
+    for _, key in ipairs({ "battery", "licenses" }) do
+        local page = self[key]
+        if page then
+            self[key] = nil
+            UIManager:close(page)
+        end
+    end
 end
 
 --- Leaves Foliore (and KOReader) for the Kindle's home, everything kept.

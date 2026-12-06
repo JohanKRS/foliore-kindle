@@ -42,6 +42,12 @@ quit
   `reading.lua` sends the place read and the time, and goes to a place read
   elsewhere; `locator.lua` names a place as the web's reader does;
   `dictionary.lua` is the window of a word held, over KOReader's own lookup.
+- `foliore/battery.lua`: the battery's log (`battery.csv` in the library's
+  folder, written only when the Kindle sleeps, charges or leaves, and every
+  half hour awake) and what it tells: per day and week, what went to the
+  sleep, the use, the light and the Wi-Fi, by what each costs
+  (`Battery.COST`), and whether it is normal (`Battery.flags`). Its screen is
+  `foliore/ui/battery.lua` (Settings › About › Battery).
 - `foliore/dictionaries.lua`: the server's dictionaries, kept in KOReader's
   `data/dict/foliore/` and fetched after the account's details at each sync
   (only those whose version changed); KOReader looks words up in them, the
@@ -94,6 +100,9 @@ for two weeks as the run's artifact.
   conversation (searches, sections, the contents, the passages it points to),
   counted in UTF-16 units and folded as the web's book tools do, and never past
   where the reader is unless the whole book is open to it.
+- `luajit tests/battery.lua`: the battery's log read back (what went to what,
+  per day and week, the charge left out, a night that drained) and written
+  (only when the Kindle sleeps, a new light only once it settles).
 - `luajit tests/wrap.lua`: lines broken at spaces and, in Chinese and Japanese,
   between characters, with no closing mark starting a line and no opening mark
   ending one.

@@ -259,18 +259,27 @@ function Chrome.progress(bb, x, y, w, h, fraction)
     Theme.rect(bb, x, y, done, h, p.brass)
 end
 
---- The battery, ending at right on the line at cy: "78%" and its outline,
---- with a bolt while it charges. Returns where it starts.
-function Chrome.battery(bb, right, cy)
+--- The battery's level now, 0 to 100 (nil where there is none).
+function Chrome.batteryLevel()
     if not Device:hasBattery() then
-        return right
+        return nil
     end
     local pd = Device:getPowerDevice()
     local ok, level = pcall(pd.getCapacity, pd)
     if not ok or type(level) ~= "number" then
+        return nil
+    end
+    return math.max(0, math.min(100, math.floor(level + 0.5)))
+end
+
+--- The battery, ending at right on the line at cy: "78%" and its outline,
+--- with a bolt while it charges. Returns where it starts.
+function Chrome.battery(bb, right, cy)
+    local level = Chrome.batteryLevel()
+    if not level then
         return right
     end
-    level = math.max(0, math.min(100, math.floor(level + 0.5)))
+    local pd = Device:getPowerDevice()
     local charging = select(2, pcall(pd.isCharging, pd)) == true
     local p = Theme.palette()
     local w, h, nub, line = S(25), S(13), S(2), math.max(1, S(1.5))

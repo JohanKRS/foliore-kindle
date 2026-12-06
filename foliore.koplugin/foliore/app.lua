@@ -415,6 +415,7 @@ function App.leave(for_native_lock, restart)
     local reader = require("apps/reader/readerui").instance
     if reader and reader.document then reader:onClose() end
     Sync.cancel()
+    require("foliore/battery").leave()
     local ok, saved = pcall(function()
         if G_reader_settings then
             G_reader_settings:flush()

@@ -57,17 +57,28 @@ require("foliore/reader/koreader").setup()
 require("foliore/sleep").setup()
 
 -- The Wi-Fi as Foliore runs it (off, automatic or on), on KOReader's sleep, wake and network events,
--- with or without a book open; and a sync whenever the Wi-Fi connects.
+-- with or without a book open; and a sync whenever the Wi-Fi connects. The battery's log
+-- (foliore/battery.lua) notes the same events, and the charger's.
 do
     local Wifi = require("foliore/wifi")
     Wifi.setup()
+    local Battery = require("foliore/battery")
+    Battery.setup()
+    local for_wifi = { onSuspend = true, onResume = true, onNetworkConnected = true }
+    local for_battery = { onSuspend = true, onResume = true, onCharging = true, onNotCharging = true,
+        onNetworkConnected = true, onNetworkDisconnected = true }
     local UIManager = require("ui/uimanager")
     local broadcast = UIManager.broadcastEvent
     function UIManager:broadcastEvent(event)
         local handled = broadcast(self, event)
-        if event and (event.handler == "onSuspend" or event.handler == "onResume" or event.handler == "onNetworkConnected") then
-            local ok, err = pcall(Wifi.event, event.handler:sub(3))
-            if not ok then logger.warn("Foliore: the Wi-Fi could not follow", event.handler, err) end
+        local name = event and event.handler
+        if name and for_battery[name] then
+            local ok, err = pcall(Battery.event, name:sub(3))
+            if not ok then logger.warn("Foliore: the battery log could not follow", name, err) end
+        end
+        if name and for_wifi[name] then
+            local ok, err = pcall(Wifi.event, name:sub(3))
+            if not ok then logger.warn("Foliore: the Wi-Fi could not follow", name, err) end
         end
         return handled
     end

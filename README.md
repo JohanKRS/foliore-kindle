@@ -58,6 +58,7 @@ Tap **Read** and the book opens where you stopped, on whichever device you read 
 ### Easy on the eyes and on the Kindle
 
 - Larger and heavier text for the whole app, in Settings, and the light and warm light at hand. The battery is always in sight.
+- **Battery** in Settings: the use of each day and week, split between the light, the Wi-Fi, the time in use and the sleep, and whether it is draining more than it should. Its log, battery.csv in the foliore folder, can be read over USB.
 - The sleep screen can show the cover of the book you are reading, with how far you are.
 - It signs in with a six-digit code from your Foliore and keeps a token of its own, never your password. Disconnect it on the web and it erases its copy of the library.
 - It lives only in the Kindle’s user storage, with its own KOReader. A KOReader you already have is left alone.
@@ -223,6 +224,7 @@ Toque em **Ler** e o livro abre onde você parou, em qualquer aparelho que tenha
 #### Leve para os olhos e para o Kindle
 
 - Texto maior e mais forte no app inteiro, nas Configurações, e a luz e a luz quente à mão. A bateria fica sempre à vista.
+- **Bateria** nas Configurações: o uso de cada dia e semana, dividido entre a luz, o Wi-Fi, o tempo em uso e o descanso, e se ela está gastando mais do que deveria. O registro, battery.csv na pasta foliore, pode ser lido pelo cabo USB.
 - A tela de descanso pode mostrar a capa do livro que você está lendo, com o quanto já leu.
 - Ele entra com um código de seis dígitos do seu Foliore e guarda um token próprio, nunca a sua senha. Desconecte na web e ele apaga a cópia da biblioteca.
 - Ele fica só no armazenamento do usuário do Kindle, com o próprio KOReader. Um KOReader que você já tenha fica intocado.
