@@ -2,7 +2,7 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-06
 
 ### Added
 
