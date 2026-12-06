@@ -7,7 +7,8 @@ Three ways, chosen in the account's window:
 - "auto": off, but turned on by itself, briefly, to sync: when the Kindle goes
   to sleep with reading not yet sent, and once in the interval chosen in
   Settings (6, 12 or 24 hours since the last sync, or never), waking the Kindle
-  for it while it sleeps. It goes off again once the sync is over, unless the
+  for it while it sleeps; one missed (the Kindle hibernated and lost its alarm)
+  goes as soon as it wakes. It goes off again once the sync is over, unless the
   person turned it on in the meantime.
 
 The interval also counts with the Wi-Fi "on": the Kindle wakes, syncs and
@@ -31,10 +32,14 @@ local Wifi = {
     LIMIT = 180,
     -- How long the Wi-Fi may take to connect.
     CONNECT = 45,
+    -- After a sync of its own that did not get through (no network in reach), how long until the next.
+    REST = 3600,
 }
 
 -- The job running now: { reason, ours (the Wi-Fi was turned on for it), started }.
 local job
+-- When the last sync of its own that did not get through ended (nil: it did).
+local failed_at
 local unlisten
 
 local function network()
@@ -95,7 +100,12 @@ function Wifi.due()
         return nil
     end
     local last = Store.get("synced_at") or 0
-    return math.max(last + hours * 3600, now() + 60)
+    return math.max(last + hours * 3600, failed_at and failed_at + Wifi.REST or 0)
+end
+
+--- Whether a sync of its own failed a short while ago: none of its own until REST has passed.
+local function resting()
+    return failed_at ~= nil and now() < failed_at + Wifi.REST
 end
 
 --- Turns the Wi-Fi off now, quietly, when it was turned on for a sync of its own.
@@ -112,6 +122,7 @@ local function finish(why)
         unlisten = nil
     end
     logger.info("Foliore: sync of its own over", current.reason, why)
+    failed_at = why ~= "done" and now() or nil
     if current.ours and Settings.get("wifi_mode") == "auto" then
         local NetworkMgr = network()
         if NetworkMgr then
@@ -245,7 +256,7 @@ function Wifi.retry()
         Wifi.poll()
         return
     end
-    if #Store.queue() > 0 then
+    if #Store.queue() > 0 and not resting() then
         Wifi.run("read")
     end
 end
@@ -334,17 +345,18 @@ function Wifi.event(name)
     if name == "Suspend" then
         -- Reading not sent yet goes now (reading.lua queued it on this same Suspend).
         UIManager:nextTick(function()
-            if Settings.get("wifi_mode") == "auto" and #Store.queue() > 0 then
+            if Settings.get("wifi_mode") == "auto" and #Store.queue() > 0 and not resting() then
                 Wifi.run("read")
             end
             Wifi.plan()
         end)
     elseif name == "Resume" then
-        Wifi.plan()
+        -- A sync missed while it slept (the alarm lost, as when the Kindle hibernates) goes at once.
         local due = Wifi.due()
         if due and due <= now() then
             Wifi.run("due")
         end
+        Wifi.plan()
     elseif name == "NetworkConnected" then
         if job then
             sync()

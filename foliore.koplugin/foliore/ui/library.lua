@@ -1243,7 +1243,7 @@ function Library:onSync(event)
     elseif phase == "offline" or phase == "error" or phase == "cancelled" then
         local asleep = require("device").screen_saver_mode
         if phase == "error" and not asleep then Notification:notify(I18n.error(event.error), Notification.SOURCE_ALWAYS_SHOW) end
-        if phase == "offline" and not asleep then
+        if phase == "offline" and not asleep and not event.quiet then
             Notification:notify(I18n.t("sync.offline"), Notification.SOURCE_ALWAYS_SHOW)
         end
         self.sync_progress = nil
