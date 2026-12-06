@@ -561,9 +561,9 @@ end
 
 local started = false
 --[[--
-Once Foliore shows: tells the launcher this version started, says what it
-did since the last start, finds what waits for the next one, and checks for
-updates after each sync.
+Once Foliore shows: tells the launcher this version started, puts in place
+the shortcut it came with, says what it did since the last start, finds what
+waits for the next one, and checks for updates after each sync.
 ]]
 function Updater.started()
     if started or not Updater.base() then return end
@@ -598,6 +598,12 @@ function Updater.started()
         end
     end)
     if not ok then logger.warn("Foliore: reading the update state failed", err) end
+    -- The shortcut in the Kindle's library, when this version brought a new one.
+    local done, shortcut = pcall(function()
+        local Shortcut = require("foliore/shortcut")
+        return Shortcut.update(Paths.plugin() .. "/shortcut.sh", Shortcut.PATH, Shortcut.TEMP, sync)
+    end)
+    if shortcut ~= "same" then logger.info("Foliore: the shortcut in the Kindle's library:", done, shortcut) end
     Sync.listen(function(event)
         if event.phase == "done" then Updater.check() end
     end)

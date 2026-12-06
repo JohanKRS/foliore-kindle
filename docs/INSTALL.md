@@ -63,11 +63,12 @@ only GitHub is asked, with nothing of your account.
 By hand: copy the new version's `foliore/` folder over the old one. The books,
 the sign-in and the settings stay. After you eject the Kindle, it indexes its
 files again, and Foliore can take a few minutes to come back to the library;
-an update from the app itself does not have this wait. Leave `documents/Foliore.sh` alone unless the
-new one differs: writing it again, even unchanged, makes the Kindle index it
-again as an ordinary file, and the library loses Foliore's cover or the item
-itself until the jailbreak's scriptlet support is refreshed (in Jobman, update
-the jailbreak's environment, then restart the Kindle).
+an update from the app itself does not have this wait. Leave `documents/Foliore.sh` alone: when a
+new version brings a new one, Foliore puts it in place by itself when it
+starts. Copying it over USB makes the Kindle index it again as an ordinary
+file, and the library loses Foliore's cover or the item itself until the
+jailbreak's scriptlet support is refreshed (in Jobman, update the jailbreak's
+environment, then restart the Kindle).
 
 ## Removing
 

@@ -143,8 +143,13 @@ end
 
 --- Sends the changes made here; stops at the first one the network refuses.
 local sending = false
+--[[--
+Sends what waits, in order. Returns true when all went, or false and why it
+stopped: "busy" (another send is under way), "network" (no answer), "storage",
+or the server's error.
+]]
 local function sendQueue()
-    if sending then return false end
+    if sending then return false, "busy" end
     sending = true
     local queue = Store.queue()
     while #queue > 0 and Settings.signedIn() do
@@ -155,23 +160,23 @@ local function sendQueue()
                 local random = io.open("/dev/urandom", "rb")
                 local bytes = random and random:read(16)
                 if random then random:close() end
-                if not bytes or #bytes ~= 16 then sending = false; return false end
+                if not bytes or #bytes ~= 16 then sending = false; return false, "storage" end
                 entry.body.reportId = bytes:gsub(".", function(c) return string.format("%02x", c:byte()) end)
             end
             entry.sealed = true
             sealed_now = true
         end
         -- The exact report must survive a lost acknowledgment or a restart.
-        if sealed_now and not Store.save() then sending = false; return false end
+        if sealed_now and not Store.save() then sending = false; return false, "storage" end
         local result = Api.request({ method = "POST", route = entry.route, body = entry.body, timeout = { 10, 20 } })
         if result.status == 401 then
             sending = false
             signedOut(result)
-            return false
+            return false, "signed_out"
         end
         if not acknowledged(entry, result) then
             sending = false
-            return false
+            return false, result.error
         end
         if entry.route == "reading/position" and result.json and result.json.saved
             and type(result.json.clock) == "number" then
@@ -191,10 +196,30 @@ local function sendQueue()
             end
         end
         if queue[1] == entry then table.remove(queue, 1) end
-        if not Store.save() then sending = false; return false end
+        if not Store.save() then sending = false; return false, "storage" end
     end
     sending = false
     return true
+end
+
+--[[--
+The end of a sync whose queue could not go: out of reach is "offline" (quiet
+as the sync was), a send already under way waits for it, anything else is an
+error.
+]]
+local function queueStopped(why, quiet, again)
+    if why == "busy" then
+        Api.defer(again, 0.5)
+        return
+    end
+    Sync.running = false
+    if why == "signed_out" then return end
+    logger.warn("Foliore: what waited could not be sent:", why)
+    if why == "network" then
+        emit({ phase = "offline", quiet = quiet })
+    else
+        emit({ phase = "error", error = why })
+    end
 end
 
 --- Whether the network is there to try now (no waiting on a Wi-Fi that is off).
@@ -350,14 +375,11 @@ function Sync.start(opts)
     local generation = Sync.generation
     emit({ phase = "list" })
 
-    Api.defer(function()
-        local sent = sendQueue()
+    local function run()
         if Sync.generation ~= generation or not Settings.signedIn() then return end
-        if not sent then
-            Sync.running = false
-            emit({ phase = "error" })
-            return
-        end
+        local sent, why = sendQueue()
+        if Sync.generation ~= generation or not Settings.signedIn() then return end
+        if not sent then return queueStopped(why, opts.quiet, run) end
         local list = Api.request({ route = "device/library", etag = Store.get("etag") })
         if Sync.generation ~= generation then return end
         if list.error == "network" then
@@ -471,7 +493,8 @@ function Sync.start(opts)
         else
             Api.defer(step, 0.01)
         end
-    end)
+    end
+    Api.defer(run)
     return true
 end
 
@@ -515,14 +538,11 @@ function Sync.check(done)
     end
     Sync.running = true
     local generation = Sync.generation
-    Api.defer(function()
-        local sent = sendQueue()
+    local function run()
         if Sync.generation ~= generation or not Settings.signedIn() then return end
-        if not sent then
-            Sync.running = false
-            emit({ phase = "error" })
-            return
-        end
+        local sent, why = sendQueue()
+        if Sync.generation ~= generation or not Settings.signedIn() then return end
+        if not sent then return queueStopped(why, true, run) end
         local list = Api.request({ route = "device/library", etag = Store.get("etag"), timeout = { 10, 30 } })
         if generation ~= Sync.generation then return end
         Sync.running = false
@@ -540,7 +560,8 @@ function Sync.check(done)
                 done(changed)
             end
         end
-    end)
+    end
+    Api.defer(run)
     return true
 end
 
