@@ -27,7 +27,9 @@ Foliore brings its own KOReader, in its own folder. A KOReader you already have
    Connect by USB and open the storage that already contains `documents`.
 3. Copy `foliore/` to the storage root. Open the Kindle’s existing `documents/`
    and copy **only the file** `Foliore.sh` into it.
-4. Eject the Kindle and look in **Library** for Foliore.
+4. Eject the Kindle and look in **Library** for Foliore. After USB, the Kindle
+   indexes its files again, and Foliore can take a few minutes to show up: this
+   is normal, wait for it.
 5. Tap it. With Wi-Fi on, type your Foliore's address and the code from
    Settings › Devices › Connect a device on the web (or your user name and
    password, once).
@@ -59,7 +61,9 @@ tap on it asks GitHub at once. The books, the sign-in and the settings stay;
 only GitHub is asked, with nothing of your account.
 
 By hand: copy the new version's `foliore/` folder over the old one. The books,
-the sign-in and the settings stay. Leave `documents/Foliore.sh` alone unless the
+the sign-in and the settings stay. After you eject the Kindle, it indexes its
+files again, and Foliore can take a few minutes to come back to the library;
+an update from the app itself does not have this wait. Leave `documents/Foliore.sh` alone unless the
 new one differs: writing it again, even unchanged, makes the Kindle index it
 again as an ordinary file, and the library loses Foliore's cover or the item
 itself until the jailbreak's scriptlet support is refreshed (in Jobman, update
@@ -82,7 +86,8 @@ and the `foliore` folder. That is all Foliore puts on the Kindle.
 
 - **Foliore does not show in the library.** Eject USB, select Library, clear
   filters, and check that the file is `documents/Foliore.sh` directly under
-  the existing folder. Allow indexing to finish. This ZIP supplies a scriptlet.
+  the existing folder. Allow indexing to finish: after USB it can take a few
+  minutes. This ZIP supplies a scriptlet.
   Opening Jobman with its KPM command is supported and does not register a
   Foliore command. Véra installs its hotfix automatically.
 - **A tap shows nothing, or the Kindle's home comes back at once.** Look at
