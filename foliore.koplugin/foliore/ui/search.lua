@@ -99,9 +99,14 @@ function Overlay:done()
     end
     self.closed = true
     UIManager:unschedule(self.apply_later)
+    local kb = self.input.keyboard
+    local kb_region = kb and kb:isVisible() and kb.dimen
     self.onChange(self.input:getText())
     self.input:onCloseKeyboard()
-    UIManager:close(self, Refresh.WINDOW, self.pill)
+    UIManager:close(self, "ui", self.pill)
+    if kb_region then
+        UIManager:setDirty("all", Refresh.WINDOW, kb_region)
+    end
 end
 
 local Search = {}

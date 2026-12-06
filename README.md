@@ -133,9 +133,9 @@ The zip also carries other people's work, each under its own license:
 - **[Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant)**, by the
   Cormorant Project Authors, under the SIL Open Font License 1.1
   ([fonts/OFL.txt](foliore.koplugin/fonts/OFL.txt)).
-- **[Noto Sans](https://github.com/notofonts/latin-greek-cyrillic)** Medium and
-  SemiBold, for the heavier text weights, by the Noto Project Authors, under the
-  SIL Open Font License 1.1 ([fonts/NotoSans-OFL.txt](foliore.koplugin/fonts/NotoSans-OFL.txt)).
+- **[Noto Sans and Noto Serif](https://github.com/notofonts/latin-greek-cyrillic)** Medium
+  and SemiBold, for the heavier text weights, by the Noto Project Authors, under the
+  SIL Open Font License 1.1 ([fonts/Noto-OFL.txt](foliore.koplugin/fonts/Noto-OFL.txt)).
 - **[Material Icons](https://github.com/google/material-design-icons)**, by Google,
   under the Apache License 2.0 ([icons/NOTICE](foliore.koplugin/icons/NOTICE),
   [icons/LICENSE-2.0.txt](foliore.koplugin/icons/LICENSE-2.0.txt)).
@@ -278,7 +278,7 @@ Se você não se sente à vontade com isso, não instale.
 O Foliore para Kindle é software livre sob a GNU General Public License, versão 3
 ([LICENSE](LICENSE)), como o resto do Foliore. O ZIP também leva o trabalho de outras
 pessoas, cada um com a própria licença: o [KOReader](https://github.com/koreader/koreader)
-(AGPL-3.0), a Cormorant Garamond e a Noto Sans (SIL Open Font License 1.1) e os Material
+(AGPL-3.0), a Cormorant Garamond, a Noto Sans e a Noto Serif (SIL Open Font License 1.1) e os Material
 Icons (Apache 2.0). Os dicionários não vêm no ZIP: cada Kindle recebe os do próprio servidor
 do Foliore, e eles são do [Wikcionário](https://www.wiktionary.org/), pelos seus
 colaboradores (CC BY-SA 4.0), montados pelo

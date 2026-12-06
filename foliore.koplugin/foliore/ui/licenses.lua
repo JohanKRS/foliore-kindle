@@ -1,6 +1,6 @@
 --[[--
 Licenses and acknowledgements (Settings › About): the app's license and those
-of the work it carries (KOReader, Cormorant Garamond, Noto Sans, Material Icons, the
+of the work it carries (KOReader, Cormorant Garamond, Noto Sans and Serif, Material Icons, the
 dictionaries from Wiktionary), then thanks, as the README has them. A page
 that scrolls.
 ]]
@@ -23,7 +23,7 @@ local function entries()
         { name = I18n.t("licenses.app"), license = "GPL-3.0" },
         { name = "KOReader v2026.07.2", license = "AGPL-3.0 · koreader.rocks" },
         { name = "Cormorant Garamond", license = "OFL-1.1 · Cormorant Project Authors" },
-        { name = "Noto Sans", license = "OFL-1.1 · Noto Project Authors" },
+        { name = "Noto Sans · Noto Serif", license = "OFL-1.1 · Noto Project Authors" },
         { name = "Material Icons", license = "Apache-2.0 · Google" },
         { name = I18n.t("about.wiktionaryName"), license = "CC BY-SA 4.0", text = I18n.t("about.wiktionary") },
     }

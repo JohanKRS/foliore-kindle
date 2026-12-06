@@ -150,7 +150,7 @@ local function pluginFont(file)
     return string.rep("../", depth) .. Paths.plugin():gsub("^/", "") .. "/fonts/" .. file
 end
 
--- Type: Cormorant Garamond for titles and the About text (as on the web), Noto Sans for the rest.
+-- Type: Cormorant Garamond for titles, Noto Serif for the About text (long paragraphs), Noto Sans for the rest.
 Theme.SERIF = pluginFont("CormorantGaramond-Medium.ttf")
 Theme.SERIF_REGULAR = pluginFont("CormorantGaramond-Regular.ttf")
 Theme.SERIF_BOLD = pluginFont("CormorantGaramond-SemiBold.ttf")
@@ -160,6 +160,9 @@ Theme.SANS = "NotoSans-Regular.ttf"
 Theme.SANS_MEDIUM = pluginFont("NotoSans-Medium.ttf")
 Theme.SANS_SEMIBOLD = pluginFont("NotoSans-SemiBold.ttf")
 Theme.SANS_BOLD = "NotoSans-Bold.ttf"
+Theme.TEXT = "NotoSerif-Regular.ttf"
+Theme.TEXT_MEDIUM = pluginFont("NotoSerif-Medium.ttf")
+Theme.TEXT_SEMIBOLD = pluginFont("NotoSerif-SemiBold.ttf")
 
 local FONT_FILES = {
     [Theme.SERIF] = "CormorantGaramond-Medium.ttf",
@@ -177,9 +180,11 @@ Theme.TEXT_SIZES = { { "normal", 1 }, { "large", 1.15 }, { "larger", 1.3 }, { "l
 Theme.TEXT_WEIGHTS = { "normal", "medium", "strong" }
 local TEXT_SCALE = { normal = 1, large = 1.15, larger = 1.3, largest = 1.5 }
 local WEIGHTED = {
-    normal = { title = Theme.SERIF_BOLD, serif = Theme.SERIF, body = Theme.SANS, bold = Theme.SANS_BOLD },
-    medium = { title = Theme.SERIF_BOLDER, serif = Theme.SERIF_BOLD, body = Theme.SANS_MEDIUM, bold = Theme.SANS_BOLD },
-    strong = { title = Theme.SERIF_BOLDER, serif = Theme.SERIF_BOLDER, body = Theme.SANS_SEMIBOLD, bold = Theme.SANS_BOLD },
+    normal = { title = Theme.SERIF_BOLD, serif = Theme.SERIF, text = Theme.TEXT, body = Theme.SANS, bold = Theme.SANS_BOLD },
+    medium = { title = Theme.SERIF_BOLDER, serif = Theme.SERIF_BOLD, text = Theme.TEXT_MEDIUM, body = Theme.SANS_MEDIUM,
+        bold = Theme.SANS_BOLD },
+    strong = { title = Theme.SERIF_BOLDER, serif = Theme.SERIF_BOLDER, text = Theme.TEXT_SEMIBOLD, body = Theme.SANS_SEMIBOLD,
+        bold = Theme.SANS_BOLD },
 }
 
 function Theme.textScale()
@@ -191,7 +196,8 @@ function Theme.textWeight()
     return WEIGHTED[chosen] and chosen or "normal"
 end
 
---- A face of the text one reads: kind "title" (the serif of titles), "serif" (the About's), "body" or "bold", px before the size chosen.
+--- A face of the text one reads: kind "title" (the serif of titles), "serif" (Cormorant), "text" (the About's long
+--- paragraphs, Noto Serif), "body" or "bold", px before the size chosen.
 function Theme.reading(kind, px, lining)
     return Theme.face(WEIGHTED[Theme.textWeight()][kind], px * Theme.textScale(), lining)
 end
