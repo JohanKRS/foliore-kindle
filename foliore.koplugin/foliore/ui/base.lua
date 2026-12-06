@@ -161,14 +161,21 @@ function Base:scrollBy(dy)
         -- UIManager already promotes every FULL_REFRESH_COUNT "partial" refresh to a flash;
         -- only flash manually here when Refresh.SCROLL is not auto-promoted, avoiding back-to-back flashes.
         local mode = Refresh.SCROLL
-        local auto_flash = mode == "partial" and (UIManager.FULL_REFRESH_COUNT or 0) > 0
+        local rate = UIManager.FULL_REFRESH_COUNT or 0
+        local auto_flash = mode == "partial" and rate > 0 and rate <= Refresh.FLASH_EVERY
         if not auto_flash and self.scrolls % Refresh.FLASH_EVERY == 0 then
             mode = Refresh.FLASH
+            UIManager.refresh_count = 0
         end
-        self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
+        self:refreshScroll(mode, s)
         return true
     end
     return false
+end
+
+--- Refreshes the scrolled viewport (screens with a separate scrollbar strip may split it out).
+function Base:refreshScroll(mode, s)
+    self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
 end
 
 function Base:onScrolled() end
