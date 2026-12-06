@@ -2,6 +2,12 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **The shortcut in the Kindle's library is lighter.** Its cover, kept inside documents/Foliore.sh, now has 64 colours instead of millions and looks the same, at a third of the weight (116 KB instead of 340 KB). After the Kindle has been on a computer's USB, it lists its documents again and writes each one's cover; with the cover this size, Foliore comes back to the library sooner. Only a new install brings it: an update never rewrites the shortcut.
+
 ## [0.3.5] - 2026-12-06
 
 ### Added
