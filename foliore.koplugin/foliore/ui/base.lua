@@ -167,6 +167,7 @@ function Base:scrollBy(dy)
             mode = Refresh.FLASH
             UIManager.refresh_count = 0
         end
+        self.scroll_mode = mode
         self:refresh(mode, Geom:new{ x = 0, y = s.top, w = self.dimen.w, h = s.height })
         return true
     end

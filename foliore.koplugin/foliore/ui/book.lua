@@ -52,7 +52,7 @@ local function faces()
         title = Theme.reading("title", 33),
         author = Theme.reading("body", 16),
         series = Theme.reading("body", 15),
-        about = Theme.reading("serif", 18.5),
+        about = Theme.reading("text", 16.5),
         mark = Theme.face(Theme.SANS_BOLD, 13.5),
         k = Theme.textScale(),
     }

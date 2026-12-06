@@ -167,7 +167,17 @@ function SettingsScreen:paint(bb)
         local cw = math.floor(width / #choices)
         for i, choice in ipairs(choices) do
             local cx = x + (i - 1) * cw
-            Theme.choice(bb, cx, y + S(4), cw, S(42), "Aa", current == choice.key, choice.face, choice.face)
+            if current == choice.key then
+                -- The faces differ only in size or weight, so the chosen one gets a firm mark under it,
+                -- in colour or not.
+                local tw = math.min(Theme.textWidth("Aa", choice.face), cw - S(8))
+                local tx = cx + math.floor((cw - tw) / 2)
+                local base = y + S(4) + math.floor(S(42) / 2) + S(5)
+                Theme.text(bb, tx, base, "Aa", choice.face, p.brass_ink, cw - S(8))
+                Theme.rect(bb, tx - S(5), base + S(9), tw + S(10), math.max(2, S(3)), p.brass)
+            else
+                Theme.choice(bb, cx, y + S(4), cw, S(42), "Aa", false, choice.face, choice.face)
+            end
             self:tap(cx, y, cw, S(50), function()
                 choose(choice.key)
             end)

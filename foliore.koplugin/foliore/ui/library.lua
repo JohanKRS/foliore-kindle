@@ -15,10 +15,12 @@ view, so a library of thousands of books scrolls as one of ten.
 local Base = require("foliore/ui/base")
 local Chrome = require("foliore/ui/chrome")
 local Covers = require("foliore/ui/covers")
+local Eink = require("foliore/ui/eink")
 local Geom = require("ui/geometry")
 local I18n = require("foliore/i18n")
 local Notification = require("ui/widget/notification")
 local Organize = require("foliore/ui/organize")
+local Refresh = require("foliore/ui/refresh")
 local Store = require("foliore/store")
 local Sync = require("foliore/sync")
 local Theme = require("foliore/theme")
@@ -199,6 +201,80 @@ function Library:fingerStep(dy)
         return 0
     end
     return self:pageStep(dy > 0 and 1 or -1)
+end
+
+--- Where the covers on the screen are: per card, the place of its row's covers, within what scrolls.
+function Library:coverPlaces()
+    local s, places = self.scroll, {}
+    if not s or not self.cards then
+        return places
+    end
+    -- Wide enough for a stack's books behind, which lean out at the sides.
+    local top, bottom, pad = s.top, s.top + s.height, S(8)
+    for _, card in ipairs(self.cards) do
+        local y = top + card.y - self.offset
+        local y0, y1 = math.max(top, y), math.min(bottom, y + card.slot)
+        if y1 > y0 then
+            places[#places + 1] = { x = card.x - pad, y = y0, w = card.w + 2 * pad, h = y1 - y0 }
+        end
+    end
+    return places
+end
+
+--- Rectangles that overlap or touch become the one around them, so no place is refreshed twice.
+function Library.merged(rects)
+    local out = {}
+    for _, r in ipairs(rects) do
+        local x0, y0, x1, y1 = r.x, r.y, r.x + r.w, r.y + r.h
+        local i = 1
+        while i <= #out do
+            local o = out[i]
+            if x0 <= o.x + o.w and o.x <= x1 and y0 <= o.y + o.h and o.y <= y1 then
+                x0, y0 = math.min(x0, o.x), math.min(y0, o.y)
+                x1, y1 = math.max(x1, o.x + o.w), math.max(y1, o.y + o.h)
+                table.remove(out, i)
+                i = 1
+            else
+                i = i + 1
+            end
+        end
+        out[#out + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
+    end
+    return out
+end
+
+--[[--
+After the grid's light refresh, a stronger one (on the colour screen) where the
+covers were before and where they are now, as the Kindle's own library does:
+what a cover leaves behind is where it was, whatever shows there now.
+]]
+function Library:refreshCovers(before)
+    local places = {}
+    for _, r in ipairs(before or {}) do
+        places[#places + 1] = r
+    end
+    for _, r in ipairs(self:coverPlaces()) do
+        places[#places + 1] = r
+    end
+    places = Library.merged(places)
+    -- Two ticks on, once the grid is painted and its refresh sent.
+    UIManager:tickAfterNext(function()
+        if not self.closed then
+            Eink.covers(places)
+        end
+    end)
+end
+
+function Library:scrollBy(dy)
+    local before = self:coverPlaces()
+    if not Base.scrollBy(self, dy) then
+        return false
+    end
+    -- A scroll that flashes already clears everything.
+    if self.scroll_mode == Refresh.SCROLL then
+        self:refreshCovers(before)
+    end
+    return true
 end
 
 -- The scrollbar: a thin bar at the screen's edge, in the margin, so it pushes
@@ -495,7 +571,7 @@ local SIZES = {
 }
 local MARGIN = Chrome.MARGIN
 -- How far a stack's books behind rise at their far corner, tilted as on the web.
-local RISE = 6
+local RISE = 5
 
 --- The faces of a card's lines, at the size and weight of Settings › Text.
 local function faces(size)
@@ -652,17 +728,17 @@ function Library:layout()
 end
 
 --[[--
-A book behind a stack's first, tilted as on the web (around its foot's left
-corner, rising to the right; or the other way): grouped into horizontal spans
-of equal rise and clipped above the front cover's top edge. bottom: where its foot is.
+A book behind a stack's first, turned as on the web around one of its foot's
+corners: rising to the right (to_right) its top leans out to the left, past the
+front cover's side, or the other way round. Drawn as small shears, in bands of
+columns of equal rise and rows of equal lean, leaving out what the front cover,
+painted over it (from front_y down), hides. bottom: where its foot is.
 ]]
 function Library:paintBehind(bb, book, x, bottom, w, rise, to_right, front_y)
     local p = Theme.palette()
     local h = math.floor(w * Covers.ratio(book.id, false) + 0.5)
-    local top_max = bottom - h - rise
-    if front_y and top_max >= front_y then
-        return
-    end
+    -- As a turn: the far corner rises by rise, so the top leans out by rise × h / w.
+    local lean = math.floor(rise * h / math.max(1, w) + 0.5)
     local image = Covers.get(book.id, w, h, false)
     local own
     if not image then
@@ -670,34 +746,49 @@ function Library:paintBehind(bb, book, x, bottom, w, rise, to_right, front_y)
         Covers.placeholder(own, book, 0, 0, w, h)
         image = own
     end
-    local line = math.max(1, S(1))
-    local denom = math.max(1, w - 1)
-    local col = 0
-    while col < w do
-        local t = to_right and col or (w - 1 - col)
-        local dy = math.floor(rise * t / denom + 0.5)
-        local start = col
-        col = col + 1
-        while col < w do
-            local t2 = to_right and col or (w - 1 - col)
-            if math.floor(rise * t2 / denom + 0.5) ~= dy then
-                break
+    local function bands(n, value)
+        local out, i = {}, 0
+        while i < n do
+            local v, start = value(i), i
+            i = i + 1
+            while i < n and value(i) == v do
+                i = i + 1
             end
-            col = col + 1
+            out[#out + 1] = { start, i, v }
         end
-        local y = bottom - h - dy
-        local vis_h = front_y and math.min(h, front_y - y) or h
-        if vis_h > 0 then
-            local sw = col - start
-            bb:blitFrom(image, x + start, y, start, 0, sw, vis_h)
-            -- A thin edge keeps a dark cover behind from melting into a dark page.
-            Theme.rect(bb, x + start, y, sw, math.min(line, vis_h), p.line)
-        end
+        return out
     end
-    -- And its far side, the one that rises.
-    local side_h = front_y and math.min(h, front_y - top_max) or h
-    if side_h > 0 then
-        Theme.rect(bb, to_right and x + w - line or x, top_max, line, side_h, p.line)
+    local cols = bands(w, function(c)
+        local t = to_right and c or (w - 1 - c)
+        return math.floor(rise * t / math.max(1, w - 1) + 0.5)
+    end)
+    local rows = bands(h, function(r)
+        return math.floor(lean * (h - 1 - r) / math.max(1, h - 1) + 0.5)
+    end)
+    local out_dir = to_right and -1 or 1
+    local front_right = x + w
+    local line = math.max(1, S(1))
+    for _, row in ipairs(rows) do
+        local r0, r1, dx = row[1], row[2], row[3] * out_dir
+        for _, col in ipairs(cols) do
+            local c0, c1, dy = col[1], col[2], col[3]
+            local cx, cy, cw, ch = x + c0 + dx, bottom - h - dy + r0, c1 - c0, r1 - r0
+            if not (front_y and cy >= front_y and cx >= x and cx + cw <= front_right) then
+                bb:blitFrom(image, cx, cy, c0, r0, cw, ch)
+                -- A thin edge keeps a dark cover behind from melting into a dark page: its top...
+                if r0 == 0 then
+                    Theme.rect(bb, cx, cy, cw, math.min(line, ch), p.line)
+                end
+            end
+        end
+        -- ...and its sides, the one leaning out and the one that rises.
+        local near_dy = cols[to_right and 1 or #cols][3]
+        local far_dy = cols[to_right and #cols or 1][3]
+        local ly, fy = bottom - h - near_dy + r0, bottom - h - far_dy + r0
+        local lx = to_right and x + dx or x + w - line + dx
+        local fx = to_right and x + w - line + dx or x + dx
+        Theme.rect(bb, lx, ly, line, r1 - r0, p.line)
+        Theme.rect(bb, fx, fy, line, r1 - r0, p.line)
     end
     if own then
         own:free()
@@ -903,19 +994,23 @@ end
 
 function Library:toTop()
     if self.offset ~= 0 or self.query ~= "" then
+        local before = self:coverPlaces()
         self.offset = 0
         self.query = ""
         self:layout()
         self:refresh("ui")
+        self:refreshCovers(before)
     end
 end
 
 --- Organize's choices changed: the grid shows them, from its top.
 function Library:organize(options)
+    local before = self:coverPlaces()
     self.options = options
     self.offset = 0
     self:layout()
     self:refresh("ui")
+    self:refreshCovers(before)
 end
 
 --- The filters off (the line over the grid's Show all), as the web's.
@@ -938,10 +1033,14 @@ function Library:setQuery(query, region)
     if query == self.query then
         return
     end
+    local before = not region and self:coverPlaces()
     self.query = query
     self.offset = 0
     self:layout()
     self:refresh("ui", region)
+    if before then
+        self:refreshCovers(before)
+    end
 end
 
 function Library:search()

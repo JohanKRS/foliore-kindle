@@ -106,10 +106,30 @@ do
     screen:mech_refresh(false, screen.waveform_a2, 10, 10, 100, 50, false)
     assert(#ioctls == 2 and ioctls[2].marker == screen.marker)
 
+    -- Covers: every place refreshed with the page turn's waveform, dithered (so GLRC16), none waiting
+    -- for the one before; then one wait for the driver to read the last.
+    local waits = 0
+    screen.mech_wait_update_complete = function() waits = waits + 1 end
+    local wait_fn = screen.mech_wait_update_complete
+    screen.refreshPartial = function(fb, x, y, w, h, d)
+        assert(fb.mech_wait_update_complete == nil, "no wait between the covers")
+        return fb:mech_refresh(false, fb.waveform_partial, x, y, w, h, d)
+    end
+    local n, before_ioctls = #calls, #ioctls
+    assert(Eink.covers({ { x = 50, y = 160, w = 364, h = 540 }, { x = 450, y = 160, w = 364, h = 540 } }) == true)
+    assert(#calls == n + 2 and calls[n + 1].wfm == 4 and calls[n + 1].dither == true and calls[n + 2].x == 450)
+    assert(calls[n + 1].hw_dither == false, "no Y4 dithering on the covers")
+    assert(screen.mech_wait_update_complete == wait_fn and waits == 0)
+    assert(#ioctls == before_ioctls + 1 and ioctls[#ioctls].marker == screen.marker)
+    assert(Eink.covers({}) == false)
+
     -- If KOReader already provides mech_wait_update_mdp, skip our fallback ioctl.
-    screen.mech_wait_update_mdp = function() return 0 end
+    local mdp = {}
+    screen.mech_wait_update_mdp = function(_, marker) mdp[#mdp + 1] = marker return 0 end
     screen:mech_refresh(false, screen.waveform_fast, 10, 10, 100, 50, false)
-    assert(#ioctls == 2)
+    assert(#ioctls == 3)
+    Eink.covers({ { x = 50, y = 160, w = 364, h = 540 } })
+    assert(#ioctls == 3 and mdp[#mdp] == screen.marker)
 end
 
 -- 2. Already-patched KOReader (v2026.10+) -> no-op.
@@ -141,6 +161,7 @@ do
     local Eink = loadEink(dev)
     assert(Eink.setup() == false)
     assert(screen.waveform_ui == 257 and screen.waveform_color == nil and screen.mech_refresh == orig)
+    assert(Eink.covers({ { x = 0, y = 0, w = 10, h = 10 } }) == false)
 end
 
 print("Colorsoft e-ink pipeline passed.")

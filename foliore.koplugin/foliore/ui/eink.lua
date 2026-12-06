@@ -34,6 +34,24 @@ local MXCFB_WAIT_FOR_MDP_COMPLETION = 0x4004464D
 local KINDLE_CFA_UI_MIN_AREA = 0.25
 
 local installed = false
+-- The colour screen's own waveforms are in use (set up here, or by a newer KOReader).
+local active = false
+local marker_buf
+
+--- Waits until the driver has read the screen's memory for the update with marker
+--- (on the colour screen it reads it a while after the update is sent).
+local function waitRead(fb, marker)
+    if not marker or marker == 0 then
+        return
+    end
+    if fb.mech_wait_update_mdp then
+        fb:mech_wait_update_mdp(marker)
+    elseif fb.fd then
+        marker_buf = marker_buf or ffi.new("uint32_t[1]")
+        marker_buf[0] = marker
+        ;(Eink.ioctl or ffi.C.ioctl)(fb.fd, MXCFB_WAIT_FOR_MDP_COMPLETION, marker_buf)
+    end
+end
 
 function Eink.setup()
     if installed then
@@ -48,12 +66,11 @@ function Eink.setup()
     end
     -- Already handled by KOReader itself (v2026.10+).
     if Screen.waveform_color and Device.hasKaleidoWfm and Device:hasKaleidoWfm() then
-        installed = true
+        installed, active = true, true
         return false
     end
 
     pcall(require, "ffi/posix_h")
-    local C = ffi.C
 
     -- Screen first: mxc_update only reads these once hasKaleidoWfm() is true.
     Screen.waveform_color = MTK_WAVEFORM_MODE_GCC16
@@ -66,7 +83,6 @@ function Eink.setup()
 
     local orig_mech_refresh = Screen.mech_refresh
     local no = function() return false end
-    local marker_buf = ffi.new("uint32_t[1]")
 
     Screen.mech_refresh = function(fb, is_flashing, waveform_mode, x, y, w, h, dither)
         local color_on = fb.isColorEnabled and fb:isColorEnabled()
@@ -101,18 +117,48 @@ function Eink.setup()
         end
 
         if not fb.mech_wait_update_mdp and fb.fd
-          and (waveform_mode == fb.waveform_fast or waveform_mode == fb.waveform_a2) then
-            local marker = fb.marker
-            if marker and marker ~= 0 and marker ~= prev_marker then
-                marker_buf[0] = marker
-                ;(Eink.ioctl or C.ioctl)(fb.fd, MXCFB_WAIT_FOR_MDP_COMPLETION, marker_buf)
-            end
+          and (waveform_mode == fb.waveform_fast or waveform_mode == fb.waveform_a2)
+          and fb.marker ~= prev_marker then
+            waitRead(fb, fb.marker)
         end
         return ret
     end
 
-    installed = true
+    installed, active = true, true
     logger.info("Foliore: enabled Kindle Colorsoft Kaleido waveforms (GL16/GLRC16/GCC16)")
+    return true
+end
+
+--[[--
+Refreshes the places of covers (screen rectangles that do not overlap) with the
+colour page turn's waveform (GLRC16), a stronger refresh than the "ui" one the
+rest of the screen gets, as the Kindle's own library does. Each place is its own
+update, all sent together without waiting for the one before (KOReader would
+wait for each to end, one after the other); then only the driver's reading of
+the screen for the last one is waited for, so nothing paints over the covers
+before it. Does nothing (false) without the colour screen's waveforms.
+]]
+function Eink.covers(rects)
+    local Screen = Device.screen
+    if not active or not Screen or #rects == 0 then
+        return false
+    end
+    local before = Screen.marker
+    local wait = Screen.mech_wait_update_complete
+    Screen.mech_wait_update_complete = nil
+    local ok, err = pcall(function()
+        for _, r in ipairs(rects) do
+            Screen:refreshPartial(r.x, r.y, r.w, r.h, true)
+        end
+    end)
+    Screen.mech_wait_update_complete = wait
+    if not ok then
+        logger.warn("Foliore: cover refresh failed", err)
+        return false
+    end
+    if Screen.marker ~= before then
+        waitRead(Screen, Screen.marker)
+    end
     return true
 end
 

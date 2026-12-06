@@ -161,14 +161,14 @@ function Chrome.bottomBar(screen, bb, opts)
     -- Icon and word centred in the bar, every word on one line; the book in the middle rises with them.
     local label_y = top + S(52)
     local face = Theme.face(Theme.SANS, 13.5)
-    local bold = Theme.face(Theme.SANS_BOLD, 13.5)
 
     -- Library
     local active = opts.active == "library"
     local icon = S(27)
     local cx = math.floor(third / 2)
     Theme.paintIcon(bb, "library", cx - math.floor(icon / 2), top + S(13), icon, active and p.hex.brass or p.hex.ink)
-    local lf = active and bold or face
+    -- The active one is marked by its colour alone, in the same weight as the others.
+    local lf = face
     local label = I18n.t("nav.library")
     Theme.text(bb, cx - math.floor(Theme.textWidth(label, lf) / 2), label_y, label, lf, active and p.brass_ink or p.ink)
     screen:tap(0, top, third, h - top, opts.onLibrary)
@@ -198,7 +198,6 @@ function Chrome.bottomBar(screen, bb, opts)
             Chrome.progress(bb, cx0, cy + ch - S(3), cw, S(3), fraction)
         end
         active = opts.active == "book"
-        lf = active and bold or face
         label = opts.label or I18n.t("nav.continue")
         Theme.text(bb, cx - math.floor(Theme.textWidth(label, lf) / 2), label_y, label, lf, active and p.brass_ink or p.ink)
         screen:tap(third, top - S(20 + Chrome.LIFT), w - 2 * third, h - top + S(20 + Chrome.LIFT), opts.onBook)
@@ -211,7 +210,6 @@ function Chrome.bottomBar(screen, bb, opts)
     local account = Store.get("account")
     label = account and account.username or ""
     active = opts.active == "account"
-    lf = active and bold or face
     Theme.text(bb, cx - math.floor(math.min(Theme.textWidth(label, lf), third - S(20)) / 2), label_y, label, lf,
         active and p.brass_ink or p.ink, third - S(20))
     screen:tap(w - third, top, third, h - top, opts.onAccount)
