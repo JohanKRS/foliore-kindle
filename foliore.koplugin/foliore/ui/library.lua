@@ -38,6 +38,8 @@ local Library = Base:extend{
 local FINISHED = 0.995
 -- The line under the header while a sync runs and nothing has come yet (a share of the width).
 Library.SYNCING = 0.06
+-- How long the line stays whole once a sync went through, before it goes.
+Library.SYNCED_FOR = 2
 
 --- The book being read: opened and not at its end, the last one read first (as the web's Continue reading).
 function Library.current()
@@ -1028,7 +1030,7 @@ function Library:paint(bb)
         })
     end
     if self.sync_progress then
-        Theme.rect(bb, 0, S(Chrome.HEADER) - S(1), math.floor(w * self.sync_progress), S(2), p.brass)
+        Theme.ruleProgress(bb, S(Chrome.HEADER), self.sync_progress, p.brass)
     end
     if not self.prefetched then
         self.prefetched = true
@@ -1199,18 +1201,25 @@ function Library.missedNames(missed)
     return I18n.t("sync.more", { title = names[1], count = #names - 1 })
 end
 
+--- The header and the line under it, where a sync's progress shows.
+function Library:headerRegion()
+    return Geom:new{ x = 0, y = 0, w = self.dimen.w, h = S(Chrome.HEADER + 38) }
+end
+
 function Library:onSync(event)
     local phase = event.phase
     local had_status = self.status ~= nil
     local prev_status = self.status
     local had_progress = self.sync_progress ~= nil
+    local prev_progress = self.sync_progress
     local prev_retry = self.retry
     self.retry = nil
     if phase == "list" or phase == "connecting" then
         if phase == "list" and #Store.books() == 0 then
             self.status = I18n.t("sync.first")
             self.first = true
-        elseif not self.first and not self.sync_progress then
+        elseif not self.first and (not self.sync_progress or self.sync_progress == 1)
+            and not require("device").screen_saver_mode then
             -- A sync under way: a short line under the header, until it ends or brings something.
             self.sync_progress = Library.SYNCING
         end
@@ -1244,6 +1253,16 @@ function Library:onSync(event)
             end)
         else
             self.status = nil
+            -- It went through: the line runs to the end for a moment, then goes.
+            if had_progress and not require("device").screen_saver_mode then
+                self.sync_progress = 1
+                UIManager:scheduleIn(Library.SYNCED_FOR, function()
+                    if self.sync_progress == 1 and not self.closed then
+                        self.sync_progress = nil
+                        self:soon(false, self:headerRegion())
+                    end
+                end)
+            end
         end
     elseif phase == "offline" or phase == "error" or phase == "cancelled" then
         local asleep = require("device").screen_saver_mode
@@ -1266,18 +1285,21 @@ function Library:onSync(event)
     if phase == "list" or phase == "connecting" then
         if self.status ~= prev_status then
             self:soon(true)
-        elseif not had_progress and self.sync_progress then
-            self:soon(false, Geom:new{ x = 0, y = 0, w = self.dimen.w, h = S(Chrome.HEADER + 38) })
+        elseif self.sync_progress ~= prev_progress then
+            self:soon(false, self:headerRegion())
         end
     elseif phase == "books" or phase == "dictionaries" then
         if status_changed then
             self:soon(true)
         elseif self.status ~= prev_status or self.sync_progress ~= nil then
-            self:soon(false, Geom:new{ x = 0, y = 0, w = self.dimen.w, h = S(Chrome.HEADER + 38) })
+            self:soon(false, self:headerRegion())
         end
     elseif phase == "done" then
-        if event.changed or status_changed or self.status ~= prev_status or had_progress or self.retry ~= prev_retry then
+        if event.changed or status_changed or self.status ~= prev_status or self.retry ~= prev_retry then
             self:soon(event.changed or status_changed)
+        elseif had_progress then
+            -- Only the line changed.
+            self:soon(false, self:headerRegion())
         end
     elseif phase == "offline" or phase == "error" or phase == "cancelled" then
         if had_status or had_progress then
