@@ -6,24 +6,98 @@
 @@ -78 +78 @@
 -TOGGLED_SERVICES="stored webreader kfxreader kfxview todo tmd rcm archive scanner otav3 otaupd"
 +TOGGLED_SERVICES="stored webreader kfxreader kfxview todo tmd rcm archive scanner"
-@@ -206,2 +206 @@
+@@ -134 +133,0 @@
+-        eips_print_bottom_centered "Updating KOReader" 3
+@@ -163,2 +161,0 @@
+-            eips_print_bottom_centered "Update successful :)" 2
+-            eips_print_bottom_centered "KOReader will start momentarily . . ." 1
+@@ -169 +165,0 @@
+-            eips_print_bottom_centered "If it doesn't, you'll want to force a hard reboot" 0
+@@ -182,0 +179,54 @@
++# Foliore's own updates (foliore/updater.lua). The app's next version waits,
++# unpacked and checked, in ota/foliore-next, and takes the place of the one in
++# use before KOReader starts; that one is kept in ota/foliore-previous. Until
++# the new version tells it started (it removes ota/foliore-trial), KOReader
++# ending, or starting a second time, brings the previous one back, and the
++# version undone goes in ota/foliore-restored for the app to tell. A release
++# built on another KOReader comes whole, as KOReader's own update. Either is
++# used only on the version it was downloaded on (the second line of ready and
++# of foliore-package.version): a version put in by hand since then stays.
++FOLIORE_OTA="${KOREADER_DIR}/ota"
++foliore_version() {
++    sed -n 's/^return "\(.*\)"$/\1/p' plugins/foliore.koplugin/foliore/version.lua 2>/dev/null
++}
++foliore_package_check() {
++    if [ -f "${FOLIORE_OTA}/koreader.updated.tar" ] && [ -f "${FOLIORE_OTA}/foliore-package.version" ] \
++        && [ "$(sed -n 2p "${FOLIORE_OTA}/foliore-package.version")" != "$(foliore_version)" ]; then
++        rm -f "${FOLIORE_OTA}/koreader.updated.tar" "${FOLIORE_OTA}/foliore-package.version"
++    fi
++}
++foliore_update_check() {
++    if [ -f "${FOLIORE_OTA}/foliore-next/ready" ] && [ "$(sed -n 2p "${FOLIORE_OTA}/foliore-next/ready")" != "$(foliore_version)" ]; then
++        rm -rf "${FOLIORE_OTA}/foliore-next"
++    fi
++    if [ -f "${FOLIORE_OTA}/foliore-next/ready" ] && [ -f "${FOLIORE_OTA}/foliore-next/plugins/foliore.koplugin/main.lua" ]; then
++        logmsg "Updating Foliore . . ."
++        rm -rf "${FOLIORE_OTA}/foliore-previous"
++        mkdir -p "${FOLIORE_OTA}/foliore-previous/plugins"
++        if [ -d plugins/foliore.koplugin ]; then mv plugins/foliore.koplugin "${FOLIORE_OTA}/foliore-previous/plugins/"; fi
++        if [ -d patches ]; then mv patches "${FOLIORE_OTA}/foliore-previous/"; fi
++        mv "${FOLIORE_OTA}/foliore-next/plugins/foliore.koplugin" plugins/
++        if [ -d "${FOLIORE_OTA}/foliore-next/patches" ]; then mv "${FOLIORE_OTA}/foliore-next/patches" .; fi
++        : >"${FOLIORE_OTA}/foliore-trial"
++        rm -rf "${FOLIORE_OTA}/foliore-next"
++        sync
++    fi
++    if [ -s "${FOLIORE_OTA}/foliore-trial" ]; then
++        foliore_restore
++    elif [ -f "${FOLIORE_OTA}/foliore-trial" ]; then
++        echo 1 >"${FOLIORE_OTA}/foliore-trial"
++    fi
++}
++foliore_restore() {
++    if [ -f "${FOLIORE_OTA}/foliore-previous/plugins/foliore.koplugin/main.lua" ]; then
++        logmsg "Foliore did not start, restoring the previous version . . ."
++        foliore_version >"${FOLIORE_OTA}/foliore-restored"
++        rm -rf plugins/foliore.koplugin patches
++        mv "${FOLIORE_OTA}/foliore-previous/plugins/foliore.koplugin" plugins/
++        if [ -d "${FOLIORE_OTA}/foliore-previous/patches" ]; then mv "${FOLIORE_OTA}/foliore-previous/patches" .; fi
++        rm -rf "${FOLIORE_OTA}/foliore-previous"
++    fi
++    rm -f "${FOLIORE_OTA}/foliore-trial"
++    sync
++}
++
+@@ -183,0 +234 @@
++foliore_package_check
+@@ -206,2 +257 @@
 -# check if we need to disable the system passcode, because it messes with us in fun and interesting (and, more to the point, intractable) ways...
 -# NOTE: The most egregious one being that it inhibits the outOfScreenSaver event on wakeup until the passcode is validated, which we can't do, since we capture all input...
 +# Foliore returns to the native lock screen on sleep when a PIN is set.
-@@ -209,3 +208 @@
+@@ -209,3 +259 @@
 -    logmsg "Disabling system passcode . . ."
 -    rm -f "/var/local/system/userpasswdenabled"
 -    PASSCODE_DISABLED="yes"
 +    export FOLIORE_KEEP_PASSCODE=yes
-@@ -297 +294,3 @@
+@@ -297 +345,3 @@
 -            stop "${job}"
 +            case "$(status "${job}" 2>/dev/null)" in
 +                *" start/running"*) if stop "${job}"; then STOPPED_SERVICES="${STOPPED_SERVICES} ${job}"; fi ;;
 +            esac
-@@ -372 +371 @@
+@@ -331,0 +382 @@
++    foliore_package_check
+@@ -332,0 +384 @@
++    foliore_update_check
+@@ -335,0 +388,5 @@
++    # A new version of Foliore that ended before it started is undone, and the previous one starts.
++    if [ -f "${FOLIORE_OTA}/foliore-trial" ]; then
++        foliore_restore
++        RETURN_VALUE=85
++    fi
+@@ -372 +429 @@
 -    for job in ${TOGGLED_SERVICES}; do
 +    for job in ${STOPPED_SERVICES}; do
-@@ -422,4 +420,0 @@
+@@ -422,4 +478,0 @@
 -if [ "${PASSCODE_DISABLED}" = "yes" ]; then
 -    logmsg "Restoring system passcode . . ."
 -    touch "/var/local/system/userpasswdenabled"

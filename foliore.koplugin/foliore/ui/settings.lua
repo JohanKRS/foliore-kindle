@@ -2,8 +2,9 @@
 Settings (mockup 11): the account and its server, the library kept on the
 Kindle and its last sync, the sleep screen (the cover, or the cover and how
 much was read), the app's light or dark (the reading has its own, in Tт),
-the version and the licenses and acknowledgements; and "Back to the Kindle", which leaves Foliore for the Kindle's
-home without restarting it.
+the version (and its updates: foliore/updater.lua) and the licenses and
+acknowledgements; and "Back to the Kindle", which leaves Foliore for the
+Kindle's home without restarting it.
 ]]
 local Chrome = require("foliore/ui/chrome")
 local Base = require("foliore/ui/base")
@@ -15,6 +16,7 @@ local Store = require("foliore/store")
 local Theme = require("foliore/theme")
 local UIManager = require("ui/uimanager")
 local Refresh = require("foliore/ui/refresh")
+local Updater = require("foliore/updater")
 local Version = require("foliore/version")
 local lfs = require("libs/libkoreader-lfs")
 
@@ -188,7 +190,32 @@ function SettingsScreen:paint(bb)
     y = y + S(CHIPS)
 
     section(I18n.t("settings.about"))
-    row(I18n.t("settings.version"), Version)
+    -- The version; while an update has news, "Version 0.2.0" with the news on the right
+    -- ("0.3.0 ready · Update"). A tap asks GitHub now (foliore/updater.lua).
+    local news, action, act = Updater.row()
+    if news then
+        local ny = y + S(27)
+        local label = I18n.t("settings.version") .. " " .. Version
+        Theme.text(bb, left, ny, label, face, p.ink)
+        local bold = Theme.face(Theme.SANS_BOLD, 16)
+        local sep = action and "  ·  " or ""
+        local aw = action and Theme.textWidth(action, bold) or 0
+        local sw = Theme.textWidth(sep, face)
+        local room = right - left - Theme.textWidth(label, face) - S(24) - aw - sw
+        local x = right - aw - sw - math.min(Theme.textWidth(news, face), room)
+        x = x + Theme.text(bb, x, ny, news, face, p.ink, room)
+        if action then
+            x = x + Theme.text(bb, x, ny, sep, face, p.muted)
+            Theme.text(bb, x, ny, action, bold, p.brass_ink)
+        end
+        Theme.rect(bb, left, y + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
+        y = y + S(ROW)
+    else
+        row(I18n.t("settings.version"), Version)
+    end
+    if Updater.base() then
+        self:tap(left, y - S(ROW), right - left, S(ROW), act or function() Updater.check(true) end)
+    end
     -- Licenses and acknowledgements ›
     local ly = y
     Theme.text(bb, left, ly + S(27), I18n.t("licenses.title"), face, p.ink, right - left - S(32))

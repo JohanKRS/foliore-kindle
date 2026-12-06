@@ -47,10 +47,22 @@ jobs:
             grep -q "^$line" dist/header.txt || { echo "the scriptlet's header lacks $line"; exit 1; }
           done
           unzip -p "$zip" foliore/koreader/plugins/foliore.koplugin/foliore/version.lua | grep -qx "return \"$version\""
+          # The app alone, for the Kindle's own updates: only the plugin, the patches and the KOReader version.
+          app="dist/foliore-kindle-$version-app.tar.gz"
+          tar -tzf "$app" > dist/app-files.txt
+          if grep -vE '^(plugins/foliore\.koplugin/|patches/|koreader\.version$)' dist/app-files.txt; then
+            echo "the app's file has files it must not"; exit 1
+          fi
+          for file in plugins/foliore.koplugin/main.lua patches/2-foliore.lua koreader.version; do
+            grep -qx "$file" dist/app-files.txt || { echo "the app's file lacks $file"; exit 1; }
+          done
+          tar -xzOf "$app" plugins/foliore.koplugin/foliore/version.lua | grep -qx "return \"$version\""
       - uses: actions/upload-artifact@v4
         with:
           name: foliore-kindle
           path: |
             dist/foliore-kindle-*.zip
             dist/foliore-kindle-*.zip.sha256
+            dist/foliore-kindle-*-app.tar.gz
+            dist/foliore-kindle-*-app.tar.gz.sha256
           retention-days: 14
