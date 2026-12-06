@@ -2,6 +2,12 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.3] - 2026-12-06
+
+### Fixed
+
+- **Waiting for the Wi-Fi in Automatic.** The Kindle says its Wi-Fi is connected as soon as it has an address, a few seconds before the internet can be reached, so a sync or a check for updates that turned the Wi-Fi on said "Offline" at once. Foliore now waits until the network answers, up to 45 seconds, and so does the sync whenever the Wi-Fi connects.
+
 ## [0.2.2] - 2026-12-06
 
 ### Changed

@@ -36,6 +36,8 @@ local Wifi = {
     REST = 3600,
     -- How long the Wi-Fi may stay on for an update being checked or downloaded after the sync.
     UPDATE_LIMIT = 600,
+    -- The name looked up before a check for updates (the releases' server).
+    UPDATE_HOST = "api.github.com",
 }
 
 -- The job running now: { reason, ours (the Wi-Fi was turned on for it), started }.
@@ -254,21 +256,74 @@ function Wifi.run(reason)
     return true
 end
 
---- Waits for the connection, a second at a time, up to CONNECT.
+--- The Foliore server's name, to look up (nil for an address given as numbers).
+local function serverHost()
+    local server = Settings.get("server")
+    local host = type(server) == "string" and server:match("^%a+://([^/:%[%]]+)")
+    if host and not host:match("^[%d%.]+$") then
+        return host
+    end
+end
+
+--[[--
+Whether the network answers: a route out, and host's name found. The Kindle
+says it is connected as soon as the Wi-Fi has an address, before its route
+and its name server are there, and a sync started then fails at once. Runs
+in a child (the lookup may block).
+]]
+function Wifi.reachable(host)
+    local NetworkMgr = network()
+    if NetworkMgr and NetworkMgr.hasDefaultRoute and not NetworkMgr:hasDefaultRoute() then
+        return false
+    end
+    return not host or require("socket").dns.toip(host) ~= nil
+end
+
+--- Asks Wifi.reachable in a child, and calls back with its answer.
+local function probe(host, callback)
+    local Network = require("foliore/network")
+    Network.defer(function()
+        local answer = Network.run(function()
+            return { ok = Wifi.reachable(host) }
+        end, 15)
+        callback(answer.ok == true)
+    end)
+end
+
+--[[--
+Waits for the connection, a second at a time, up to CONNECT; connected, for
+the network to answer (Wifi.reachable), and then syncs.
+]]
 function Wifi.poll()
-    if not job or job.syncing then
+    if not job or job.syncing or job.probing then
         return
     end
-    if Wifi.isConnected() then
-        sync()
+    local current = job
+    local function again()
+        current.waiting = (current.waiting or 0) + 1
+        if current.waiting >= Wifi.CONNECT then
+            finish("no network")
+        else
+            UIManager:scheduleIn(1, Wifi.poll)
+        end
+    end
+    if not Wifi.isConnected() then
+        again()
         return
     end
-    job.waiting = (job.waiting or 0) + 1
-    if job.waiting >= Wifi.CONNECT then
-        finish("no network")
-        return
-    end
-    UIManager:scheduleIn(1, Wifi.poll)
+    current.probing = true
+    probe(current.reason == "update" and Wifi.UPDATE_HOST or serverHost(), function(ok)
+        if job ~= current then
+            return
+        end
+        current.probing = nil
+        if ok then
+            sync()
+        else
+            logger.info("Foliore: connected, the network not answering yet")
+            again()
+        end
+    end)
 end
 
 --[[--
@@ -311,6 +366,7 @@ function Wifi.retry()
     if job then
         if job.syncing then return end
         job.waiting = 0
+        job.probing = nil
         UIManager:unschedule(Wifi.poll)
         Wifi.poll()
         return
@@ -371,7 +427,7 @@ function Wifi.choose(mode, done)
             -- The Wi-Fi the person had on goes off after this sync.
             job = { reason = "chosen", started = now(), ours = true, waiting = 0 }
             UIManager:scheduleIn(Wifi.LIMIT, Wifi.timeout)
-            if Wifi.isConnected() then sync() else UIManager:scheduleIn(1, Wifi.poll) end
+            Wifi.poll()
         else
             Wifi.run("chosen")
         end
@@ -418,19 +474,33 @@ function Wifi.event(name)
         Wifi.plan()
     elseif name == "NetworkConnected" then
         if job then
-            sync()
+            -- Its sync, once the network answers.
+            UIManager:unschedule(Wifi.poll)
+            Wifi.poll()
             return
         end
         -- The Wi-Fi connected (turned on here, or the Kindle reconnected): a sync, on any screen.
         -- With a book open, the reader asks for its place itself (reading.lua) and the rest waits.
         local ui = require("apps/reader/readerui").instance
         if not (ui and ui.document) and Settings.signedIn() then
-            UIManager:scheduleIn(1, function()
+            local tries = Wifi.CONNECT
+            local function attempt()
                 -- Not when the Wi-Fi went off again meanwhile (a sync of its own just over).
-                if Wifi.isConnected() and not job then
-                    require("foliore/sync").start({ quiet = true })
+                if not Wifi.isConnected() or job then
+                    return
                 end
-            end)
+                probe(serverHost(), function(ok)
+                    if not Wifi.isConnected() or job then
+                        return
+                    elseif ok then
+                        require("foliore/sync").start({ quiet = true })
+                    elseif tries > 1 then
+                        tries = tries - 1
+                        UIManager:scheduleIn(1, attempt)
+                    end
+                end)
+            end
+            UIManager:scheduleIn(1, attempt)
         end
     end
 end
