@@ -185,7 +185,7 @@ function App.openBook(book)
         fallback = book,
         offset = offset,
         onBack = function() App.closeBook() end,
-        onRead = function(b) App.read(b) end,
+        onRead = function(b, from_start) App.read(b, from_start) end,
         onAccount = function() App.showAccount() end,
         onAI = function(anchor) App.showAiMenu(anchor, App.book, book) end,
     }
@@ -297,11 +297,19 @@ function App.takeTalk(id)
     return wanted
 end
 
---- Opens a book in the reader; Foliore's screens close, to give it the memory.
-function App.read(book)
+--[[--
+Opens a book in the reader; Foliore's screens close, to give it the memory.
+from_start: at its first page, not where it was left (Read again, for a book
+read to its end).
+]]
+function App.read(book, from_start)
     if not Store.readable(book.id) then
         Notification:notify(I18n.t("book.notHere"), Notification.SOURCE_ALWAYS_SHOW)
         return
+    end
+    if from_start then
+        Store.have(book.id).start = true
+        Store.save()
     end
     local ReaderUI = require("apps/reader/readerui")
     -- Seamless: no "Opening file" box with the file's path; the reader is on the stack before the screens go.

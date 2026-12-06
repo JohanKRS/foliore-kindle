@@ -3,8 +3,9 @@ A book's page: the cover large, with the start of its About still in view;
 the title, the author and the series, the stars (a tap gives or takes them)
 and Read beside the title; then the About, and after it the metadata as the
 web shows them until Edit (each field's icon, name and value, a dash when
-empty). It scrolls; a tap on the cover, or Read in the bottom bar, opens the
-book.
+empty). It scrolls; a tap on the cover, or the book in the bottom bar (Start
+reading, Continue reading or Read again), opens the book; a book read to its
+end, at its first page.
 ]]
 local Base = require("foliore/ui/base")
 local Chrome = require("foliore/ui/chrome")
@@ -13,6 +14,7 @@ local Geom = require("ui/geometry")
 local I18n = require("foliore/i18n")
 local Languages = require("foliore/languages")
 local Library = require("foliore/ui/library")
+local Organize = require("foliore/ui/organize")
 local Popover = require("foliore/ui/popover")
 local Store = require("foliore/store")
 local Sync = require("foliore/sync")
@@ -47,6 +49,15 @@ end
 
 function Book:book()
     return Store.book(self.id) or self.fallback
+end
+
+-- The bottom bar's word for each way of reading (Organize.readAction).
+local READ_LABEL = { start = "nav.startReading", continue = "nav.continue", again = "nav.readAgain" }
+
+--- Opens the book: a book read to its end, and not opened since, from its first page.
+function Book:read()
+    local book = self:book()
+    self.onRead(book, Organize.readAction(book) == "again")
 end
 
 --- The page's faces, at the size and weight of Settings › Text (k: the size's factor).
@@ -198,9 +209,9 @@ function Book:paint(bb)
     Chrome.bottomBar(self, bb, {
         active = "book",
         book = book,
-        label = I18n.t("nav.read"),
+        label = book and I18n.t(READ_LABEL[Organize.readAction(book)]),
         onLibrary = self.onBack,
-        onBook = function() self.onRead(book) end,
+        onBook = function() self:read() end,
         onAccount = self.onAccount,
     })
 end
@@ -224,7 +235,7 @@ function Book:paintBook(bb, book, y0, p, f)
         local tap_top = math.max(cy, view_top)
         local tap_bottom = math.min(cy + L.cover_h, view_bottom)
         if tap_bottom > tap_top then
-            self:tap(cx, tap_top, L.cover_w, tap_bottom - tap_top, function() self.onRead(book) end)
+            self:tap(cx, tap_top, L.cover_w, tap_bottom - tap_top, function() self:read() end)
         end
     end
 
