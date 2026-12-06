@@ -11,7 +11,6 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Kindle-jailbroken%2C%205.16.3%2B-684216" alt="For jailbroken Kindles on firmware 5.16.3 or later">
-  <img src="https://img.shields.io/badge/Foliore%20Web-0.28%2B-684216" alt="Foliore Web 0.28 or later">
   <img src="https://img.shields.io/badge/KOReader-v2026.07.2-684216" alt="Built on KOReader v2026.07.2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-684216" alt="License: GPL-3.0"></a>
 </p>
@@ -69,7 +68,7 @@ Tap **Read** and the book opens where you stopped, on whichever device you read 
 - A jailbroken Kindle on firmware 5.16.3 or later that runs scriptlets (see
   [kindlemodding.org](https://kindlemodding.org/)). This project doesn’t teach
   jailbreaking.
-- A Foliore server: Foliore Web 0.28 or later, with Settings › Devices, on HTTPS
+- Your [Foliore](https://github.com/JohanKRS/foliore-web), on an HTTPS address
   with a valid certificate.
 - A computer and the Kindle’s USB cable.
 
@@ -227,8 +226,8 @@ Toque em **Ler** e o livro abre onde você parou, em qualquer aparelho que tenha
 
 - Um Kindle com jailbreak, no firmware 5.16.3 ou mais novo, rodando scriptlets (veja o
   [kindlemodding.org](https://kindlemodding.org/)). Este projeto não ensina o jailbreak.
-- Um servidor do Foliore: Foliore Web 0.28 ou mais novo, com Configurações › Aparelhos,
-  em HTTPS com um certificado válido.
+- O seu [Foliore](https://github.com/JohanKRS/foliore-web), num endereço com HTTPS e um
+  certificado válido.
 - Um computador e o cabo USB do Kindle.
 
 ### Instalação

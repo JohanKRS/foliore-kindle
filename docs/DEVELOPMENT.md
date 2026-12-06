@@ -13,7 +13,7 @@ built and tested.
    for a Colorsoft's full size). It links the plugin and the patches into that
    KOReader and keeps its settings in `.dev-home/`, apart from any KOReader of
    your own.
-3. Sign in with the address of a Foliore (0.28 or later, or main) and a code from
+3. Sign in with the address of a Foliore and a code from
    Settings › Devices. A local Foliore (`php -S 127.0.0.1:8123 tools/dev-router.php`
    in foliore-web) is reached as `http://127.0.0.1:8123/`.
 
