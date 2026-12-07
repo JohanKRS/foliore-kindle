@@ -94,10 +94,10 @@ check("without sizes, sections count", none:fraction(2, 0.5), 0.375)
 local missing = book({ 100, 0, 100 })
 check("a missing file weighs nothing", missing:fraction(2, 0.5), 0.5)
 
--- What the line and the bar say: the book's progress (the page in its section, the book's percent)
+-- What the line and the bar say: the book's progress (the page in the whole book, the book's percent)
 -- or the chapter of the contents', as the options choose.
-local where = { chapter_page = 9, chapter_pages = 26, percent = 4, toc_page = 3, toc_pages = 20 }
-check("the book's progress", (Footer.progressText(where, "book", true, true)), "Page 9 of 26 · 4%")
+local where = { chapter_page = 9, chapter_pages = 26, percent = 4, toc_page = 3, toc_pages = 20, book_page = 31, book_pages = 612 }
+check("the book's progress: its page among all the book's", (Footer.progressText(where, "book", true, true)), "Page 31 of 612 · 4%")
 check("the chapter's progress", (Footer.progressText(where, "chapter", true, true)), "Page 3 of 20 · 15% of the chapter")
 check("the chapter's percent alone", (Footer.progressText(where, "chapter", false, true)), "15% of the chapter")
 check("nothing to say", (Footer.progressText(where, "chapter", false, false)), "")

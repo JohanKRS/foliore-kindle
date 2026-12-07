@@ -2,7 +2,7 @@
 The reader's bars, over the book, as the web's reader has them: on top, back
 to the library, the book's title, the conversation about the book (✦, with
 the AI's key), search, the reading options (Tт) and the battery; at
-the foot, the chapter and "Page 1 of 3 · 1%" (or the chapter's progress, as the
+the foot, the chapter and "Page 31 of 612 · 4%" (or the chapter's progress, as the
 reading options count it), then the contents, the page
 before, the chapter's progress (a slider), the page after and the bookmarks.
 A tap in the middle of the page opens them; a tap on the page closes them.
