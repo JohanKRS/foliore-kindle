@@ -28,8 +28,7 @@ Foliore brings its own KOReader, in its own folder. A KOReader you already have
 3. Copy `foliore/` to the storage root. Open the Kindle’s existing `documents/`
    and copy **only the file** `Foliore.sh` into it.
 4. Eject the Kindle and look in **Library** for Foliore. After USB, the Kindle
-   indexes its files again, and Foliore can take a few minutes to show up: this
-   is normal, wait for it.
+   indexes its files again, and Foliore can take a few seconds to show up.
 5. Tap it. With Wi-Fi on, type your Foliore's address and the code from
    Settings › Devices › Connect a device on the web (or your user name and
    password, once).
@@ -62,7 +61,7 @@ only GitHub is asked, with nothing of your account.
 
 By hand: copy the new version's `foliore/` folder over the old one. The books,
 the sign-in and the settings stay. After you eject the Kindle, it indexes its
-files again, and Foliore can take a few minutes to come back to the library;
+files again, and Foliore can take a few seconds to come back to the library;
 an update from the app itself does not have this wait. Leave `documents/Foliore.sh` alone: when a
 new version brings a new one, Foliore puts it in place by itself when it
 starts. Copying it over USB makes the Kindle index it again as an ordinary
