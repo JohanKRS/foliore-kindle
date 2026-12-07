@@ -2,6 +2,12 @@
 
 All notable changes to Foliore for Kindle are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **A book whose EPUB was replaced on the web opens in its new text, where you were.** Foliore Web can now take another edition of a book (Replace EPUB) and finds your place again in the new text. The Kindle already downloaded the new file at its next sync; it now also drops KOReader's notes of the old text, so the book opens at that place instead of a page of the old layout. A place read in the old text, waiting to be sent, goes (its time stays), and each place sent names its text, so the server keeps none of a text the book no longer has. Needs Foliore Web with Replace EPUB.
+
 ## [0.3.8] - 2026-12-06
 
 ### Changed

@@ -158,6 +158,15 @@ function Paths.removeBook(id)
     for _, file in ipairs({ Paths.book(id), Paths.cover(id, false), Paths.cover(id, true) }) do
         if lfs.symlinkattributes(file) and not os.remove(file) then return false end
     end
+    return Paths.removeNotes(id)
+end
+
+--- Removes only KOReader's notes about a book (its .sdr folder: the place, the layout), for a new text of it.
+function Paths.removeNotes(id)
+    local dir = Paths.root()
+    if not Paths.validId(id) or not Paths.confined(dir, dir .. "/books") then
+        return false
+    end
     return Paths.removeTree(dir .. "/books/" .. id .. ".sdr")
 end
 

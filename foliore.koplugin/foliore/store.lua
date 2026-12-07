@@ -54,6 +54,7 @@ local function validChange(entry)
     if route == "reading/position" then
         return type(body.at) == "number" and (body.seconds == nil or type(body.seconds) == "number")
             and (body.locator == nil or type(body.locator) == "table")
+            and (body.contentHash == nil or type(body.contentHash) == "string")
     end
     if route == "reading/bookmark" then return type(body.locator) == "table" end
     return route == "reading/bookmark-delete" and type(body.bookmark) == "string"
@@ -193,8 +194,13 @@ end
 
 --- A book marked unread here: it opens at its start, and the place waiting to be sent goes (its time stays).
 function Store.forgetPlace(id)
-    local s = Store.load()
     Store.have(id).restart = true
+    Store.dropPlace(id)
+end
+
+--- The place waiting to be sent for a book goes (its time stays): it was of a text the book no longer has.
+function Store.dropPlace(id)
+    local s = Store.load()
     for i = #s.queue, 1, -1 do
         local entry = s.queue[i]
         if not entry.sealed and entry.replace == "position:" .. id then
@@ -234,7 +240,8 @@ end
 
 --[[--
 A place read and the time read since the last report (POST reading/position:
-id, locator, fraction, at, seconds), to send. A newer place replaces the one
+id, locator, fraction, at, seconds, and contentHash, the text the place is
+in), to send. A newer place replaces the one
 waiting and takes its time along, when both are in the same hour (the hour the
 time counts for); otherwise that time waits on its own, with its hour.
 ]]

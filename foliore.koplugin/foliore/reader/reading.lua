@@ -231,6 +231,8 @@ function Reading:report(send)
         local ok, locator, fraction = pcall(self.locator.here, self.locator)
         if ok and locator then
             body.locator, body.fraction = locator, fraction
+            -- The text it is a place in: one the book no longer has (replaced on the web) is not kept.
+            body.contentHash = Store.have(self.id).text
         elseif not ok then
             logger.warn("Foliore: the place read could not be named", locator)
         end

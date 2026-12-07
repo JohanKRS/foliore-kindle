@@ -312,6 +312,9 @@ local function plan()
         end
         if book.file and (have.file ~= book.file or not Paths.exists(Paths.book(book.id))) then
             table.insert(files, { kind = "file", id = book.id, version = book.file })
+        elseif book.file and not have.text and type(book.contentHash) == "string" then
+            -- The file here is the current one: its text is the list's.
+            have.text = book.contentHash
         end
         if book.coverFull and (have.coverFull ~= book.coverFull or not Paths.exists(Paths.cover(book.id, true))) then
             table.insert(files, { kind = "coverFull", id = book.id, version = book.coverFull })
@@ -345,6 +348,16 @@ local function fetch(task)
             -- A file can change again between the catalog and this response.
             local etag = Api.header(result, "ETag")
             have.file = etag and etag:match('^"([^"]+)"$') or (result.status == 304 and have.file) or task.version
+            local book = Store.book(task.id)
+            local text = book and type(book.contentHash) == "string" and book.contentHash or nil
+            if result.status == 200 and text and have.text and have.text ~= text then
+                -- Another text of the book (its EPUB replaced on the web): KOReader's notes of the
+                -- old one go, and the book opens at the place the server found in the new one.
+                Paths.removeNotes(task.id)
+                Store.dropPlace(task.id)
+                have.clock = nil
+            end
+            have.text = text or have.text
         end
         return result
     end

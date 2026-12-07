@@ -16,12 +16,14 @@ package.loaded["foliore/i18n"] = { t = function(key) return key end }
 package.loaded["foliore/reader/ask"] = { show = function() end, hide = function() end }
 package.loaded["foliore/reader/snackbar"] = { show = function() end, hide = function() end }
 package.loaded["foliore/sync"] = { flush = function() end, check = function() return false end }
-package.loaded["foliore/settings"] = { signedIn = function() return false end }
+local signedIn = false
+package.loaded["foliore/settings"] = { signedIn = function() return signedIn end }
 -- A locator's page is its href, as a number: { href = "40" } is page 40.
 package.loaded["foliore/reader/locator"] = {
     new = function() return {
         page = function(_, locator) return tonumber(locator.href) end,
         at = function() return nil end,
+        here = function() return { href = "41" }, 0.41 end,
     } end,
 }
 local Reading = require("foliore/reader/reading")
@@ -81,6 +83,21 @@ reading:catchUp(true)
 check("waking: the place at its end is not gone to", reading.ui.document.page, 1)
 
 check("a place read elsewhere, newer: gone to", (open("elsewhere", 10)), 40)
+
+-- Its EPUB replaced on the web: the sync took KOReader's notes of the old text (it opens at the first
+-- page) and the clock away, so the place the server found in the new text is gone to.
+Store.have("elsewhere").clock = nil
+local _, replaced = open("elsewhere", 1)
+check("a new text of the book: the place found in it", replaced.ui.document.page, 40)
+-- A place read here names its text, so that the server keeps none of a text it no longer has.
+Store.have("elsewhere").text = "t2"
+signedIn = true
+replaced.dirty = true
+replaced:report(false)
+local sent = Store.queue()[#Store.queue()]
+check("a place sent with its text", sent and sent.body.contentHash, "t2")
+check("a place sent with its locator", sent and sent.body.locator.href, "41")
+signedIn = false
 
 if failed > 0 then
     print(failed .. " failed")
