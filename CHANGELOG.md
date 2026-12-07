@@ -4,6 +4,8 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-07
+
 ### Added
 
 - **What a new version brings, before updating.** A tap on Update, in the library or in Settings › About, opens a small window with the title of each change of the version downloaded, grouped as here, and of any version the Kindle skipped, each under its number; Update in it restarts on the new version, Not now closes it. The notes come in the release's release.json, from this changelog, so the Kindle still never asks GitHub's API; they stay in English. A Kindle shows them from the update after the one that brings this, which still installs at once.
