@@ -5,7 +5,7 @@
 <h1 align="center">Foliore for Kindle</h1>
 
 <p align="center">
-  <strong>Your whole library, on your Kindle.</strong><br>
+  <strong>Your Kindle, part of your library.</strong><br>
   A reading app for jailbroken Kindles, in step with your own Foliore.
 </p>
 
@@ -26,7 +26,7 @@
   <img src="docs/images/hero-en.webp" width="680" alt="Foliore for Kindle: the library with its covers on a Kindle, and a book open with a word’s definition">
 </p>
 
-Foliore for Kindle brings your [Foliore](https://github.com/JohanKRS/foliore-web) library to a jailbroken Kindle. Every book comes along, with the covers and details just as you edited them, and stays on the Kindle to read without internet. Your place goes both ways: start a chapter on the Kindle at night and carry on on your phone the next day, on the same page.
+Any Kindle already gets books from [Foliore](https://github.com/JohanKRS/foliore-web) through Send to Kindle, Amazon’s service, with no jailbreak. On a jailbroken Kindle, Foliore for Kindle goes beyond what the Kindle does by itself: it opens your EPUBs as they are, with no conversion, with the covers, details, series and ratings you gave them in Foliore. Your place goes both ways, even if you read with Wi-Fi off: start a chapter on the Kindle at night and carry on on your phone the next day, on the same page.
 
 It opens as an app of its own, built on [KOReader](https://github.com/koreader/koreader), with Foliore’s look on top. The rest of the Kindle stays as it was: Foliore lives in a folder of its own, and **Back to the Kindle**, in its Settings, takes you home to Amazon’s screens whenever you like.
 
@@ -84,7 +84,7 @@ Tap **Read** and the book opens where you stopped, on whichever device you read 
    `Foliore.sh` into `documents`.
 4. Eject the Kindle and look for Foliore in the Library, with its cover. Tap it.
    After the cable, the Kindle indexes its files again, and Foliore can take a few
-   minutes to show up: wait for it.
+   seconds to show up.
 5. With Wi-Fi on, type your Foliore’s address and the code from
    **Settings › Devices › Connect a device** on the web (or your user name and
    password, once).
@@ -94,7 +94,7 @@ Tap **Read** and the book opens where you stopped, on whichever device you read 
 Foliore updates itself: once a day, after a sync, it downloads the new release in
 the background, and the library shows **Update**. By hand, copy the new `foliore`
 folder over the old one; after you eject the Kindle, Foliore can again take a few
-minutes to come back to the Library. To remove it, delete `documents/Foliore.sh` and the
+seconds to come back to the Library. To remove it, delete `documents/Foliore.sh` and the
 `foliore` folder. The [install guide](docs/INSTALL.md)
 has the details, development builds, and what to do if something goes wrong;
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how to run it on a computer.
@@ -178,7 +178,7 @@ Amazon.com, Inc. or its affiliates.
 ## Português
 
 <p align="center">
-  <strong>A sua biblioteca inteira, no seu Kindle.</strong><br>
+  <strong>O seu Kindle, parte da biblioteca.</strong><br>
   Um app de leitura para Kindles com jailbreak, em sintonia com o seu Foliore.
 </p>
 
@@ -192,7 +192,7 @@ Amazon.com, Inc. or its affiliates.
   <img src="docs/images/hero-pt.webp" width="680" alt="O Foliore para Kindle: a biblioteca com as capas num Kindle, e um livro aberto com a definição de uma palavra">
 </p>
 
-O Foliore para Kindle leva a sua biblioteca do [Foliore](https://github.com/JohanKRS/foliore-web) para um Kindle com jailbreak. Todos os livros vão junto, com as capas e os dados do jeito que você editou, e ficam no Kindle para ler sem internet. O ponto de leitura vai e volta: comece um capítulo no Kindle à noite e continue no celular no dia seguinte, na mesma página.
+Qualquer Kindle já recebe os livros do [Foliore](https://github.com/JohanKRS/foliore-web) pelo Enviar para o Kindle, o serviço da Amazon, sem jailbreak. Num Kindle com jailbreak, o Foliore para Kindle vai além do que o Kindle faz sozinho: abre os seus EPUBs como eles são, sem conversão, com as capas, os dados, as séries e as notas que você deu no Foliore. O ponto de leitura vai e volta, mesmo se você lê com o Wi-Fi desligado: comece um capítulo no Kindle à noite e continue no celular no dia seguinte, na mesma página.
 
 Ele abre como um app próprio, feito sobre o [KOReader](https://github.com/koreader/koreader), com a cara do Foliore. O resto do Kindle fica como estava: o Foliore mora numa pasta só dele, e **Voltar ao Kindle**, nas Configurações do app, leva de volta às telas da Amazon quando você quiser.
 
@@ -248,7 +248,7 @@ Toque em **Ler** e o livro abre onde você parou, em qualquer aparelho que tenha
    `Foliore.sh` para dentro de `documents`.
 4. Ejete o Kindle e procure o Foliore na Biblioteca, com a capa dele. Toque para abrir.
    Depois do cabo, o Kindle indexa os arquivos de novo, e o Foliore pode levar alguns
-   minutos para aparecer: é só esperar.
+   segundos para aparecer.
 5. Com o Wi-Fi ligado, digite o endereço do seu Foliore e o código de
    **Configurações › Aparelhos › Conectar um aparelho** na web (ou o usuário e a senha,
    uma vez).
@@ -258,7 +258,7 @@ Toque em **Ler** e o livro abre onde você parou, em qualquer aparelho que tenha
 O Foliore se atualiza sozinho: uma vez por dia, depois de sincronizar, ele baixa o
 release novo em segundo plano, e a biblioteca mostra **Atualizar**. À mão, copie a
 pasta `foliore` nova por cima da antiga; depois de ejetar o Kindle, o Foliore pode
-levar de novo alguns minutos para voltar à Biblioteca. Para remover, apague `documents/Foliore.sh`
+levar de novo alguns segundos para voltar à Biblioteca. Para remover, apague `documents/Foliore.sh`
 e a pasta `foliore`. O [guia de instalação](docs/INSTALL.md), em
 inglês, tem os detalhes e o que fazer se algo der errado.
 
