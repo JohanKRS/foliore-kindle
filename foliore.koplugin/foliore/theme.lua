@@ -355,33 +355,36 @@ end
 A choice among others, as words and not boxes (the windows' choices): the one
 chosen in brass and bold, the others in the muted ink. On a screen without
 colour, where the brass is black, the chosen one is underlined as well. Centred
-in (x, y, w, h). face: its type; bold: the chosen one's (none: face).
+in (x, y, w, h). face: its type; bold: the chosen one's (none: face). off: one
+that can't be chosen now, faint (the chosen one still bold).
 ]]
-function Theme.choice(bb, x, y, w, h, label, on, face, bold)
+function Theme.choice(bb, x, y, w, h, label, on, face, bold, off)
     local p = Theme.palette()
     local f = on and bold or face
     local tw = math.min(Theme.textWidth(label, f), w - Theme.S(8))
     local tx = x + math.floor((w - tw) / 2)
     local base = y + math.floor(h / 2) + Theme.S(5)
-    Theme.text(bb, tx, base, label, f, on and p.brass_ink or p.muted, w - Theme.S(8))
-    if on and not Theme.color() then
+    Theme.text(bb, tx, base, label, f, off and p.field or on and p.brass_ink or p.muted, w - Theme.S(8))
+    if on and not off and not Theme.color() then
         Theme.rect(bb, tx, base + Theme.S(6), tw, math.max(2, Theme.S(2)), p.brass)
     end
 end
 
---- A switch, its right end at right and its middle at cy: brass and to the right when on.
-function Theme.switch(bb, right, cy, on)
+--- A switch, its right end at right and its middle at cy: brass and to the right when on (off: faint, it can't be
+--- turned now).
+function Theme.switch(bb, right, cy, on, off)
     local p = Theme.palette()
     local w, h = Theme.S(44), Theme.S(24)
     local x, y = right - w, cy - math.floor(h / 2)
     local r = math.floor(h / 2)
-    Theme.roundRect(bb, x, y, w, h, on and p.brass or p.track, r)
+    Theme.roundRect(bb, x, y, w, h, off and (on and p.field or p.faint) or on and p.brass or p.track, r)
     Theme.circle(bb, on and x + w - r or x + r, y + r, Theme.S(9), p.bg)
 end
 
---- A section's name over its choices, in the windows: in Cormorant, as the app's titles.
-function Theme.label(bb, x, y, text, max_width)
-    Theme.text(bb, x, y, text, Theme.face(Theme.SERIF_BOLD, 20), Theme.palette().ink, max_width)
+--- A section's name over its choices, in the windows: in Cormorant, as the app's titles (off: faint, as its choices).
+function Theme.label(bb, x, y, text, max_width, off)
+    local p = Theme.palette()
+    Theme.text(bb, x, y, text, Theme.face(Theme.SERIF_BOLD, 20), off and p.field or p.ink, max_width)
 end
 
 --- Paints a rectangle in any colour (grey or RGB).
