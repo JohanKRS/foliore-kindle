@@ -4,6 +4,10 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [Unreleased]
 
+### Fixed
+
+- **With Progress set to Book, the page is the book's.** The line under the page and the reader's bar said the page within the part of the book being read ("Page 9 of 26"), next to the whole book's percent. They now say the page among all the book's pages ("Page 31 of 612 · 4%"), as the Kindle lays it out with the type chosen; with Progress set to Chapter, the chapter's pages, as before.
+
 ## [0.3.9] - 2026-12-06
 
 ### Added

@@ -1,11 +1,11 @@
 --[[--
 The reading line at the foot of the page, as the mockup draws it: the
-chapter on the left; on the right the chapter's page ("Page 9 of 53") and how
-far through the book (the web's percent); over them a thin bar of the book
-read. Each shows as the reading options say (all off: no line). Or, as the
-options say or a tap on the line swaps, the page, the percent and the bar of
-the chapter of the contents ("… of the chapter"). In the margins the reading
-has. And where the reader is, as the bars say it.
+chapter on the left; on the right the page in the whole book ("Page 31 of
+612") and how far through it (the web's percent); over them a thin bar of
+the book read. Each shows as the reading options say (all off: no line). Or,
+as the options say or a tap on the line swaps, the page, the percent and the
+bar of the chapter of the contents ("… of the chapter"). In the margins the
+reading has. And where the reader is, as the bars say it.
 ]]
 local Device = require("device")
 local I18n = require("foliore/i18n")
@@ -23,13 +23,16 @@ local NAME = "foliore_footer"
 
 --[[--
 Where the reader (its ReaderUI) is: the page, the chapter's title, the page
-in the chapter and its pages (the web's "Page 1 of 3"), the part of the
-chapter read, and how far through the book (0 to 100, as the web rounds it).
+in the whole book and its pages, the page in the chapter and its pages (the
+web's "Page 1 of 3"), the part of the chapter read, and how far through the
+book (0 to 100, as the web rounds it).
 ]]
 function Footer.where(ui, locator, opts)
     local document = ui.document
     local page = document:getCurrentPage()
-    local where = { page = page, title = "", chapter_page = 1, chapter_pages = 1, progression = 0, percent = 0 }
+    -- The page in the whole book, as the engine lays it out now (its count changes with the type's size).
+    local where = { page = page, title = "", chapter_page = 1, chapter_pages = 1, progression = 0, percent = 0,
+        book_page = page, book_pages = math.max(page, document:getPageCount() or 1) }
     local need_title = not opts or opts.chapter
     local need_toc = not opts or (opts.scope == "chapter" and (opts.pages or opts.percent or opts.bar))
     if ui.toc and (need_title or need_toc) then
@@ -100,19 +103,19 @@ end
 
 --[[--
 The progress, as the options count it: the page, its pages and how far (0 to
-1), of the book (the page in its section, and the book's percent, as the
-web's) or, with scope "chapter", of the chapter of the contents; and whether
-it is the chapter's.
+1), of the whole book (its page among all the book's pages, and the book's
+percent, as the web's) or, with scope "chapter", of the chapter of the
+contents; and whether it is the chapter's.
 ]]
 function Footer.progress(where, scope)
     if scope == "chapter" and where.toc_pages then
         return where.toc_page, where.toc_pages, where.toc_page / where.toc_pages, true
     end
-    return where.chapter_page, where.chapter_pages, where.percent / 100, false
+    return where.book_page or where.chapter_page, where.book_pages or where.chapter_pages, where.percent / 100, false
 end
 
 --[[--
-The progress in words, with the page, the percent or both: "Page 9 of 26 ·
+The progress in words, with the page, the percent or both: "Page 31 of 612 ·
 4%", or the chapter's "Page 3 of 20 · 15% of the chapter". The reading line
 and the reader's bar say it the same way. Also how far (0 to 1), for a bar.
 ]]
