@@ -6,7 +6,8 @@ device: each book opens with it, and a change in the options
 (reader/options.lua) is set at once.
 
 Always: no hyphenation, no widow or orphan lines, the publisher's fonts and
-line heights give way to the choice.
+line heights give way to the choice, unless the book's own formatting is
+chosen (then only the size and the margins are Foliore's).
 ]]
 local Device = require("device")
 local Event = require("ui/event")
@@ -22,6 +23,10 @@ Typography.DEFAULTS = {
     spacing = "normal",
     margins = "medium",
     justify = true,
+    -- Links like the words around them: no colour, underline, bold or italics of their own.
+    plain_links = false,
+    -- The book's own type, sizes, spacing and colours instead of the choices above (the margins stay Foliore's).
+    publisher = false,
     dark = false,
     -- The reading line at the foot of the page (reader/footer.lua): what it shows.
     line_chapter = true,
@@ -49,7 +54,7 @@ local FONTS = {
 }
 
 local cached_prefs
-local LAYOUT_KEYS = { size = true, font = true, spacing = true, margins = true, justify = true }
+local LAYOUT_KEYS = { size = true, font = true, spacing = true, margins = true, justify = true, publisher = true }
 Typography.version = 0
 
 --- The choice as it is now (each value checked, the defaults for what is missing).
@@ -140,22 +145,33 @@ end
 --[[--
 The CSS over the book's: the type and the line height everywhere (keeping
 code in a monospace type), justified or set left, no widow or orphan lines,
-and the page's margins Foliore's alone (as the web does, the book's own on
-its body are let go).
+the page's margins Foliore's alone (as the web does, the book's own on
+its body are let go), and links as plain text when chosen. With the book's
+own formatting, only the margins, the lines kept together and the links.
 ]]
 function Typography.css(prefs)
     local align = prefs.justify and "justify" or "left"
-    return table.concat({
-        "* { font-family: inherit !important; }",
-        "listing, plaintext, xmp, samp, tt, kbd, pre, code { font-family: monospace !important; }",
+    local rules = {
         "body { margin: 0 !important; padding: 0 !important; }",
-        "body { line-height: " .. SPACING[prefs.spacing] .. " !important; }",
-        "body * { line-height: inherit !important; }",
-        "sub, sup { line-height: 0 !important; }",
-        "body, p, li { text-align: " .. align .. " !important; }",
         "body { orphans: 2; widows: 2; }",
         "DocFragment { orphans: 2 !important; widows: 2 !important; }",
-    }, "\n")
+    }
+    if not prefs.publisher then
+        rules[#rules + 1] = "* { font-family: inherit !important; }"
+        rules[#rules + 1] = "listing, plaintext, xmp, samp, tt, kbd, pre, code { font-family: monospace !important; }"
+        rules[#rules + 1] = "body { line-height: " .. SPACING[prefs.spacing] .. " !important; }"
+        rules[#rules + 1] = "body * { line-height: inherit !important; }"
+        rules[#rules + 1] = "sub, sup { line-height: 0 !important; }"
+        rules[#rules + 1] = "body, p, li { text-align: " .. align .. " !important; }"
+    end
+    if prefs.plain_links then
+        -- As the web's Links as plain text: the engine's own navy, the book's colour and underline go; bold or
+        -- italic words inside a link stay, a note's number stays raised, and a tap still follows the link.
+        rules[#rules + 1] = "a[href], a[href] * { color: inherit !important; text-decoration: none !important;"
+            .. " background-color: transparent !important; border-bottom: none !important; }"
+        rules[#rules + 1] = "a[href] { font-weight: inherit !important; font-style: inherit !important; }"
+    end
+    return table.concat(rules, "\n")
 end
 
 --[[--
@@ -198,7 +214,7 @@ function Typography.apply(ui, what)
         configurable.t_page_margin, configurable.b_page_margin = margins[2], margins[4]
         ui.typeset.unscaled_margins = margins
         ui:handleEvent(Event:new("SetPageMargins", margins))
-    elseif what == "spacing" or what == "justify" then
+    elseif what == "spacing" or what == "justify" or what == "plain_links" or what == "publisher" then
         ui.styletweak.book_style_tweak = Typography.css(prefs)
         ui.styletweak.book_style_tweak_enabled = true
         ui.styletweak:updateCssText(true)
@@ -209,6 +225,45 @@ function Typography.apply(ui, what)
         local h = math.max(require("foliore/reader/footer").height(), require("foliore/reader/controls").bottomHeight())
         require("ui/uimanager"):setDirty(ui, "ui", require("ui/geometry"):new{
             x = 0, y = Screen:getHeight() - h, w = Screen:getWidth(), h = h })
+    end
+end
+
+--[[--
+Restore defaults: every choice back to Foliore's own. Returns the keys that
+changed, for Typography.applyAll.
+]]
+function Typography.reset()
+    local before = Typography.prefs()
+    local changed = {}
+    local prefs = {}
+    for key, default in pairs(Typography.DEFAULTS) do
+        prefs[key] = default
+        if before[key] ~= default then
+            changed[#changed + 1] = key
+        end
+    end
+    if #changed > 0 then
+        cached_prefs = nil
+        Settings.set("reader", prefs)
+        Typography.version = Typography.version + 1
+    end
+    table.sort(changed)
+    return changed
+end
+
+--- Sets several changes in the book open (its ReaderUI), each once: the book's CSS once for all of its keys.
+function Typography.applyAll(ui, keys)
+    local css_done, line_done = false, false
+    for _, key in ipairs(keys) do
+        local css = key == "spacing" or key == "justify" or key == "plain_links" or key == "publisher"
+        local line = key:match("^line") ~= nil
+        if not ((css and css_done) or (line and line_done)) then
+            css_done, line_done = css_done or css, line_done or line
+            local ok, err = pcall(Typography.apply, ui, key)
+            if not ok then
+                logger.warn("Foliore: the reading option could not be set", key, err)
+            end
+        end
     end
 end
 

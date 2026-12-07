@@ -4,6 +4,15 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [Unreleased]
 
+### Added
+
+- **Links as plain text, in Tт.** A switch under Justify text shows links like the words around them, without KOReader's navy or the book's own colour, underline, border, bold or italics, in any book and without cleaning its EPUB on the web first. A note's number stays raised, and a tap on a link still follows it. Off unless turned on, kept on the Kindle like the other reading options.
+- **Use the book's formatting and Restore defaults, in Tт, as on the web.** The switch leaves the type, the line spacing, the alignment and the colours to the book; the size and the margins stay yours, and the rows the book decides go faint. Restore defaults sets every reading option back to Foliore's.
+
+### Changed
+
+- **Tт's choices have the same space between every two**, from the edge of their section's name, as on the web; its rows are a little lower, so that the new lines fit above the bottom bar.
+
 ### Fixed
 
 - **With Progress set to Book, the page is the book's.** The line under the page and the reader's bar said the page within the part of the book being read ("Page 9 of 26"), next to the whole book's percent. They now say the page among all the book's pages ("Page 31 of 612 · 4%"), as the Kindle lays it out with the type chosen; with Progress set to Chapter, the chapter's pages, as before.
