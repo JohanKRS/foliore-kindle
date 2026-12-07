@@ -89,6 +89,25 @@ end
 assert(Sync.start() and Sync.progress.failures == 1 and Store.have("book").file == "v1")
 file = {status=200}
 assert(Sync.start() and Sync.progress.failures == 0 and Store.have("book").file == "v2")
+-- The book's EPUB replaced on the web: another text. KOReader's notes of the old one and the clock go;
+-- only the cover changed: the notes stay. A file already current takes the list's text.
+local notes = {}
+Paths.removeNotes = function(id) notes[#notes + 1] = id; return true end
+list = {status=200,json={account={id="user"},books={{id="book",file="v2",contentHash="t1"}}}}
+assert(Sync.start() and Store.have("book").text == "t1" and #notes == 0)
+Store.have("book").clock = 50
+list = {status=200,json={account={id="user"},books={{id="book",file="v3",contentHash="t2"}}}}
+assert(Sync.start() and Store.have("book").file == "v3" and Store.have("book").text == "t2")
+assert(#notes == 1 and notes[1] == "book" and Store.have("book").clock == nil)
+Store.have("book").clock = 60
+list = {status=200,json={account={id="user"},books={{id="book",file="v4",contentHash="t2"}}}}
+assert(Sync.start() and Store.have("book").file == "v4" and #notes == 1 and Store.have("book").clock == 60)
+-- A place of the old text waiting to be sent goes; its time stays.
+Store.enqueueReading({id="book", at=9000500, locator={href="c"}, fraction=0.5, seconds=2, contentHash="t1"})
+Store.dropPlace("book")
+assert(#Store.queue() == 1 and Store.queue()[1].body.locator == nil and Store.queue()[1].body.seconds == 2)
+table.remove(Store.queue(), 1)
+list = {status=304}
 list = {status=200,json={account={id="user"},books={{id="bad/id"}}}}
 assert(Sync.start() and Sync.progress.phase == "error" and not deleted and Store.book("book"))
 Store.enqueueReading({id="book", at=9000000, seconds=37})
