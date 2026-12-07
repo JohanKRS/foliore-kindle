@@ -4,6 +4,12 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
+### Changed
+
+- **The book's page in two columns.** The cover sits on the left, always as wide and as tall as its own proportions; beside it, the title, the author, the series with the book's number in it, the stars and Read. The About and the metadata follow below, the whole width, as before, so most of the About is on the first screen. With a larger text, the title grows a little less than the rest, to keep to its column.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added

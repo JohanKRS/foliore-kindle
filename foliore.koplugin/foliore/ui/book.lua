@@ -1,11 +1,11 @@
 --[[--
-A book's page: the cover large, with the start of its About still in view;
-the title, the author and the series, the stars (a tap gives or takes them)
-and Read beside the title; then the About, and after it the metadata as the
-web shows them until Edit (each field's icon, name and value, a dash when
-empty). It scrolls; a tap on the cover, or the book in the bottom bar (Start
-reading, Continue reading or Read again), opens the book; a book read to its
-end, at its first page.
+A book's page: the cover on the left, always as wide, as tall as its own
+proportions; beside it, in a column, the title, the author, the series and
+its number, the stars (a tap gives or takes them) and Read; then, the whole
+width, the About, and after it the metadata as the web shows them until Edit
+(each field's icon, name and value, a dash when empty). It scrolls; a tap on
+the cover, or the book in the bottom bar (Start reading, Continue reading or
+Read again), opens the book; a book read to its end, at its first page.
 ]]
 local Base = require("foliore/ui/base")
 local Chrome = require("foliore/ui/chrome")
@@ -63,13 +63,14 @@ end
 --- The page's faces, at the size and weight of Settings › Text (k: the size's factor).
 local function faces()
     return {
-        title = Theme.reading("title", 33),
+        -- The title grows less than the rest with a larger text: it has only the column beside the cover.
+        title = Theme.reading("title", 33 / math.sqrt(Theme.textScale())),
         author = Theme.reading("body", 16),
         series = Theme.reading("body", 15),
         about = Theme.reading("text", 16.5),
         field = Theme.reading("body", 14),
         value = Theme.reading("body", 15),
-        mark = Theme.face(Theme.SANS_BOLD, 15),
+        mark = Theme.reading("bold", 15),
         k = Theme.textScale(),
     }
 end
