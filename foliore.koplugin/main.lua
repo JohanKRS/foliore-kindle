@@ -372,6 +372,11 @@ function Foliore:showControls()
             end
             self:showPanel("foliore/reader/marks", { id = self.reading.id, locator = self.reading.locator })
         end,
+        onLight = function()
+            if self.closing ~= "light" then
+                self:showLight()
+            end
+        end,
         onChat = function()
             self:showChat()
         end,
@@ -409,6 +414,7 @@ end
 
 local TOP_PANELS = {
     options = true,
+    light = true,
     ["foliore/reader/find"] = true,
 }
 
@@ -453,6 +459,25 @@ function Foliore:showOptions()
     }
     self:pressed("options", true)
     self.options:show()
+end
+
+--- The light's window, under its button in the top bar.
+function Foliore:showLight()
+    if self.light then
+        return
+    end
+    local Light = require("foliore/reader/light")
+    self.light = Light:new{
+        onOutside = function(ges)
+            self:passOn(ges, "light")
+        end,
+        onClose = function()
+            self.light = nil
+            self:pressed("light", false)
+        end,
+    }
+    self:pressed("light", true)
+    self.light:show()
 end
 
 --[[--
