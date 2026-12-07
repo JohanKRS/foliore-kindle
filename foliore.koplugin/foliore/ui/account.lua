@@ -221,6 +221,10 @@ function Account:paint(bb)
             local x0, x1, ty = self:track(y)
             local value = self.dragging and self.dragging.key == item.key and self.dragging.value or self:value(item.key)
             local knob = x0 + math.floor((x1 - x0) * value + 0.5)
+            -- A slider with an icon (the reader's light window) has it at its left, on the track's line.
+            if item.icon then
+                Theme.paintIcon(bb, item.icon, left, ty + S(6) - math.floor(icon / 2), icon, p.hex.ink)
+            end
             Theme.roundRect(bb, x0, ty + S(4), x1 - x0, S(5), p.track, S(2))
             Theme.roundRect(bb, x0, ty + S(4), knob - x0, S(5), p.brass, S(2))
             Theme.circle(bb, knob, ty + S(6), S(10.5), p.brass)

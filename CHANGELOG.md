@@ -4,6 +4,16 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-07
+
+### Added
+
+- **The light, in the reader.** A sun beside Tт, in the bar on top of the book, opens a small window with the light's slider and, on a Kindle that has it, the warm light's, the same as in the account's window, without leaving the book. A tap anywhere else closes it.
+
+### Changed
+
+- **A long title in the reader's bar ends after a whole word**, then "…", never in the middle of one.
+
 ## [1.2.0] - 2026-12-07
 
 ### Changed

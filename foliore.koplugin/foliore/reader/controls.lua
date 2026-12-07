@@ -1,7 +1,8 @@
 --[[--
 The reader's bars, over the book, as the web's reader has them: on top, back
 to the library, the book's title, the conversation about the book (✦, with
-the AI's key), search, the reading options (Tт) and the battery; at
+the AI's key), search, the light (where the Kindle has one), the reading
+options (Tт) and the battery; at
 the foot, the chapter and "Page 31 of 612 · 4%" (or the chapter's progress, as the
 reading options count it), then the contents, the page
 before, the chapter's progress (a slider), the page after and the bookmarks.
@@ -32,8 +33,8 @@ local Controls = InputContainer:extend{
 
 --[[--
 Controls:new{ ui (the ReaderUI), locator, title (the book's), onBack,
-onSearch, onOptions, onContents, onBookmarks, onChat (the ✦: only with the
-AI's key for the reader) }.
+onSearch, onOptions, onLight, onContents, onBookmarks, onChat (the ✦: only
+with the AI's key for the reader) }.
 ]]
 function Controls:init()
     local w, h = Screen:getWidth(), Screen:getHeight()
@@ -60,6 +61,20 @@ function Controls:init()
             SwipeControls = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         }
     end
+end
+
+--- The title in its room: when it does not fit, cut after its last whole word (never in one), then "…".
+local function fitWords(text, face, width)
+    local fitted = Theme.fit(text, face, width)
+    if fitted == text then
+        return text
+    end
+    local cut = fitted:sub(1, -4)
+    local words = cut:match("^(.*%S)%s+%S*$")
+    if words and #words >= #cut / 2 then
+        cut = words:gsub("[%s,;:%-–—]+$", "")
+    end
+    return cut .. "…"
 end
 
 function Controls:paintTo(bb)
@@ -95,12 +110,15 @@ function Controls:paint(bb)
         right = x
     end
     button("text", p.hex.ink, self.onOptions, self.open == "options")
+    if self.onLight and Device:hasFrontlight() then
+        button("light", p.hex.ink, self.onLight, self.open == "light")
+    end
     button("search", p.hex.ink, self.onSearch, self.open == "foliore/reader/find")
     if self.onChat and require("foliore/ai").reader() then
         button("auto-awesome", p.hex.brass, self.onChat, false)
     end
     local title_face = Theme.face(Theme.SANS_BOLD, 18)
-    Theme.text(bb, S(65), S(36), self.title or "", title_face, p.ink, right - S(12) - S(65))
+    Theme.text(bb, S(65), S(36), fitWords(self.title or "", title_face, right - S(12) - S(65)), title_face, p.ink)
 
     -- The bottom bar.
     local y0 = h - S(BOTTOM)
