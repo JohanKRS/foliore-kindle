@@ -50,7 +50,9 @@ local SWITCHES = {
     { key = "plain_links", label = "reader.plainLinks" },
     { key = "publisher", label = "reader.publisherStyles" },
 }
--- A row of choices (its name over them), a switch, and the last line (Restore defaults), in the mockups' units.
+-- The size's row, a row of choices (its name over them), a switch, and the last line (Restore defaults), in the
+-- mockups' units. The size's is taller: its number and large A stand as far under its name as the choices do.
+local SIZE_ROW = 74
 local ROW = 64
 local SWITCH_H = 54
 local RESET_H = 48
@@ -64,7 +66,7 @@ function Options:init()
     local box_w = math.min(S(440), w - S(16))
     -- Under the top bar, as far from its line as the bottom bar's words are from theirs.
     self.box = Geom:new{ x = w - S(8) - box_w, y = S(60) + S(12), w = box_w,
-        h = S(ROW) * (#ROWS + 1) + S(SWITCH_H) * #SWITCHES + S(RESET_H) }
+        h = S(SIZE_ROW) + S(ROW) * #ROWS + S(SWITCH_H) * #SWITCHES + S(RESET_H) }
     if Device:isTouchDevice() then
         self.ges_events = {
             TapOptions = { GestureRange:new{ ges = "tap", range = self.dimen } },
@@ -105,7 +107,7 @@ function Options:paint(bb)
     -- widest size's, so that the A's stay put).
     local y = box.y
     Theme.label(bb, left, y + S(30), I18n.t("reader.fontSize"), width)
-    local cy = y + S(32)
+    local cy = y + S(38)
     local small_a, large_a = Theme.face("NotoSerif-Regular.ttf", 16), Theme.face("NotoSerif-Regular.ttf", 25)
     local size_face = Theme.face(Theme.SERIF_BOLD, 26, true)
     local size = tostring(self.pending_size or prefs.size)
@@ -123,7 +125,7 @@ function Options:paint(bb)
 
     -- The rows of choices, each under a thin line.
     for i, row in ipairs(ROWS) do
-        local ry = y + S(ROW) * i
+        local ry = y + S(SIZE_ROW) + S(ROW) * (i - 1)
         local off = row.book and prefs.publisher
         Theme.rect(bb, left, ry + S(2), width, line, p.line)
         Theme.label(bb, left, ry + S(28), I18n.t(row.label), width, off)
@@ -154,7 +156,7 @@ function Options:paint(bb)
     end
 
     -- The switches, each under a thin line.
-    local sy = y + S(ROW) * (#ROWS + 1)
+    local sy = y + S(SIZE_ROW) + S(ROW) * #ROWS
     for i, switch in ipairs(SWITCHES) do
         local ly = sy + S(SWITCH_H) * (i - 1)
         Theme.rect(bb, left, ly + S(2), width, line, p.line)
@@ -233,7 +235,7 @@ function Options:choose(key, value)
             return
         end
         self.pending_size = target
-        UIManager:setDirty(self, "ui", Geom:new{ x = self.box.x, y = self.box.y, w = self.box.w, h = S(75) })
+        UIManager:setDirty(self, "ui", Geom:new{ x = self.box.x, y = self.box.y, w = self.box.w, h = S(SIZE_ROW) })
         if self.size_timer then
             UIManager:unschedule(self.size_timer)
         end
