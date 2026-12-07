@@ -22,6 +22,8 @@ Typography.DEFAULTS = {
     spacing = "normal",
     margins = "medium",
     justify = true,
+    -- Links like the words around them: no colour, underline, bold or italics of their own.
+    plain_links = false,
     dark = false,
     -- The reading line at the foot of the page (reader/footer.lua): what it shows.
     line_chapter = true,
@@ -140,12 +142,12 @@ end
 --[[--
 The CSS over the book's: the type and the line height everywhere (keeping
 code in a monospace type), justified or set left, no widow or orphan lines,
-and the page's margins Foliore's alone (as the web does, the book's own on
-its body are let go).
+the page's margins Foliore's alone (as the web does, the book's own on
+its body are let go), and links as plain text when chosen.
 ]]
 function Typography.css(prefs)
     local align = prefs.justify and "justify" or "left"
-    return table.concat({
+    local rules = {
         "* { font-family: inherit !important; }",
         "listing, plaintext, xmp, samp, tt, kbd, pre, code { font-family: monospace !important; }",
         "body { margin: 0 !important; padding: 0 !important; }",
@@ -155,7 +157,15 @@ function Typography.css(prefs)
         "body, p, li { text-align: " .. align .. " !important; }",
         "body { orphans: 2; widows: 2; }",
         "DocFragment { orphans: 2 !important; widows: 2 !important; }",
-    }, "\n")
+    }
+    if prefs.plain_links then
+        -- As the web's Links as plain text: the engine's own navy, the book's colour and underline go; bold or
+        -- italic words inside a link stay, a note's number stays raised, and a tap still follows the link.
+        rules[#rules + 1] = "a[href], a[href] * { color: inherit !important; text-decoration: none !important;"
+            .. " background-color: transparent !important; border-bottom: none !important; }"
+        rules[#rules + 1] = "a[href] { font-weight: inherit !important; font-style: inherit !important; }"
+    end
+    return table.concat(rules, "\n")
 end
 
 --[[--
@@ -198,7 +208,7 @@ function Typography.apply(ui, what)
         configurable.t_page_margin, configurable.b_page_margin = margins[2], margins[4]
         ui.typeset.unscaled_margins = margins
         ui:handleEvent(Event:new("SetPageMargins", margins))
-    elseif what == "spacing" or what == "justify" then
+    elseif what == "spacing" or what == "justify" or what == "plain_links" then
         ui.styletweak.book_style_tweak = Typography.css(prefs)
         ui.styletweak.book_style_tweak_enabled = true
         ui.styletweak:updateCssText(true)

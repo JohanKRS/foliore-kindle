@@ -1,9 +1,9 @@
 --[[--
 The reading options (Tт), in a small window under the button, as the mockup
 draws it: the text's size, the type, the space between lines, the margins,
-light or dark, what the reading line shows and whose progress it counts, and
-justified. Each choice is set in the book at once and kept for every book
-(reader/typography.lua). A tap outside closes it.
+light or dark, what the reading line shows and whose progress it counts,
+justified, and links as plain text. Each choice is set in the book at once
+and kept for every book (reader/typography.lua). A tap outside closes it.
 ]]
 local Device = require("device")
 local Geom = require("ui/geometry")
@@ -42,13 +42,22 @@ ROWS[#ROWS + 1] = { label = "reader.line", many = true, choices = {
 ROWS[#ROWS + 1] = { key = "line_scope", label = "reader.lineScope", choices = {
     { "book", "reader.scopeBook" }, { "chapter", "reader.scopeChapter" } } }
 
+-- The switches under the rows, each on its own line: justified or set left, and links as plain text.
+local SWITCHES = {
+    { key = "justify", label = "reader.justify" },
+    { key = "plain_links", label = "reader.plainLinks" },
+}
+-- From one switch to the next.
+local SWITCH_H = 71
+
 --- Options:new{ ui (the ReaderUI), onClose }.
 function Options:init()
     local w, h = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = w, h = h }
     local box_w = math.min(S(440), w - S(16))
     -- Under the top bar, as far from its line as the bottom bar's words are from theirs.
-    self.box = Geom:new{ x = w - S(8) - box_w, y = S(60) + S(12), w = box_w, h = S(75) * #ROWS + S(146) }
+    self.box = Geom:new{ x = w - S(8) - box_w, y = S(60) + S(12), w = box_w,
+        h = S(75) * #ROWS + S(146) + S(SWITCH_H) * (#SWITCHES - 1) }
     if Device:isTouchDevice() then
         self.ges_events = {
             TapOptions = { GestureRange:new{ ges = "tap", range = self.dimen } },
@@ -125,13 +134,17 @@ function Options:paint(bb)
         end
     end
 
-    -- Justified, or set left.
-    local ly = y + S(75) * (#ROWS + 1)
-    Theme.rect(bb, left, ly + S(2), width, line, p.line)
-    local jy = y + S(75) * #ROWS + S(115)
-    Theme.text(bb, left, jy + S(6), I18n.t("reader.justify"), Theme.face(Theme.SANS, 15), p.ink)
-    Theme.switch(bb, right, jy, prefs.justify)
-    self.targets[#self.targets + 1] = { x = left, y = jy - S(22), w = width, h = S(44), key = "justify", value = not prefs.justify }
+    -- The switches, each under a thin line.
+    for i, switch in ipairs(SWITCHES) do
+        local step = S(SWITCH_H) * (i - 1)
+        local ly = y + S(75) * (#ROWS + 1) + step
+        Theme.rect(bb, left, ly + S(2), width, line, p.line)
+        local jy = y + S(75) * #ROWS + S(115) + step
+        local on = prefs[switch.key] and true or false
+        Theme.text(bb, left, jy + S(6), I18n.t(switch.label), Theme.face(Theme.SANS, 15), p.ink)
+        Theme.switch(bb, right, jy, on)
+        self.targets[#self.targets + 1] = { x = left, y = jy - S(22), w = width, h = S(44), key = switch.key, value = not on }
+    end
 end
 
 function Options:onTapOptions(_, ges)
