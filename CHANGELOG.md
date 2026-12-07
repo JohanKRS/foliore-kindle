@@ -4,6 +4,21 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
+Foliore for Kindle 1.0, with Foliore Web 1.0: your Foliore library on a jailbroken Kindle, in Foliore's own look, read offline and in step with the web. A Kindle on any 0.x version updates to it by itself, as before. Foliore Web 0.36.0 or later is enough for everything here, and 1.0.0 brings the same reading options to its reader.
+
+### Foliore for Kindle at 1.0
+
+- **The whole library, offline**, with the covers and details as edited in Foliore. Each sync brings only what changed, also with the Wi-Fi off most of the day: Automatic turns it on, syncs and turns it off again, every 6, 12 or 24 hours if you like.
+- **Reading as on the web.** Foliore's typography and the same reading options as the web's in Tт, the line under the page with the chapter, the page among the whole book's pages and the percent, the contents, bookmarks and search.
+- **The place read, both ways.** Carry on from the Kindle on the phone or the web, and back; when another device is behind, the Kindle asks before going back. Stars, Read and Abandoned and the reading time follow too, for the statistics.
+- **The library and the book's page as in Foliore**, with Organize, series in stacks and the cover of the book being read on the sleep screen.
+- **Dictionaries from your server**, offline, in a window by the word, the book's language first.
+- **Conversations with the AI** about the book and the library, with the account's key.
+- **A battery screen and log**, to see where the battery goes.
+- **Updates by itself** from this repository's releases, checked against their SHA-256 and undone by itself if a version does not start.
+
 ### Added
 
 - **Links as plain text, in Tт.** A switch under Justify text shows links like the words around them, without KOReader's navy or the book's own colour, underline, border, bold or italics, in any book and without cleaning its EPUB on the web first. A note's number stays raised, and a tap on a link still follows it. Off unless turned on, kept on the Kindle like the other reading options.
