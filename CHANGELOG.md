@@ -4,6 +4,10 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [Unreleased]
 
+### Changed
+
+- **Statistics list the most complete series first**: the largest share of their books read, then the most books read, then a series being read, as on the web.
+
 ## [1.3.0] - 2026-12-07
 
 ### Added

@@ -204,20 +204,17 @@ function StatsModel.compute(books, time, now)
         end)
         seriesList[#seriesList + 1] = entry
     end
-    -- Being read first, then finished, then not started; the most advanced first.
-    local function order(entry)
-        if entry.reading > 0 or (entry.read > 0 and entry.read < entry.count) then
-            return 0
-        end
-        return entry.read == entry.count and 1 or 2
-    end
+    -- The most complete first: the largest share read, then the most books read, then one being read.
     table.sort(seriesList, function(a, b)
-        if order(a) ~= order(b) then
-            return order(a) < order(b)
-        end
         local ra, rb = a.read / a.count, b.read / b.count
         if ra ~= rb then
             return ra > rb
+        end
+        if a.read ~= b.read then
+            return a.read > b.read
+        end
+        if a.reading ~= b.reading then
+            return a.reading > b.reading
         end
         return a.key < b.key
     end)

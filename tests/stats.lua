@@ -54,6 +54,32 @@ check("from antiquity", show(StatsModel.decadeRows(entries({ -750, 1605, 2020 })
     return row.decade
 end), "-750 gap 1600 gap 2020")
 
+-- Series: the largest share read first, then the most books read, then one being read.
+local read = { fraction = 1, lastReadAt = 1000, finishedAt = 1000 }
+local open = { fraction = 0.3, lastReadAt = 2000 }
+local shelf = {}
+local function add(series, states)
+    for i = 1, #states do
+        local reading = states[i]
+        shelf[#shelf + 1] = { id = series .. i, title = series .. i, authors = {}, seriesName = series, seriesIndex = i,
+            reading = reading ~= false and reading or nil }
+    end
+end
+add("Half of four", { read, read, false, false })
+add("All of two", { read, read })
+add("All of three", { read, read, read })
+add("Half of two", { read, false })
+add("Two of three", { read, read, open })
+add("Begun", { open, false })
+add("Untouched", { false, false })
+add("Also untouched", { false })
+local order = {}
+for i, entry in ipairs(StatsModel.compute(shelf, {}, 3000).series) do
+    order[i] = entry.label
+end
+check("the most complete series first", table.concat(order, ", "),
+    "All of three, All of two, Two of three, Half of four, Half of two, Begun, Also untouched, Untouched")
+
 if failed > 0 then
     os.exit(1)
 end
