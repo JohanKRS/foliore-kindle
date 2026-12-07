@@ -960,7 +960,9 @@ function Library:paint(bb)
                 x = x + Theme.text(bb, x, ly, sep, face, p.muted)
                 Theme.text(bb, x, ly, action, bold, p.brass_ink)
                 if ly > top then
-                    self:tap(x - S(10), ly - S(24), aw + S(20), S(36), act)
+                    -- Where the line is, for what opens under it (an update's notes: ui/changes.lua).
+                    local line_box = { y = ly - S(20), h = S(28) }
+                    self:tap(x - S(10), ly - S(24), aw + S(20), S(36), function() act(line_box) end)
                 end
             else
                 local tw = Theme.textWidth(line, face)

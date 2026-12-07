@@ -4,6 +4,10 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [Unreleased]
 
+### Added
+
+- **What a new version brings, before updating.** A tap on Update, in the library or in Settings › About, opens a small window with the title of each change of the version downloaded, grouped as here, and of any version the Kindle skipped, each under its number; Update in it restarts on the new version, Not now closes it. The notes come in the release's release.json, from this changelog, so the Kindle still never asks GitHub's API; they stay in English. A Kindle shows them from the update after the one that brings this, which still installs at once.
+
 ## [1.0.0] - 2026-12-07
 
 Foliore for Kindle 1.0, with Foliore Web 1.0: your Foliore library on a jailbroken Kindle, in Foliore's own look, read offline and in step with the web. A Kindle on any 0.x version updates to it by itself, as before. Foliore Web 0.36.0 or later is enough for everything here, and 1.0.0 brings the same reading options to its reader.

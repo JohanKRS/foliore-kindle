@@ -94,7 +94,38 @@ tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - \
 entry() {
     printf '{"name":"%s","size":%s,"sha256":"%s"}' "$1" "$(wc -c <"dist/$1" | tr -d ' ')" "$(cut -d' ' -f1 "dist/$1.sha256")"
 }
-printf '{"version":"%s","app":%s,"package":%s}\n' "$VERSION" "$(entry "$APP")" "$(entry "$NAME")" >dist/release.json
+# With the notes of this version and of the ones before it (newest first, up
+# to 30), the CHANGELOG.md sections, which the Kindle shows before updating; a
+# test build (0.4.0-dev) has those of the released versions.
+release_notes() {
+    awk -v from="$VERSION" -v max=30 '
+        BEGIN { if (from !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) taking = 1 }
+        function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\t/, "\\t", s); gsub(/\r/, "", s); return s }
+        function flush(   first, last, i, text) {
+            if (version != "" && taking && count < max) {
+                first = 1; while (first <= n && lines[first] ~ /^[ \t]*$/) first++
+                last = n; while (last >= first && lines[last] ~ /^[ \t]*$/) last--
+                text = ""
+                for (i = first; i <= last; i++) text = text (i > first ? "\\n" : "") esc(lines[i])
+                printf "%s{\"version\":\"%s\",\"text\":\"%s\"}", (count ? "," : ""), version, text
+                count++
+            }
+            n = 0
+        }
+        /^## / {
+            flush()
+            version = ""
+            if (match($0, /^## \[[0-9]+\.[0-9]+\.[0-9]+\]/)) {
+                version = substr($0, 5, RLENGTH - 5)
+                if (version == from) taking = 1
+            }
+            next
+        }
+        version != "" { lines[++n] = $0 }
+        END { flush() }
+    ' CHANGELOG.md
+}
+printf '{"version":"%s","app":%s,"package":%s,"notes":[%s]}\n' "$VERSION" "$(entry "$APP")" "$(entry "$NAME")" "$(release_notes)" >dist/release.json
 
 # Release notes: the CHANGELOG section for this version. A version given must
 # have one; a test build falls back to the Unreleased section.
