@@ -69,7 +69,7 @@ local function faces()
         about = Theme.reading("text", 16.5),
         field = Theme.reading("body", 14),
         value = Theme.reading("body", 15),
-        mark = Theme.face(Theme.SANS_BOLD, 13.5),
+        mark = Theme.face(Theme.SANS_BOLD, 15),
         k = Theme.textScale(),
     }
 end
@@ -116,25 +116,35 @@ function Book:layout()
     local f = faces()
     local w = Theme.S(632)
     local L = {}
-    L.cover_w = S(300)
+    -- The cover on the left; the title, the author, the series, the stars and Read in a column beside it.
+    L.cover_w = S(232)
     L.cover_h = math.floor(L.cover_w * Covers.ratio(book.id, true) + 0.5)
-    L.cover_x = math.floor((w - L.cover_w) / 2)
-    L.cover_y = S(18)
-    local y = L.cover_y + L.cover_h + S(16)
+    L.cover_x = S(44)
+    L.cover_y = S(22)
+    L.col_x = L.cover_x + L.cover_w + S(24)
+    L.col_w = w - S(44) - L.col_x
+    local y = L.cover_y
     L.title_y = y
-    L.mark_w = S(76)
-    L.title = Theme.wrap(book.title or "", f.title, w - S(88) - L.mark_w - S(8))
-    L.title_line = math.floor(f.title.size * 1.1 + 0.5)
-    y = y + #L.title * L.title_line + S(5)
+    L.title = Theme.wrap(book.title or "", f.title, L.col_w)
+    L.title_line = math.floor(f.title.size * 1.08 + 0.5)
+    y = y + #L.title * L.title_line + S(6)
     L.author_y = y
-    y = y + S(22 * f.k)
+    L.author_line = math.floor(f.author.size * 1.35 + 0.5)
+    L.author = Theme.wrap(book.authors and book.authors[1] or I18n.t("book.unknownAuthor"), f.author, L.col_w)
+    y = y + #L.author * L.author_line
     L.series = Library.series(book)
     if L.series then
-        L.series_y = y + S(2)
-        y = y + S(24 * f.k)
+        L.series_line = math.floor(f.series.size * 1.35 + 0.5)
+        L.series_lines = Theme.wrap(L.series, f.series, L.col_w - S(22 * f.k))
+        L.series_y = y + S(6)
+        y = L.series_y + #L.series_lines * L.series_line
     end
-    L.stars_y = y + S(6)
-    y = L.stars_y + S(30) + S(14)
+    L.stars_y = y + S(16)
+    y = L.stars_y + S(30)
+    L.mark_y = y + S(20)
+    L.mark_size = S(28)
+    y = L.mark_y + L.mark_size
+    y = math.max(y, L.cover_y + L.cover_h) + S(26)
     L.about_y = y
     L.about_line = math.floor(f.about.size * 1.38 + 0.5)
     L.about = {}
@@ -222,10 +232,13 @@ function Book:paintBook(bb, book, y0, p, f)
     local line = math.max(1, S(1))
     local view_top = self.scroll.top
     local view_bottom = view_top + self.scroll.height
+    local function shown(top, height)
+        return top + height > view_top and top < view_bottom
+    end
 
     -- The cover, with a hairline around it (a light cover on the white page).
     local cx, cy = L.cover_x, y0 + L.cover_y
-    if cy + L.cover_h > view_top and cy < view_bottom then
+    if shown(cy, L.cover_h) then
         Covers.paint(bb, book, cx, cy, L.cover_w, L.cover_h, true, S(5))
         Theme.border(bb, cx - line, cy - line, L.cover_w + 2 * line, L.cover_h + 2 * line, line, p.line, S(5))
         local fraction = Library.progress(book)
@@ -239,32 +252,42 @@ function Book:paintBook(bb, book, y0, p, f)
         end
     end
 
-    -- The title, the author, the series.
-    local x = S(44)
-    local base = y0 + L.title_y + Theme.ascent(f.title) - S(4)
+    -- Beside it: the title (its letters' tops level with the cover's), the author, the series.
+    local x = L.col_x
+    local cap = Theme.ascent(f.title) - math.floor(f.title.size * 0.72 + 0.5)
+    local base = y0 + L.title_y + Theme.ascent(f.title) - cap
     for _, text in ipairs(L.title) do
-        if base + L.title_line > view_top and base - L.title_line < view_bottom then
+        if shown(base - L.title_line, 2 * L.title_line) then
             Theme.text(bb, x, base, text, f.title, p.ink)
         end
         base = base + L.title_line
     end
-    local ay = y0 + L.author_y + S(17 * f.k)
-    if ay + S(24 * f.k) > view_top and ay - S(24 * f.k) < view_bottom then
-        local author = book.authors and book.authors[1] or I18n.t("book.unknownAuthor")
-        Theme.text(bb, x, ay, author, f.author, p.muted, w - S(88) - L.mark_w)
+    local ay = y0 + L.author_y + Theme.ascent(f.author)
+    for _, text in ipairs(L.author) do
+        if shown(ay - L.author_line, 2 * L.author_line) then
+            Theme.text(bb, x, ay, text, f.author, p.muted)
+        end
+        ay = ay + L.author_line
     end
     if L.series then
         local sy = y0 + L.series_y
-        if sy + S(24 * f.k) > view_top and sy < view_bottom then
-            Theme.paintIcon(bb, "bookmark", x - S(2), sy + S(1), S(18 * f.k), p.hex.brass_ink)
-            Theme.text(bb, x + S(20 * f.k), sy + S(15 * f.k), L.series, f.series, p.brass_ink, w - S(88 + 20 * f.k) - L.mark_w)
+        local isz = S(18 * f.k)
+        if shown(sy, L.series_line) then
+            Theme.paintIcon(bb, "bookmark", x - S(2), sy + math.floor((L.series_line - isz) / 2), isz, p.hex.brass_ink)
+        end
+        local by = sy + Theme.ascent(f.series) + math.floor((L.series_line - f.series.size * 1.2) / 2)
+        for _, text in ipairs(L.series_lines) do
+            if shown(by - L.series_line, 2 * L.series_line) then
+                Theme.text(bb, x + S(22 * f.k), by, text, f.series, p.brass_ink)
+            end
+            by = by + L.series_line
         end
     end
 
     -- The stars: a tap on one gives that many, on the last one given takes them.
     local size, step = S(30), S(36)
     local sty = y0 + L.stars_y
-    if sty + size > view_top and sty < view_bottom then
+    if shown(sty, size) then
         local rating = book.rating or 0
         for i = 1, 5 do
             local sx = x - S(2) + (i - 1) * step
@@ -279,23 +302,25 @@ function Book:paintBook(bb, book, y0, p, f)
         end
     end
 
-    -- Read (or Abandoned), beside the title.
-    local isize = S(32)
-    local my = y0 + L.title_y + S(2)
-    if my + isize + S(28) > view_top and my < view_bottom then
+    -- Read (or Abandoned), under the stars: its icon and its word on one line.
+    local isize = L.mark_size
+    local my = y0 + L.mark_y
+    if shown(my, isize) then
         local state = Library.state(book)
         local icon = state == "read" and "done" or state == "abandoned" and "abandoned" or "done-outline"
         local color = state == "read" and "moss" or state == "abandoned" and "abandoned" or "muted"
         local label = I18n.t(state == "abandoned" and "book.abandoned" or "book.finished")
-        local mx = w - S(44) - L.mark_w
-        Theme.paintIcon(bb, icon, mx + math.floor((L.mark_w - isize) / 2), my, isize, p.hex[color])
+        Theme.paintIcon(bb, icon, x - S(1), my, isize, p.hex[color])
+        local lx = x + isize + S(9)
         local lw = Theme.textWidth(label, f.mark)
-        Theme.text(bb, mx + math.floor((L.mark_w - lw) / 2), my + isize + S(17), label, f.mark, p[color])
-        self:tap(mx - S(8), my - S(8), L.mark_w + S(16), isize + S(36), function()
-            self:mark(state, Geom:new{ x = mx, y = my, w = L.mark_w, h = isize + S(24) })
+        local ly = my + math.floor(isize / 2) + math.floor(f.mark.size * 0.36 + 0.5)
+        Theme.text(bb, lx, ly, label, f.mark, p[color])
+        self:tap(x - S(8), my - S(10), isize + S(9) + lw + S(16), isize + S(20), function()
+            self:mark(state, Geom:new{ x = x, y = my, w = isize + S(9) + lw, h = isize })
         end)
     end
 
+    x = S(44)
     -- The About.
     local about_y = y0 + L.about_y + Theme.ascent(f.about)
     local about_gap = math.floor(L.about_line * 0.5)
@@ -354,7 +379,7 @@ function Book:rate(rating)
         local top = math.max(self.scroll.top, y)
         local bottom = math.min(self.scroll.top + self.scroll.height, y + S(38))
         if bottom > top then
-            region = Geom:new{ x = S(38), y = top, w = S(36) * 5 + S(8), h = bottom - top }
+            region = Geom:new{ x = self.L.col_x - S(6), y = top, w = S(36) * 5 + S(8), h = bottom - top }
         end
     end
     self:refresh("ui", region)
