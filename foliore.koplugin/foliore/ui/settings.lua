@@ -279,7 +279,11 @@ function SettingsScreen:paint(bb)
         row(I18n.t("settings.version"), Version)
     end
     if Updater.base() then
-        self:tap(left, y - S(ROW), right - left, S(ROW), act or function() Updater.check(true) end)
+        -- The row, for what opens over it (an update's notes: ui/changes.lua).
+        local row_box = { y = y - S(ROW), h = S(ROW) }
+        self:tap(left, y - S(ROW), right - left, S(ROW), function()
+            if act then act(row_box) else Updater.check(true) end
+        end)
     end
     -- Licenses and acknowledgements ›
     local ly = y

@@ -11,6 +11,8 @@ puts it in place, keeps the version it replaced and brings that one back if
 the new one does not start (tools/kindle-launcher.patch). A release built on
 another KOReader comes whole instead (the release's zip, about 45 MB), left as
 ota/koreader.updated.tar, where KOReader's launcher looks for its own updates.
+The notes of the versions it brings are kept with it (ota/foliore-notes.json),
+for the window that shows them before updating (ui/changes.lua).
 
 These requests carry nothing of the account. Network and disk work runs in a
 child process (foliore/network.lua); only this side changes the app's state.
@@ -338,6 +340,20 @@ function Updater.repack(zip, tar)
     end
 end
 
+--[[--
+Keeps the notes of the versions a downloaded release brings, from this one's
+next to the release's own, for the window that asks before updating. Runs in
+the child; notes that can't be kept are only not shown.
+]]
+function Updater.keepNotes(folder, release)
+    local list = Release.since(release.notes, Version, release.version)
+    local Json = require("foliore/json")
+    local path = folder .. "/foliore-notes.json"
+    if #list == 0 or not writeFile(path, Json.encode({ version = release.version, notes = Json.array(list) })) then
+        os.remove(path)
+    end
+end
+
 --- Downloads and unpacks the app of a release into ota/foliore-next. Returns {}, { full = true } or { error }.
 function Updater.stage(dir, release)
     local folder = dir .. "/ota"
@@ -369,6 +385,7 @@ function Updater.stage(dir, release)
     -- A whole package that waited for an earlier version is not wanted any more.
     os.remove(folder .. "/koreader.updated.tar")
     os.remove(folder .. "/foliore-package.version")
+    Updater.keepNotes(folder, release)
     sync()
     return {}
 end
@@ -395,6 +412,7 @@ function Updater.stagePackage(dir, release)
         os.remove(tar)
         return { error = "disk" }
     end
+    Updater.keepNotes(folder, release)
     sync()
     return { full = true }
 end
@@ -524,6 +542,29 @@ function Updater.apply()
     end)
 end
 
+--[[--
+The notes of the versions the waiting update brings, newest first ({ version,
+text }, as in release.json), or nil when it came without them.
+]]
+function Updater.notes()
+    local state = Updater.state
+    if not state or state.kind ~= "ready" or not Updater.base() then return nil end
+    local kept = require("foliore/json").decode(readFile(ota("foliore-notes.json"), 1024 * 1024) or "")
+    if type(kept) ~= "table" or kept.version ~= state.version then return nil end
+    local list = Release.since(kept.notes, Version, state.version)
+    return #list > 0 and list or nil
+end
+
+--[[--
+Update, tapped: the notes of what it brings first, in a window by anchor ({ y,
+h }: the line or row tapped), Update in it; straight to it without notes.
+]]
+function Updater.offer(anchor)
+    local notes = Updater.notes()
+    if not notes then return Updater.apply() end
+    require("foliore/ui/changes"):new{ version = Updater.state.version, notes = notes, anchor = anchor }:show()
+end
+
 --- The library's top line about updates: its text, and an action's label and function; nil when there is none.
 function Updater.line()
     local notice = Updater.notice
@@ -532,7 +573,7 @@ function Updater.line()
     end
     local state = Updater.state
     if state and state.kind == "ready" then
-        return I18n.t("update.readyLine", { version = state.version }), I18n.t("update.install"), Updater.apply
+        return I18n.t("update.readyLine", { version = state.version }), I18n.t("update.install"), Updater.offer
     end
 end
 
@@ -549,7 +590,7 @@ function Updater.row()
     elseif state.kind == "downloading" then
         return I18n.t("update.downloading", { version = state.version })
     elseif state.kind == "ready" then
-        return I18n.t("update.ready", { version = state.version }), I18n.t("update.install"), Updater.apply
+        return I18n.t("update.ready", { version = state.version }), I18n.t("update.install"), Updater.offer
     elseif state.kind == "current" then
         return I18n.t("update.current")
     elseif state.kind == "offline" then
@@ -595,6 +636,7 @@ function Updater.started()
         else
             Paths.removeTree(ota("foliore-next"))
             os.remove(ota("foliore-package.version"))
+            os.remove(ota("foliore-notes.json"))
         end
     end)
     if not ok then logger.warn("Foliore: reading the update state failed", err) end

@@ -54,8 +54,9 @@ sync, it asks GitHub for the latest release and downloads it in the
 background (the app alone, about 2 MB, or the whole package when the release
 comes with another KOReader), checked against the SHA-256 GitHub gives for
 the file. The library then says **Version 0.2.0 ready · Update**: Update
-restarts Foliore on it in a few seconds; otherwise the new version is used the
-next time Foliore opens. The version it replaced is kept, and comes back by
+shows what the new version brings (the titles of its changes, from this
+repository's changelog, in English), and Update there restarts Foliore on it in
+a few seconds; otherwise the new version is used the next time Foliore opens. The version it replaced is kept, and comes back by
 itself if the new one does not start. Settings › About shows the version, and a
 tap on it asks GitHub at once. The books, the sign-in and the settings stay;
 only GitHub is asked, with nothing of your account.
