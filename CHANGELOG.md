@@ -4,6 +4,15 @@ All notable changes to Foliore for Kindle are listed here. Versions follow [Sema
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-12
+
+With Foliore Web 1.5.0.
+
+### Changed
+
+- **Tт's choices are joined blocks**, as the web's: each section's choices in one thin box, the chosen ones filled in brass, no lines between the sections, the text's size (A 18 A) at the right of its name, and the switches closer together.
+- **Settings look the same way**: each section's name in Cormorant, no lines between the rows, and the sync's hours, the sleep screen, the app's theme and the text's size and weight in joined blocks.
+
 ## [1.3.1] - 2026-12-07
 
 With Foliore Web 1.1.0.

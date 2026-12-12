@@ -98,6 +98,7 @@ function Theme.palette()
             placeholder = "#e9e1d4", rule = "#c9c4bb", diamond = "#b5afa5", field = "#9d968c",
             tint = "#f3e6cf", track = "#cccccc", on_bg = "#f3e6cf", on_border = "#a87335", on_ink = "#684216",
             faint = "#e3e3e3", heat0 = "#eee7dc", heat1 = "#e6cfa6", heat2 = "#d2a865", heat3 = "#b9843f", heat4 = "#8f5b1f",
+            chosen = "#eadccb", edge = "#b9ad9b",
         }
     elseif color and dark then
         hex = {
@@ -106,6 +107,7 @@ function Theme.palette()
             placeholder = "#242820", rule = "#4a4339", diamond = "#5a5247", field = "#6a6257",
             tint = "#3a2a16", track = "#4a4339", on_bg = "#3a2a16", on_border = "#d39b57", on_ink = "#e2ab68",
             faint = "#2a2620", heat0 = "#1d1a15", heat1 = "#3d2e1a", heat2 = "#6b4c26", heat3 = "#a5733a", heat4 = "#d39b57",
+            chosen = "#3d2c18", edge = "#5a5247",
         }
     elseif not dark then
         hex = {
@@ -114,6 +116,7 @@ function Theme.palette()
             placeholder = "#e6e6e6", rule = "#c9c9c9", diamond = "#b5b5b5", field = "#9a9a9a",
             tint = "#e2e2e2", track = "#cccccc", on_bg = "#111111", on_border = "#111111", on_ink = "#ffffff",
             faint = "#e3e3e3", heat0 = "#ececec", heat1 = "#c8c8c8", heat2 = "#939393", heat3 = "#555555", heat4 = "#111111",
+            chosen = "#d4d4d4", edge = "#999999",
         }
     else
         hex = {
@@ -122,6 +125,7 @@ function Theme.palette()
             placeholder = "#222222", rule = "#555555", diamond = "#666666", field = "#777777",
             tint = "#333333", track = "#555555", on_bg = "#eeeeee", on_border = "#eeeeee", on_ink = "#000000",
             faint = "#333333", heat0 = "#1a1a1a", heat1 = "#444444", heat2 = "#777777", heat3 = "#aaaaaa", heat4 = "#eeeeee",
+            chosen = "#444444", edge = "#777777",
         }
     end
     if inverted then
@@ -368,6 +372,49 @@ function Theme.choice(bb, x, y, w, h, label, on, face, bold, off)
     if on and not off and not Theme.color() then
         Theme.rect(bb, tx, base + Theme.S(6), tw, math.max(2, Theme.S(2)), p.brass)
     end
+end
+
+--[[--
+A block of choices joined, as the web's (.segmented): one thin rounded edge
+round them all, the choices sharing its width, the chosen ones filled. items:
+{ label, on, face (its own type; none: face), px (that type's size, to centre
+it; none: px), w (its own width; none: an even share) }. off: none can be
+chosen now, faint. Returns each choice's box, for its tap.
+]]
+function Theme.segments(bb, x, y, w, h, items, face, px, off)
+    local p = Theme.palette()
+    local S_ = Theme.S
+    local pad, gap = S_(2), S_(2)
+    Theme.border(bb, x, y, w, h, math.max(1, S_(1)), off and p.faint or p.edge, S_(5))
+    local n = #items
+    local share = math.floor((w - pad * 2 - gap * (n - 1)) / n)
+    local boxes = {}
+    local cx = x + pad
+    for i, item in ipairs(items) do
+        local cw = item.w or (i == n and x + w - pad - cx or share)
+        if item.on then
+            Theme.roundRect(bb, cx, y + pad, cw, h - pad * 2, off and p.faint or p.chosen, S_(3))
+        end
+        local f = item.face or face
+        local tw = math.min(Theme.textWidth(item.label, f), cw - S_(8))
+        local base = y + math.floor(h / 2) + S_(math.floor((item.px or px or 15) * 0.36 + 0.5))
+        Theme.text(bb, cx + math.floor((cw - tw) / 2), base, item.label, f,
+            off and p.field or item.on and p.brass_ink or p.ink, cw - S_(8))
+        boxes[i] = { x = cx, y = y, w = cw, h = h }
+        cx = cx + cw + gap
+    end
+    return boxes
+end
+
+--- The width a block of choices takes with each as wide as its label and room on both sides (Theme.segments).
+function Theme.segmentsWidth(items, face, room)
+    local S_ = Theme.S
+    local total = S_(2) * 2 + S_(2) * (#items - 1)
+    for _, item in ipairs(items) do
+        item.w = Theme.textWidth(item.label, item.face or face) + (room or S_(24))
+        total = total + item.w
+    end
+    return total
 end
 
 --- A switch, its right end at right and its middle at cy: brass and to the right when on (off: faint, it can't be
