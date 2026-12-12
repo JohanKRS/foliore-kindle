@@ -26,10 +26,12 @@ local lfs = require("libs/libkoreader-lfs")
 
 local S = Theme.S
 
--- A little tighter than the windows' (36, 52): the battery's row fits above "Back to the Kindle".
-local SECTION = 34
-local ROW = 42
-local CHIPS = 46
+-- As Tт draws its options (reader/options.lua): each section's name in Cormorant, the choices in joined blocks, no
+-- lines between the rows (Johan, 12/12/2026). Tight enough that the battery's row fits above "Back to the Kindle".
+local SECTION = 40
+local ROW = 40
+local BLOCK = 34
+local CHIPS = 42
 
 local SettingsScreen = Base:extend{
     name = "foliore_settings",
@@ -82,10 +84,6 @@ function SettingsScreen:setup()
     self.kept = kept()
 end
 
-local function chip(bb, x, y, w, h, label, on)
-    Theme.choice(bb, x, y, w, h, label, on, Theme.face(Theme.SANS, 16), Theme.face(Theme.SANS_BOLD, 16))
-end
-
 function SettingsScreen:paint(bb)
     local p = Theme.palette()
     local w, h = bb:getWidth(), bb:getHeight()
@@ -99,34 +97,34 @@ function SettingsScreen:paint(bb)
     Theme.rect(bb, 0, S(Chrome.HEADER) - math.max(1, S(1)), w, math.max(1, S(1)), p.rule)
 
     local left, right = S(32), w - S(32)
-    local label_face = Theme.face(Theme.SANS, 13.5)
     local face = Theme.face(Theme.SANS, 16)
-    local y = S(Chrome.HEADER) + S(8)
+    local block_face = Theme.face(Theme.SANS, 15)
+    local y = S(Chrome.HEADER) + S(6)
 
     local function section(text)
-        Theme.text(bb, left, y + S(26), text, label_face, p.muted)
+        Theme.label(bb, left, y + S(30), text, right - left)
         y = y + S(SECTION)
     end
     local function row(label, value)
-        Theme.text(bb, left, y + S(27), label, face, p.ink)
+        Theme.text(bb, left, y + S(26), label, face, p.ink)
         local vw = Theme.textWidth(value, face)
         local room = right - left - Theme.textWidth(label, face) - S(24)
-        Theme.text(bb, right - math.min(vw, room), y + S(27), value, face, p.ink, room)
-        Theme.rect(bb, left, y + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
+        Theme.text(bb, right - math.min(vw, room), y + S(26), value, face, p.ink, room)
         y = y + S(ROW)
     end
-    local function chips(choices, current, choose)
-        local gap = S(10)
-        local cw = math.floor((right - left - gap * (#choices - 1)) / #choices)
+    -- A block of choices from edge to edge, under its section's name.
+    local function block(x, width, choices, current, choose)
+        local items = {}
         for i, choice in ipairs(choices) do
-            local x = left + (i - 1) * (cw + gap)
-            local cwi = i == #choices and right - x or cw
-            chip(bb, x, y + S(4), cwi, S(42), choice[2], current == choice[1])
-            self:tap(x, y, cwi, S(50), function()
+            items[i] = { label = choice[2], on = current == choice[1], face = choice.face, px = choice.px }
+        end
+        local boxes = Theme.segments(bb, x, y + S(2), width, S(BLOCK), items, block_face, 15)
+        for i, choice in ipairs(choices) do
+            local b = boxes[i]
+            self:tap(b.x, y, b.w, S(CHIPS), function()
                 choose(choice[1])
             end)
         end
-        y = y + S(CHIPS)
     end
 
     local account = Store.get("account")
@@ -139,32 +137,36 @@ function SettingsScreen:paint(bb)
     row(I18n.t("settings.synced"), ago(Store.get("synced_at")))
 
     if Wifi.available() then
-        -- How often it syncs by itself: the label, and the choices on the same line, at its right.
-        Theme.text(bb, left, y + S(27), I18n.t("settings.syncEvery"), face, p.ink)
-        local small, bold = Theme.face(Theme.SANS, 15.5), Theme.face(Theme.SANS_BOLD, 15.5)
+        -- How often it syncs by itself: the label, and its block on the same line, at its right.
+        Theme.text(bb, left, y + S(28), I18n.t("settings.syncEvery"), face, p.ink)
         local chosen = Wifi.every()
-        local cx = right
-        for i = #Wifi.EVERY, 1, -1 do
-            local hours = Wifi.EVERY[i]
-            local label = hours == 0 and I18n.t("wifi.off") or I18n.t("settings.hours", { n = hours })
-            local cw = Theme.textWidth(label, bold) + S(16)
-            cx = cx - cw
-            Theme.choice(bb, cx + S(8), y, cw, S(ROW), label, chosen == hours, small, bold)
-            self:tap(cx, y, cw + S(8), S(ROW), function()
+        local items = {}
+        for i, hours in ipairs(Wifi.EVERY) do
+            items[i] = { label = hours == 0 and I18n.t("wifi.off") or I18n.t("settings.hours", { n = hours }), on = chosen == hours }
+        end
+        -- Each as wide as its words and some room, the hours' no narrower than a finger.
+        Theme.segmentsWidth(items, block_face, S(20))
+        local bw = S(2) * 2 + S(2) * (#items - 1)
+        for _, item in ipairs(items) do
+            item.w = math.max(item.w, S(48))
+            bw = bw + item.w
+        end
+        local boxes = Theme.segments(bb, right - bw, y + S(5), bw, S(BLOCK), items, block_face, 15)
+        for i, hours in ipairs(Wifi.EVERY) do
+            local b = boxes[i]
+            self:tap(b.x, y, b.w, S(44), function()
                 if hours ~= Wifi.every() then
                     Wifi.setEvery(hours)
                     self:refresh()
                 end
             end)
-            cx = cx - S(6)
         end
-        Theme.rect(bb, left, y + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
-        y = y + S(ROW)
+        y = y + S(44)
     end
 
     section(I18n.t("settings.sleep"))
     local sleep_y = y
-    chips({ { false, I18n.t("settings.sleepCover") }, { true, I18n.t("settings.sleepProgress") } },
+    block(left, right - left, { { false, I18n.t("settings.sleepCover") }, { true, I18n.t("settings.sleepProgress") } },
         Settings.get("sleep_progress") == true, function(value)
             if value == (Settings.get("sleep_progress") == true) then
                 return
@@ -172,9 +174,10 @@ function SettingsScreen:paint(bb)
             Settings.set("sleep_progress", value)
             self:refresh("ui", Geom:new{ x = left, y = sleep_y, w = right - left, h = S(CHIPS) })
         end)
+    y = y + S(CHIPS)
 
     section(I18n.t("settings.theme"))
-    chips({ { false, I18n.t("settings.themeLight") }, { true, I18n.t("settings.themeDark") } },
+    block(left, right - left, { { false, I18n.t("settings.themeLight") }, { true, I18n.t("settings.themeDark") } },
         Theme.dark(), function(value)
             if value ~= Theme.dark() then
                 Settings.set("dark_ui", value)
@@ -182,41 +185,22 @@ function SettingsScreen:paint(bb)
                 UIManager:setDirty("all", "full")
             end
         end)
+    y = y + S(CHIPS)
 
     -- The text one reads in the app: its size and its weight side by side, each choice drawn as it would be.
-    local gap = S(28)
+    local gap = S(24)
     local half = math.floor((right - left - gap) / 2)
     local second = left + half + gap
-    Theme.text(bb, left, y + S(26), I18n.t("settings.textSize"), label_face, p.muted, half)
-    Theme.text(bb, second, y + S(26), I18n.t("settings.textWeight"), label_face, p.muted, half)
+    Theme.label(bb, left, y + S(30), I18n.t("settings.textSize"), half)
+    Theme.label(bb, second, y + S(30), I18n.t("settings.textWeight"), half)
     y = y + S(SECTION)
     local text_y = y
-    local function samples(x, width, choices, current, choose)
-        local cw = math.floor(width / #choices)
-        for i, choice in ipairs(choices) do
-            local cx = x + (i - 1) * cw
-            if current == choice.key then
-                -- The faces differ only in size or weight, so the chosen one gets a firm mark under it,
-                -- in colour or not.
-                local tw = math.min(Theme.textWidth("Aa", choice.face), cw - S(8))
-                local tx = cx + math.floor((cw - tw) / 2)
-                local base = y + S(4) + math.floor(S(42) / 2) + S(5)
-                Theme.text(bb, tx, base, "Aa", choice.face, p.brass_ink, cw - S(8))
-                Theme.rect(bb, tx - S(5), base + S(9), tw + S(10), math.max(2, S(3)), p.brass)
-            else
-                Theme.choice(bb, cx, y + S(4), cw, S(42), "Aa", false, choice.face, choice.face)
-            end
-            self:tap(cx, y, cw, S(50), function()
-                choose(choice.key)
-            end)
-        end
-    end
     local sizes = {}
     for _, size in ipairs(Theme.TEXT_SIZES) do
-        sizes[#sizes + 1] = { key = size[1], face = Theme.face(Theme.SANS, 15 * size[2]) }
+        local px = 15 * size[2]
+        sizes[#sizes + 1] = { size[1], "Aa", face = Theme.face(Theme.SANS, px), px = px }
     end
-    local chosen_size = Settings.get("text_size") or "normal"
-    samples(left, half, sizes, chosen_size, function(key)
+    block(left, half, sizes, Settings.get("text_size") or "normal", function(key)
         if key == (Settings.get("text_size") or "normal") then
             return
         end
@@ -225,11 +209,11 @@ function SettingsScreen:paint(bb)
         self:refresh("ui", Geom:new{ x = left, y = text_y, w = half, h = S(CHIPS) })
     end)
     local weights = {
-        { key = "normal", face = Theme.face(Theme.SANS, 17) },
-        { key = "medium", face = Theme.face(Theme.SANS_MEDIUM, 17) },
-        { key = "strong", face = Theme.face(Theme.SANS_SEMIBOLD, 17) },
+        { "normal", "Aa", face = Theme.face(Theme.SANS, 17), px = 17 },
+        { "medium", "Aa", face = Theme.face(Theme.SANS_MEDIUM, 17), px = 17 },
+        { "strong", "Aa", face = Theme.face(Theme.SANS_SEMIBOLD, 17), px = 17 },
     }
-    samples(second, half, weights, Theme.textWeight(), function(key)
+    block(second, half, weights, Theme.textWeight(), function(key)
         if key == Theme.textWeight() then
             return
         end
@@ -246,10 +230,9 @@ function SettingsScreen:paint(bb)
         local by_ = y
         local chevron = S(22)
         local value = I18n.t("reader.percent", { percent = battery })
-        Theme.text(bb, left, by_ + S(27), I18n.t("battery.title"), face, p.ink)
-        Theme.text(bb, right - chevron - S(4) - Theme.textWidth(value, face), by_ + S(27), value, face, p.ink)
+        Theme.text(bb, left, by_ + S(26), I18n.t("battery.title"), face, p.ink)
+        Theme.text(bb, right - chevron - S(4) - Theme.textWidth(value, face), by_ + S(26), value, face, p.ink)
         Theme.paintIcon(bb, "chevron-right", right - chevron, by_ + math.floor((S(ROW) - chevron) / 2), chevron, p.hex.muted)
-        Theme.rect(bb, left, by_ + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
         self:tap(left, by_, right - left, S(ROW), function()
             self:showBattery()
         end)
@@ -259,7 +242,7 @@ function SettingsScreen:paint(bb)
     -- ("0.3.0 ready · Update"). A tap asks GitHub now (foliore/updater.lua).
     local news, action, act = Updater.row()
     if news then
-        local ny = y + S(27)
+        local ny = y + S(26)
         local label = I18n.t("settings.version") .. " " .. Version
         Theme.text(bb, left, ny, label, face, p.ink)
         local bold = Theme.face(Theme.SANS_BOLD, 16)
@@ -273,7 +256,6 @@ function SettingsScreen:paint(bb)
             x = x + Theme.text(bb, x, ny, sep, face, p.muted)
             Theme.text(bb, x, ny, action, bold, p.brass_ink)
         end
-        Theme.rect(bb, left, y + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
         y = y + S(ROW)
     else
         row(I18n.t("settings.version"), Version)
@@ -287,10 +269,9 @@ function SettingsScreen:paint(bb)
     end
     -- Licenses and acknowledgements ›
     local ly = y
-    Theme.text(bb, left, ly + S(27), I18n.t("licenses.title"), face, p.ink, right - left - S(32))
+    Theme.text(bb, left, ly + S(26), I18n.t("licenses.title"), face, p.ink, right - left - S(32))
     local chevron = S(22)
     Theme.paintIcon(bb, "chevron-right", right - chevron, ly + math.floor((S(ROW) - chevron) / 2), chevron, p.hex.muted)
-    Theme.rect(bb, left, ly + S(ROW) - math.max(1, S(1)), right - left, math.max(1, S(1)), p.line)
     self:tap(left, ly, right - left, S(ROW), function()
         self:showLicenses()
     end)

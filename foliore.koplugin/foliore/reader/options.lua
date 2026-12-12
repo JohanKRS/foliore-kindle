@@ -1,6 +1,7 @@
 --[[--
-The reading options (Tт), in a small window under the button, as the mockup
-draws it: the text's size, the type, the space between lines, the margins,
+The reading options (Tт), in a small window under the button, as the web's
+draws them (each section's choices in a joined block, Theme.segments): the
+text's size on its name's line, the type, the space between lines, the margins,
 light or dark, what the reading line shows and whose progress it counts,
 justified, links as plain text, the book's own formatting (which leaves the
 type, the spacing and justified to the book, faint here), and Restore
@@ -50,13 +51,13 @@ local SWITCHES = {
     { key = "plain_links", label = "reader.plainLinks" },
     { key = "publisher", label = "reader.publisherStyles" },
 }
--- The size's row, a row of choices (its name over them), a switch, and the last line (Restore defaults), in the
--- mockups' units. The size's is taller: its number and large A stand as far under its name as the choices do.
-local SIZE_ROW = 74
-local ROW = 64
-local SWITCH_H = 54
-local RESET_H = 48
--- Between two choices, and between the size's A's and its number: the same space everywhere, from the name's edge.
+-- The size's row (its name, and its A's at the right), a row of choices (its name over them, in a joined block), a
+-- switch, and the last line (Restore defaults), in the mockups' units. No lines between them (Johan, 12/12/2026).
+local SIZE_ROW = 53
+local ROW = 74
+local SWITCH_H = 40
+local RESET_H = 46
+-- Between the size's A's and its number.
 local GAP = 24
 
 --- Options:new{ ui (the ReaderUI), onClose }.
@@ -78,7 +79,6 @@ end
 
 -- The fonts' choices, each in its own type (the reading's types are the Kindle's; these are their kind).
 local FACES = { serif = "NotoSerif-Regular.ttf", sans = Theme.SANS, mono = "DroidSansMono.ttf" }
-local BOLD = { serif = "NotoSerif-Bold.ttf", sans = Theme.SANS_BOLD, mono = "DroidSansMono.ttf" }
 
 function Options:paintTo(bb)
     local ok, err = xpcall(self.paint, debug.traceback, self, bb)
@@ -94,89 +94,84 @@ function Options:paint(bb)
     Theme.roundRect(bb, box.x, box.y, box.w, box.h, p.bg, S(10))
     Theme.border(bb, box.x, box.y, box.w, box.h, math.max(1, S(1.5)), p.ink, S(10))
     local face = Theme.face(Theme.SANS, 15)
-    local bold = Theme.face(Theme.SANS_BOLD, 15)
     local left, right = box.x + S(22), box.x + box.w - S(20)
     local width = right - left
-    local row_h = S(36)
-    local line = math.max(1, S(1))
     self.targets = {}
 
     local gap = S(GAP)
 
-    -- The text's size: a small A, the size, a large A, the choices' space between them (the number's room is the
-    -- widest size's, so that the A's stay put).
+    -- The text's size: its name, and at the right a small A, the size and a large A (the number's room is the widest
+    -- size's, so that the A's stay put), all on the name's line.
     local y = box.y
-    Theme.label(bb, left, y + S(30), I18n.t("reader.fontSize"), width)
-    local cy = y + S(38)
+    local base = y + S(36)
+    Theme.label(bb, left, base, I18n.t("reader.fontSize"), width)
     local small_a, large_a = Theme.face("NotoSerif-Regular.ttf", 16), Theme.face("NotoSerif-Regular.ttf", 25)
     local size_face = Theme.face(Theme.SERIF_BOLD, 26, true)
     local size = tostring(self.pending_size or prefs.size)
     local small_w, large_w = Theme.textWidth("A", small_a), Theme.textWidth("A", large_a)
-    local nx = left + small_w + gap
     local nw = Theme.textWidth(tostring(Typography.MAX_SIZE), size_face)
-    local lx = nx + nw + gap
-    Theme.text(bb, left, cy + S(22), "A", small_a, p.ink)
-    Theme.text(bb, nx + math.floor((nw - Theme.textWidth(size, size_face)) / 2), cy + S(24), size, size_face, p.ink)
-    Theme.text(bb, lx, cy + S(24), "A", large_a, p.ink)
-    self.targets[#self.targets + 1] = { x = left - S(12), y = cy, w = nx - S(4) - (left - S(12)), h = row_h,
+    local lx = right - large_w
+    local nx = lx - gap - nw
+    local sx = nx - gap - small_w
+    Theme.text(bb, sx, base, "A", small_a, p.ink)
+    Theme.text(bb, nx + math.floor((nw - Theme.textWidth(size, size_face)) / 2), base, size, size_face, p.ink)
+    Theme.text(bb, lx, base, "A", large_a, p.ink)
+    local ty = y + S(10)
+    self.targets[#self.targets + 1] = { x = sx - S(16), y = ty, w = nx - S(4) - (sx - S(16)), h = S(40),
         key = "size", value = -1 }
-    self.targets[#self.targets + 1] = { x = nx + nw + S(4), y = cy, w = lx + large_w + S(28) - (nx + nw + S(4)), h = row_h,
+    self.targets[#self.targets + 1] = { x = nx + nw + S(4), y = ty, w = right + S(16) - (nx + nw + S(4)), h = S(40),
         key = "size", value = 1 }
 
-    -- The rows of choices, each under a thin line.
+    -- The rows of choices: each name over its choices, in one joined block.
     for i, row in ipairs(ROWS) do
         local ry = y + S(SIZE_ROW) + S(ROW) * (i - 1)
         local off = row.book and prefs.publisher
-        Theme.rect(bb, left, ry + S(2), width, line, p.line)
-        Theme.label(bb, left, ry + S(28), I18n.t(row.label), width, off)
-        -- Each choice as wide as its word in bold, so that the one chosen doesn't push the others.
-        local x = left
+        Theme.label(bb, left, ry + S(27), I18n.t(row.label), width, off)
+        local items = {}
         for _, choice in ipairs(row.choices) do
-            local f, b = face, bold
-            if row.key == "font" then
-                f, b = Theme.face(FACES[choice[1]], 15), Theme.face(BOLD[choice[1]], 15)
-            end
-            local on, value
+            local on
             if row.many then
                 on = prefs[choice[1]] and true or false
-                value = not on
             else
                 on = prefs[row.key] == choice[1]
-                value = choice[1]
             end
-            local word = I18n.t(choice[2])
-            local w = Theme.textWidth(word, b)
-            Theme.choice(bb, x - S(4), ry + S(31), w + S(8), S(32), word, on, f, b, off)
-            if not off then
-                self.targets[#self.targets + 1] = { x = x - math.floor(gap / 2), y = ry + S(29), w = w + gap, h = S(36),
-                    key = row.many and choice[1] or row.key, value = value }
+            local item = { label = I18n.t(choice[2]), on = on }
+            if row.key == "font" then
+                item.px = choice[1] == "mono" and 13.5 or 15
+                item.face = Theme.face(FACES[choice[1]], item.px)
             end
-            x = x + w + gap
+            items[#items + 1] = item
+        end
+        local boxes = Theme.segments(bb, left, ry + S(35), width, S(34), items, face, 15, off)
+        if not off then
+            for c, choice in ipairs(row.choices) do
+                local b = boxes[c]
+                self.targets[#self.targets + 1] = { x = b.x, y = ry + S(31), w = b.w, h = S(42),
+                    key = row.many and choice[1] or row.key, value = row.many and not items[c].on or choice[1] }
+            end
         end
     end
 
-    -- The switches, each under a thin line.
+    -- The switches, only as far apart as a finger needs.
     local sy = y + S(SIZE_ROW) + S(ROW) * #ROWS
     for i, switch in ipairs(SWITCHES) do
         local ly = sy + S(SWITCH_H) * (i - 1)
-        Theme.rect(bb, left, ly + S(2), width, line, p.line)
-        local jy = ly + S(2) + math.floor(S(SWITCH_H) / 2)
+        local jy = ly + math.floor(S(SWITCH_H) / 2)
         local on = prefs[switch.key] and true or false
         local off = switch.book and prefs.publisher
         Theme.text(bb, left, jy + S(6), I18n.t(switch.label), Theme.face(Theme.SANS, 15), off and p.field or p.ink)
         Theme.switch(bb, right, jy, on, off)
         if not off then
-            self.targets[#self.targets + 1] = { x = left, y = jy - S(22), w = width, h = S(44), key = switch.key, value = not on }
+            self.targets[#self.targets + 1] = { x = left, y = ly, w = width, h = S(SWITCH_H), key = switch.key, value = not on }
         end
     end
 
     -- Restore defaults, quiet, in the middle of the last line.
     local ry = sy + S(SWITCH_H) * #SWITCHES
-    Theme.rect(bb, left, ry + S(2), width, line, p.line)
     local reset = I18n.t("reader.resetSettings")
     local reset_face = Theme.face(Theme.SANS, 14)
-    local ty = ry + S(2) + math.floor(S(RESET_H) / 2) + S(5)
-    Theme.text(bb, left + math.floor((width - Theme.textWidth(reset, reset_face)) / 2), ty, reset, reset_face, p.muted)
+    local ty2 = ry + S(2) + math.floor(S(RESET_H - 2) / 2) + S(5)
+    Theme.text(bb, left + math.floor((width - Theme.textWidth(reset, reset_face)) / 2), ty2, reset, reset_face, p.muted)
     self.targets[#self.targets + 1] = { x = left, y = ry + S(4), w = width, h = S(RESET_H) - S(4), key = "reset", value = true }
 end
 
